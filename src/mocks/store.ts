@@ -1,0 +1,266 @@
+/**
+ * Row types and the in-memory store of the mock API.
+ *
+ * Rows are the API types from src/api/types.ts with references kept as ids (so a renamed
+ * patient shows the new name everywhere) and calculated fields left out (age, invoice
+ * balance and status, stock totals). src/mocks/views.ts turns rows back into the exact
+ * response shapes.
+ */
+import type {
+  AppointmentEvent,
+  Appointment,
+  AuditEvent,
+  Batch,
+  ClinicalNote,
+  ConsultationVersion,
+  Department,
+  HistoryVersion,
+  Instant,
+  InvoiceLine,
+  Invoice,
+  Leave,
+  Medicine,
+  Money,
+  Patient,
+  Payment,
+  Permission,
+  PersonRef,
+  Prescription,
+  PrescriptionItem,
+  Refund,
+  Role,
+  Service,
+  ServiceCategory,
+  Specialization,
+  Staff,
+  StockMovement,
+  User,
+  Uuid,
+} from "@/api/types";
+
+export interface UserRow extends Omit<User, "roles"> {
+  password: string;
+  role_ids: Uuid[];
+}
+
+export type RoleRow = Role;
+export type DepartmentRow = Omit<Department, "head">;
+export type SpecializationRow = Specialization;
+
+export interface DoctorProfileRow {
+  medical_registration_number: string;
+  qualifications: string | null;
+  bio: string | null;
+  specialization_ids: Uuid[];
+  department_ids: Uuid[];
+}
+
+export interface StaffRow extends Omit<Staff, "department" | "user" | "doctor"> {
+  department_id: Uuid | null;
+  doctor: DoctorProfileRow | null;
+}
+
+export interface ScheduleBlockRow {
+  id: Uuid;
+  doctor_id: Uuid;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  slot_minutes: number;
+  department_id: Uuid;
+}
+
+export interface LeaveRow extends Omit<Leave, "created_by" | "created_at"> {
+  doctor_id: Uuid;
+  created_at: Instant;
+  created_by: PersonRef | null;
+}
+
+export type PatientRow = Omit<Patient, "age">;
+
+export interface HistoryEntryRow {
+  id: Uuid;
+  patient_id: Uuid;
+  created_at: Instant;
+  versions: HistoryVersion[];
+}
+
+export interface AppointmentRow
+  extends Omit<Appointment, "patient" | "doctor" | "department" | "events"> {
+  patient_id: Uuid;
+  doctor_id: Uuid;
+  department_id: Uuid;
+  events: AppointmentEvent[];
+}
+
+export interface ConsultationRow {
+  id: Uuid;
+  appointment_id: Uuid;
+  created_at: Instant;
+  signed_at: Instant | null;
+  /** The account that opened it: the only one that may save, sign or prescribe. */
+  author_id: Uuid;
+  versions: ConsultationVersion[];
+}
+
+export type NoteRow = Omit<ClinicalNote, "corrected">;
+
+export interface PrescriptionItemRow extends Omit<PrescriptionItem, "medicine"> {
+  medicine_id: Uuid;
+}
+
+export interface PrescriptionRow extends Omit<Prescription, "patient" | "doctor" | "items"> {
+  items: PrescriptionItemRow[];
+}
+
+export interface ServiceRow extends Omit<Service, "doctor" | "department"> {
+  doctor_id: Uuid | null;
+  department_id: Uuid | null;
+}
+
+/** Revenue by category needs each line's category; "medicines" for pharmacy lines. */
+export interface InvoiceLineRow extends InvoiceLine {
+  category: ServiceCategory | "medicines";
+}
+
+export interface InvoiceRow
+  extends Omit<
+    Invoice,
+    "patient" | "items" | "paid" | "refunded" | "balance" | "status" | "payments" | "void_reason" | "voided_at" | "source"
+  > {
+  patient_id: Uuid;
+  items: InvoiceLineRow[];
+  source: "desk" | "pharmacy";
+  void_reason: string | null;
+  voided_at: Instant | null;
+}
+
+export type PaymentRow = Omit<Payment, "refunded" | "refundable" | "refunds">;
+
+export interface RefundRow extends Refund {
+  payment_id: Uuid;
+}
+
+export type MedicineRow = Medicine;
+
+export interface BatchRow extends Omit<Batch, "medicine" | "expired"> {
+  medicine_id: Uuid;
+}
+
+export interface MovementRow extends StockMovement {
+  medicine_id: Uuid;
+}
+
+export interface DispensationRow {
+  id: Uuid;
+  prescription_id: Uuid;
+  dispensed_by: PersonRef;
+  dispensed_at: Instant;
+  lines: {
+    prescription_item_id: Uuid;
+    medicine_id: Uuid;
+    batch_id: Uuid;
+    quantity: number;
+    unit_price: Money;
+  }[];
+  invoice_id: Uuid;
+}
+
+export type AuditRow = AuditEvent;
+
+/* ------------------------------------------------------------------ auth */
+
+export interface AccessTokenRow {
+  user_id: Uuid;
+  family: string;
+  expires_at: number;
+}
+
+export interface RefreshTokenRow {
+  user_id: Uuid;
+  family: string;
+  used: boolean;
+  expires_at: number;
+}
+
+export interface AuthStore {
+  access: Record<string, AccessTokenRow>;
+  refresh: Record<string, RefreshTokenRow>;
+}
+
+/* ----------------------------------------------------------------- store */
+
+export interface Store {
+  /** The hospital day the seed was built for. */
+  seededFor: string;
+  permissions: Permission[];
+  roles: RoleRow[];
+  users: UserRow[];
+  departments: DepartmentRow[];
+  specializations: SpecializationRow[];
+  staff: StaffRow[];
+  schedule: ScheduleBlockRow[];
+  leaves: LeaveRow[];
+  patients: PatientRow[];
+  history: HistoryEntryRow[];
+  appointments: AppointmentRow[];
+  consultations: ConsultationRow[];
+  notes: NoteRow[];
+  prescriptions: PrescriptionRow[];
+  services: ServiceRow[];
+  invoices: InvoiceRow[];
+  payments: PaymentRow[];
+  refunds: RefundRow[];
+  medicines: MedicineRow[];
+  batches: BatchRow[];
+  movements: MovementRow[];
+  dispensations: DispensationRow[];
+  audit: AuditRow[];
+  counters: {
+    patient: number;
+    employee: number;
+    invoice: number;
+    receipt: number;
+    refund: number;
+  };
+}
+
+export function emptyStore(): Store {
+  return {
+    seededFor: "",
+    permissions: [],
+    roles: [],
+    users: [],
+    departments: [],
+    specializations: [],
+    staff: [],
+    schedule: [],
+    leaves: [],
+    patients: [],
+    history: [],
+    appointments: [],
+    consultations: [],
+    notes: [],
+    prescriptions: [],
+    services: [],
+    invoices: [],
+    payments: [],
+    refunds: [],
+    medicines: [],
+    batches: [],
+    movements: [],
+    dispensations: [],
+    audit: [],
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0 },
+  };
+}
+
+/** The live store. Mutated in place by the seed and by handlers. */
+export const db: Store = emptyStore();
+
+export const auth: AuthStore = { access: {}, refresh: {} };
+
+/** Replaces the store's contents in place (keeps the `db` binding stable). */
+export function replaceStore(next: Store) {
+  Object.assign(db, next);
+}

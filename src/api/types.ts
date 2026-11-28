@@ -1,0 +1,683 @@
+/**
+ * Domain types written from frontend-guide.md. When the backend's openapi.json is at hand,
+ * run `npm run api:types` and reconcile these against src/api/schema.d.ts.
+ * Ids are UUID strings; money is a decimal string ("250.00"); days are "YYYY-MM-DD";
+ * instants are ISO 8601 with the hospital's offset.
+ */
+
+export type Uuid = string;
+export type Money = string;
+export type Day = string;
+export type Instant = string;
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export interface PersonRef {
+  id: Uuid;
+  full_name: string | null;
+  email?: string;
+}
+
+/* ---------- Auth and accounts ---------- */
+
+export interface TokenPair {
+  access_token: string;
+  refresh_token: string;
+  token_type: "bearer";
+  expires_in: number;
+}
+
+export interface RoleRef {
+  id: Uuid;
+  name: string;
+}
+
+export interface CurrentUser {
+  id: Uuid;
+  email: string;
+  full_name: string | null;
+  roles: RoleRef[];
+  is_active: boolean;
+  email_verified: boolean;
+  created_at: Instant;
+  permissions: string[];
+}
+
+export type User = Omit<CurrentUser, "permissions">;
+
+export interface Role {
+  id: Uuid;
+  name: string;
+  description: string | null;
+  permissions: string[];
+  is_system: boolean;
+}
+
+export interface Permission {
+  code: string;
+  description: string;
+}
+
+/* ---------- Structure and staff ---------- */
+
+export interface Department {
+  id: Uuid;
+  name: string;
+  code: string;
+  description: string | null;
+  location: string | null;
+  phone: string | null;
+  head_staff_id: Uuid | null;
+  head?: { id: Uuid; full_name: string } | null;
+  is_active: boolean;
+}
+
+export interface DepartmentRef {
+  id: Uuid;
+  name: string;
+  code?: string;
+}
+
+export interface Specialization {
+  id: Uuid;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+}
+
+export type StaffType =
+  | "doctor"
+  | "nurse"
+  | "receptionist"
+  | "pharmacist"
+  | "accountant"
+  | "lab_technician"
+  | "administrator"
+  | "other";
+
+export type EmploymentType = "full_time" | "part_time" | "visiting";
+
+export interface DoctorProfile {
+  medical_registration_number: string;
+  qualifications: string | null;
+  bio: string | null;
+  specializations: { id: Uuid; name: string }[];
+  departments: DepartmentRef[];
+}
+
+export interface Staff {
+  id: Uuid;
+  employee_number: string;
+  full_name: string;
+  staff_type: StaffType;
+  employment_type: EmploymentType | null;
+  designation: string | null;
+  phone: string | null;
+  email: string | null;
+  department: DepartmentRef | null;
+  joined_on: Day | null;
+  is_active: boolean;
+  user_id: Uuid | null;
+  user?: PersonRef | null;
+  doctor: DoctorProfile | null;
+}
+
+export interface Doctor {
+  id: Uuid;
+  full_name: string;
+  employee_number?: string;
+  designation: string | null;
+  medical_registration_number?: string;
+  specializations: { id: Uuid; name: string }[];
+  departments: DepartmentRef[];
+  is_active?: boolean;
+}
+
+export interface DoctorRef {
+  id: Uuid;
+  full_name: string;
+}
+
+export interface ScheduleBlock {
+  id?: Uuid;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  slot_minutes: number;
+  department: DepartmentRef;
+}
+
+export interface Schedule {
+  doctor_id?: Uuid;
+  timezone: string;
+  blocks: ScheduleBlock[];
+}
+
+export interface Leave {
+  id: Uuid;
+  start_date: Day;
+  end_date: Day;
+  reason: string | null;
+  created_at?: Instant;
+  created_by?: PersonRef | null;
+}
+
+export interface LeaveClash {
+  id: Uuid;
+  patient_number: string;
+  queue_date: Day;
+  start_at: Instant;
+}
+
+/* ---------- Patients ---------- */
+
+export type Sex = "male" | "female" | "other" | "unknown";
+export type BloodGroup = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
+
+export interface Patient {
+  id: Uuid;
+  patient_number: string;
+  full_name: string;
+  sex: Sex;
+  date_of_birth: Day | null;
+  dob_is_estimated: boolean;
+  age: number | null;
+  blood_group: BloodGroup | null;
+  phone: string | null;
+  email: string | null;
+  national_id: string | null;
+  address: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_relationship: string | null;
+  emergency_contact_phone: string | null;
+  created_at: Instant;
+  updated_at?: Instant;
+}
+
+export interface PatientMatch {
+  id: Uuid;
+  patient_number: string;
+  full_name: string;
+  sex: Sex;
+  date_of_birth: Day | null;
+  phone: string | null;
+}
+
+export interface PatientRef {
+  id: Uuid;
+  patient_number: string;
+  full_name: string;
+}
+
+/* ---------- Appointments ---------- */
+
+export type AppointmentStatus =
+  | "scheduled"
+  | "checked_in"
+  | "in_consultation"
+  | "completed"
+  | "cancelled"
+  | "no_show";
+
+export type AppointmentKind = "scheduled" | "walk_in";
+
+export type AppointmentEventType =
+  | "booked"
+  | "walked_in"
+  | "rescheduled"
+  | "cancelled"
+  | "checked_in"
+  | "called"
+  | "completed"
+  | "no_show";
+
+export interface AppointmentEvent {
+  id?: Uuid;
+  type: AppointmentEventType;
+  at: Instant;
+  actor: PersonRef | null;
+  note: string | null;
+  from_start_at?: Instant | null;
+  to_start_at?: Instant | null;
+}
+
+export interface Appointment {
+  id: Uuid;
+  patient: PatientRef;
+  doctor: DoctorRef;
+  department: DepartmentRef;
+  kind: AppointmentKind;
+  status: AppointmentStatus;
+  queue_date: Day;
+  start_at: Instant | null;
+  end_at: Instant | null;
+  queue_number: number | null;
+  reason_for_visit: string | null;
+  checked_in_at?: Instant | null;
+  called_at?: Instant | null;
+  completed_at?: Instant | null;
+  cancellation_reason?: string | null;
+  created_at: Instant;
+  events?: AppointmentEvent[];
+}
+
+export interface Slot {
+  start_at: Instant;
+  end_at: Instant;
+  department: DepartmentRef;
+}
+
+export interface Availability {
+  doctor_id: Uuid;
+  date: Day;
+  timezone: string;
+  slots: Slot[];
+}
+
+export interface Queue {
+  doctor: DoctorRef;
+  date: Day;
+  waiting: Appointment[];
+  in_consultation: Appointment | null;
+  done: Appointment[];
+}
+
+/* ---------- Clinical ---------- */
+
+export type ConsultationStatus = "draft" | "signed";
+export type DiagnosisKind = "primary" | "secondary" | "provisional";
+
+export interface Diagnosis {
+  kind: DiagnosisKind;
+  description: string;
+  icd10_code: string | null;
+}
+
+export interface ConsultationContent {
+  chief_complaint: string;
+  symptoms: string | null;
+  examination: string | null;
+  assessment_plan: string | null;
+  diagnoses: Diagnosis[];
+  follow_up_date: Day | null;
+  follow_up_instructions: string | null;
+}
+
+export interface ConsultationVersion extends ConsultationContent {
+  version: number;
+  status: ConsultationStatus;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  change_reason: string | null;
+}
+
+export interface Consultation {
+  id: Uuid;
+  appointment_id: Uuid;
+  patient: PatientRef;
+  doctor: DoctorRef;
+  signed_at: Instant | null;
+  created_at: Instant;
+  current: ConsultationVersion;
+  versions?: ConsultationVersion[];
+}
+
+export interface ConsultationSummary {
+  id: Uuid;
+  appointment_id: Uuid;
+  doctor: DoctorRef;
+  visit_date: Day;
+  status: ConsultationStatus;
+  chief_complaint: string;
+  primary_diagnosis: Diagnosis | null;
+  signed_at: Instant | null;
+}
+
+export type NoteKind = "doctor_note" | "nursing_note" | "progress_note";
+
+export interface ClinicalNote {
+  id: Uuid;
+  consultation_id: Uuid;
+  kind: NoteKind;
+  text: string;
+  author: PersonRef;
+  created_at: Instant;
+  corrects_note_id: Uuid | null;
+  corrected: boolean;
+}
+
+export type HistoryCategory =
+  | "allergy"
+  | "chronic_condition"
+  | "past_surgery"
+  | "current_medication"
+  | "family_history"
+  | "immunization"
+  | "other";
+
+export type HistoryStatus = "active" | "resolved" | "entered_in_error";
+export type Severity = "mild" | "moderate" | "severe" | "life_threatening";
+
+export interface HistoryVersion {
+  version: number;
+  category: HistoryCategory;
+  title: string;
+  details: string | null;
+  severity: Severity | null;
+  status: HistoryStatus;
+  onset_date: Day | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  change_reason: string | null;
+}
+
+export interface HistoryEntry {
+  id: Uuid;
+  patient_id: Uuid;
+  created_at: Instant;
+  current: HistoryVersion;
+  versions?: HistoryVersion[];
+}
+
+/* ---------- Prescriptions ---------- */
+
+export type Route =
+  | "oral"
+  | "sublingual"
+  | "intravenous"
+  | "intramuscular"
+  | "subcutaneous"
+  | "topical"
+  | "inhaled"
+  | "nasal"
+  | "ophthalmic"
+  | "otic"
+  | "rectal"
+  | "other";
+
+export type PrescriptionStatus = "active" | "cancelled";
+
+export interface PrescriptionItem {
+  id: Uuid;
+  medicine: MedicineRef;
+  dose: string;
+  route: Route;
+  frequency: string;
+  duration_days: number | null;
+  quantity: number;
+  instructions: string | null;
+}
+
+export interface Prescription {
+  id: Uuid;
+  consultation_id: Uuid;
+  patient: PatientRef;
+  doctor: DoctorRef;
+  status: PrescriptionStatus;
+  items: PrescriptionItem[];
+  notes: string | null;
+  issued_by: PersonRef;
+  issued_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
+/* ---------- Billing ---------- */
+
+export type ServiceCategory =
+  | "consultation"
+  | "laboratory"
+  | "imaging"
+  | "procedure"
+  | "bed"
+  | "other";
+
+export interface Service {
+  id: Uuid;
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  price: Money;
+  description: string | null;
+  doctor: DoctorRef | null;
+  department: DepartmentRef | null;
+  is_active: boolean;
+}
+
+export type InvoiceStatus = "unpaid" | "partially_paid" | "paid" | "void";
+export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer" | "other";
+
+export interface InvoiceLine {
+  id: Uuid;
+  service_id: Uuid | null;
+  description: string;
+  code?: string | null;
+  quantity: number;
+  unit_price: Money;
+  amount: Money;
+}
+
+export interface Refund {
+  id: Uuid;
+  refund_number: string;
+  amount: Money;
+  method: PaymentMethod;
+  reason: string;
+  refunded_by: PersonRef;
+  refunded_at: Instant;
+}
+
+export interface Payment {
+  id: Uuid;
+  receipt_number: string;
+  invoice_id: Uuid;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string | null;
+  received_by: PersonRef;
+  received_at: Instant;
+  refunded: Money;
+  refundable: Money;
+  refunds: Refund[];
+}
+
+export interface Invoice {
+  id: Uuid;
+  number: string;
+  patient: PatientRef;
+  appointment_id: Uuid | null;
+  items: InvoiceLine[];
+  subtotal: Money;
+  discount_amount: Money;
+  discount_reason: string | null;
+  total: Money;
+  paid: Money;
+  refunded: Money;
+  balance: Money;
+  status: InvoiceStatus;
+  currency: string;
+  issued_by: PersonRef | null;
+  issued_at: Instant;
+  void_reason?: string | null;
+  voided_at?: Instant | null;
+  source?: "desk" | "pharmacy";
+  payments?: Payment[];
+}
+
+export interface PaymentReceipt {
+  invoice_number: string;
+  invoice_total: Money;
+  balance_after: Money;
+  currency: string;
+  payment: Payment;
+}
+
+export interface RefundReceipt {
+  invoice_number: string;
+  balance_after: Money;
+  currency: string;
+  payment_receipt_number: string;
+  refund: Refund;
+}
+
+export interface PatientBalance {
+  patient_id: Uuid;
+  currency: string;
+  outstanding: Money;
+  open_invoices: { id: Uuid; number: string; total: Money; balance: Money; issued_at?: Instant }[];
+}
+
+/* ---------- Pharmacy ---------- */
+
+export type MedicineForm =
+  | "tablet"
+  | "capsule"
+  | "syrup"
+  | "suspension"
+  | "injection"
+  | "infusion"
+  | "cream"
+  | "ointment"
+  | "drops"
+  | "inhaler"
+  | "suppository"
+  | "powder"
+  | "other";
+
+export interface MedicineRef {
+  id: Uuid;
+  name: string;
+  generic_name?: string | null;
+  form?: MedicineForm;
+  strength?: string | null;
+}
+
+export interface Medicine {
+  id: Uuid;
+  name: string;
+  generic_name: string | null;
+  form: MedicineForm;
+  strength: string | null;
+  unit_price: Money | null;
+  reorder_level: number;
+  manufacturer?: string | null;
+  is_active: boolean;
+}
+
+export interface StockRow {
+  medicine: MedicineRef;
+  usable: number;
+  expired: number;
+  next_expiry: Day | null;
+  reorder_level: number;
+  low: boolean;
+}
+
+export interface Batch {
+  id: Uuid;
+  medicine: MedicineRef;
+  batch_number: string;
+  expiry_date: Day;
+  quantity_received: number;
+  quantity_on_hand: number;
+  unit_cost: Money | null;
+  supplier: string | null;
+  received_at: Instant;
+  expired?: boolean;
+}
+
+export interface ExpiringBatch extends Batch {
+  days_left: number;
+}
+
+export type MovementKind = "received" | "dispensed" | "adjustment" | "write_off";
+
+export interface StockMovement {
+  id: Uuid;
+  batch_id: Uuid;
+  kind: MovementKind;
+  quantity: number;
+  balance_after: number;
+  reason: string | null;
+  reference?: string | null;
+  recorded_by: PersonRef | null;
+  recorded_at: Instant;
+}
+
+export interface DispensingStatus {
+  prescription_id: Uuid;
+  status: PrescriptionStatus;
+  items: {
+    prescription_item_id: Uuid;
+    medicine: MedicineRef;
+    prescribed: number;
+    dispensed: number;
+    remaining: number;
+  }[];
+  dispensations: Dispensation[];
+}
+
+export interface Dispensation {
+  id: Uuid;
+  prescription_id: Uuid;
+  dispensed_by: PersonRef;
+  dispensed_at: Instant;
+  lines: {
+    prescription_item_id: Uuid;
+    medicine: MedicineRef;
+    batch: { id: Uuid; batch_number: string; expiry_date: Day };
+    quantity: number;
+  }[];
+  invoice: { id: Uuid; number: string; total: Money; currency?: string };
+}
+
+/* ---------- Reports, dashboard, audit ---------- */
+
+export interface Dashboard {
+  today: Day;
+  appointments_by_status: Partial<Record<AppointmentStatus, number>>;
+  waiting: number;
+  in_consultation: number;
+  new_patients: number;
+  low_stock_medicines: number;
+  expiring_batches: number;
+  money: {
+    currency: string;
+    invoiced: Money;
+    collected: Money;
+    refunded: Money;
+    net_collected: Money;
+    outstanding?: Money;
+  } | null;
+}
+
+export interface ReportPeriod {
+  date_from: Day;
+  date_to: Day;
+  timezone: string;
+}
+
+export interface Report<Row, Totals = Record<string, string | number>> {
+  period: ReportPeriod;
+  currency?: string;
+  rows: Row[];
+  totals: Totals;
+  by_method?: Record<string, Money>;
+  by_category?: Record<string, Money>;
+  registered_by_sex?: Record<string, number>;
+}
+
+export interface AuditEvent {
+  id: Uuid;
+  at: Instant;
+  actor: PersonRef | null;
+  action: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  patient_id: Uuid | null;
+  details: Record<string, unknown> | null;
+  request_id: string | null;
+  ip: string | null;
+}

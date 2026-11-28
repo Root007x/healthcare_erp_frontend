@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/500.css";
+@import "@fontsource/atkinson-hyperlegible-next/600.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/atkinson-hyperlegible-next/800.css";
+@import "@fontsource/atkinson-hyperlegible-mono/400.css";
+@import "@fontsource/atkinson-hyperlegible-mono/500.css";
+
+/*
+  Tokens. See DESIGN.md for the reasoning.
+  paper/surface/ink/rule: the record itself. scrub: actions. marker: "with the doctor now".
+  alert: allergies and destructive actions. caution: low stock, waiting, unpaid.
+*/
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --color-paper: #f3f5f2;
+  --color-paper-2: #e9ede9;
+  --color-surface: #ffffff;
+  --color-ink: #17201c;
+  --color-ink-2: #46524d;
+  --color-ink-3: #5f6a65;
+  --color-rule: #d9dfdb;
+  --color-rule-strong: #b9c3be;
+  /* Boundaries of inputs, selects and secondary buttons: 3:1 on surface and paper (WCAG 1.4.11). */
+  --color-control: #858f8a;
+
+  --color-scrub: #0e5a4a;
+  --color-scrub-hover: #0a4a3c;
+  --color-scrub-soft: #e3efea;
+  --color-scrub-ink: #0b4a3d;
+
+  --color-marker: #f4d35e;
+  --color-marker-soft: #fbefc0;
+  /* The marker as a small status dot on white, where #f4d35e would be too faint. */
+  --color-marker-ink: #a88412;
+
+  --color-alert: #b3261e;
+  --color-alert-hover: #951f18;
+  --color-alert-soft: #fbe9e7;
+
+  --color-caution: #8a5100;
+  --color-caution-soft: #fdf1dc;
+
+  --color-calm: #2f5d8a;
+  --color-calm-soft: #e6eef6;
+
+  --text-xs: 0.78rem;
+  --text-xs--line-height: 1.1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.3rem;
+  --text-base: 0.95rem;
+  --text-base--line-height: 1.45rem;
+  --text-lg: 1.075rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.35rem;
+  --text-xl--line-height: 1.8rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.2rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-pop: 0 1px 2px rgb(23 32 28 / 0.06), 0 8px 24px -6px rgb(23 32 28 / 0.18);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    /* Keep focused fields clear of the sticky header (h-14) when tabbing backwards.
+       StickyActionBar sets scroll-padding-bottom while it is on screen. */
+    scroll-padding-top: 4.5rem;
+  }
+  body {
+    @apply bg-paper text-ink font-sans text-base antialiased;
+    font-feature-settings: "kern";
+  }
+  ::selection {
+    background: var(--color-marker);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-scrub);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  button,
+  [role="button"],
+  a[href],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2346524d' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-size: 16px;
+    background-repeat: no-repeat;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .ident {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+
+/* The one orchestrated motion: the called-in row gets its highlighter stroke. */
+@keyframes marker-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+.marker-sweep {
+  background-image: linear-gradient(var(--color-marker), var(--color-marker));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: marker-sweep 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

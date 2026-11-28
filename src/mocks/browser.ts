@@ -1,0 +1,72 @@
+/**
+ * Mock API for demos and screenshots: `npm run dev:mock` (NEXT_PUBLIC_MOCK_API=true).
+ * Only src/components/Providers.tsx imports this module, dynamically, in mock mode.
+ *
+ * DEMO ACCOUNTS (all with the password `demo-password`)
+ *
+ *   admin@demo.test        super_admin   every permission, no staff record
+ *   manager@demo.test      admin         Imran Kabir, hospital manager (no clinical access)
+ *   frontdesk@demo.test    receptionist  Mitu Das: patients, bookings, queue board, billing desk
+ *   doctor@demo.test       doctor        Dr Farhana Rahman (Medicine): the fullest queue today
+ *   nurse@demo.test        nurse         Shirin Sultana (linked nurse record: nursing notes)
+ *   pharmacist@demo.test   pharmacist    Habibur Rahman: stock, batches, dispensing
+ *   accountant@demo.test   accountant    Selina Parvin: prices, refunds, voids, revenue report
+ *   auditor@demo.test      auditor       Nasrin Akhter: audit log only
+ *
+ *   Other doctors sign in as firstname.lastname@demo.test (kamrul.hasan@, nusrat.jahan@,
+ *   tanvir.ahmed@, shahida.akter@, mahbubur.rahman@, sabrina.chowdhury@).
+ *   nadia.islam@demo.test is a pending invitation (can't sign in yet); rubel.mia@demo.test
+ *   is deactivated (403 "Account disabled").
+ *
+ * DEMO TOKENS AND CODES
+ *   - Forgot password / invitations print a working link to the browser console. The
+ *     reset endpoint also accepts the token "demo" (does nothing, returns 204).
+ *   - Public sign-up's email verification code is always 123456.
+ *
+ * DATA
+ *   Seeded relative to today in Asia/Dhaka (see seed.ts): today always has a queue with
+ *   every appointment status, 30 days of history, two weeks of bookings and stock alerts.
+ *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
+ *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
+ */
+import { setupWorker } from "msw/browser";
+import { db, initDb, resetMockData } from "./db";
+import { handlers } from "./handlers";
+import { flush } from "./persist";
+
+declare global {
+  interface Window {
+    __mockApi?: { db: typeof db; reset: () => void };
+  }
+}
+
+let started: Promise<void> | null = null;
+
+export async function startMockWorker(): Promise<void> {
+  if (started) return started;
+  started = (async () => {
+    initDb();
+    const worker = setupWorker(...handlers);
+    await worker.start({
+      onUnhandledRequest: "bypass",
+      quiet: true,
+      serviceWorker: { url: "/mockServiceWorker.js" },
+    });
+    window.__mockApi = {
+      db,
+      reset: () => {
+        resetMockData();
+        window.location.reload();
+      },
+    };
+    window.addEventListener("pagehide", flush);
+    console.info("[mock api] Running. Sign in as doctor@demo.test (or see src/mocks/browser.ts), password demo-password.");
+    // Pharmacists can't search patients (guide 3.10): these ids are ready to dispense.
+    const ready = db.prescriptions
+      .filter((rx) => rx.status === "active" && !db.dispensations.some((d) => d.prescription_id === rx.id))
+      .slice(-3)
+      .map((rx) => rx.id);
+    console.info("[mock api] Prescriptions ready to dispense:", ready.join(", "));
+  })();
+  return started;
+}

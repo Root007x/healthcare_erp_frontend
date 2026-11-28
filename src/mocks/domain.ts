@@ -1,0 +1,521 @@
+/**
+ * Business rules shared by the seed and the handlers: permissions, numbering, the audit
+ * log, appointment slots, invoice arithmetic (guide 7.5), stock and dispensing (FEFO).
+ */
+import type {
+  AppointmentEvent,
+  AppointmentEventType,
+  InvoiceStatus,
+  Money,
+  PaymentMethod,
+  PersonRef,
+  ServiceCategory,
+  Uuid,
+} from "@/api/types";
+import { badRequest, conflict, notFound } from "./lib/errors";
+import { cents, money } from "./lib/money";
+import { randomHex, uuid } from "./lib/random";
+import { at, addDays, dayOf, daysBetween, iso, minutesOf, today, weekdayOf } from "./lib/time";
+import {
+  db,
+  type AppointmentRow,
+  type BatchRow,
+  type DispensationRow,
+  type InvoiceLineRow,
+  type InvoiceRow,
+  type MedicineRow,
+  type MovementRow,
+  type PaymentRow,
+  type PrescriptionRow,
+  type RefundRow,
+  type StaffRow,
+  type UserRow,
+} from "./store";
+
+export const CURRENCY = "BDT";
+export const BOOKING_DAYS_AHEAD = 60;
+export const EXPIRY_WARNING_DAYS = 90;
+
+/* ------------------------------------------------------------ lookups */
+
+export function byId<T extends { id: Uuid }>(rows: T[], id: string | undefined | null): T | undefined {
+  if (!id) return undefined;
+  return rows.find((r) => r.id === id);
+}
+
+export function mustFind<T extends { id: Uuid }>(rows: T[], id: string | undefined, detail: string): T {
+  const row = byId(rows, id);
+  if (!row) throw notFound(detail);
+  return row;
+}
+
+export function personRef(user: UserRow): PersonRef {
+  return { id: user.id, full_name: user.full_name, email: user.email };
+}
+
+export function userRef(id: Uuid | null | undefined): PersonRef | null {
+  const u = byId(db.users, id);
+  return u ? personRef(u) : null;
+}
+
+/* -------------------------------------------------------- permissions */
+
+export function permissionsOf(user: UserRow): Set<string> {
+  const roles = db.roles.filter((r) => user.role_ids.includes(r.id));
+  if (roles.some((r) => r.is_system)) return new Set(db.permissions.map((p) => p.code));
+  return new Set(roles.flatMap((r) => r.permissions));
+}
+
+/** Permissions in `needed` that `held` lacks, sorted. */
+export function missing(held: Set<string>, needed: Iterable<string>): string[] {
+  return [...new Set(needed)].filter((p) => !held.has(p)).sort();
+}
+
+export function escalationMessage(missingCodes: string[]) {
+  return `You can only grant or manage permissions you have yourself. Missing: ${missingCodes.join(", ")}`;
+}
+
+/** The staff record linked to an account, if any. */
+export function linkedStaff(userId: Uuid): StaffRow | undefined {
+  return db.staff.find((s) => s.user_id === userId);
+}
+
+/** The active doctor record this account acts as, if any (guide 2). */
+export function actingDoctorId(userId: Uuid): Uuid | null {
+  const s = linkedStaff(userId);
+  return s && s.is_active && s.staff_type === "doctor" ? s.id : null;
+}
+
+/* ------------------------------------------------------------ numbers */
+
+const pad = (n: number) => String(n).padStart(6, "0");
+
+export function nextNumber(kind: keyof typeof db.counters): string {
+  db.counters[kind] += 1;
+  const n = pad(db.counters[kind]);
+  switch (kind) {
+    case "patient":
+      return `P-${n}`;
+    case "employee":
+      return `EMP-${n}`;
+    case "invoice":
+      return `INV-${n}`;
+    case "receipt":
+      return `RCPT-${n}`;
+    case "refund":
+      return `RF-${n}`;
+  }
+}
+
+/* --------------------------------------------------------------- audit */
+
+export interface AuditInput {
+  actor: PersonRef | null;
+  action: string;
+  resource_type?: string | null;
+  resource_id?: string | null;
+  patient_id?: Uuid | null;
+  details?: Record<string, unknown> | null;
+  request_id?: string | null;
+  at?: number;
+}
+
+export function audit(e: AuditInput) {
+  db.audit.push({
+    id: uuid(),
+    at: iso(e.at ?? Date.now()),
+    actor: e.actor,
+    action: e.action,
+    resource_type: e.resource_type ?? null,
+    resource_id: e.resource_id ?? null,
+    patient_id: e.patient_id ?? null,
+    details: e.details ?? null,
+    request_id: e.request_id ?? randomHex(16),
+    ip: "127.0.0.1",
+  });
+}
+
+/* --------------------------------------------------------- appointments */
+
+export function addEvent(
+  appt: AppointmentRow,
+  type: AppointmentEventType,
+  actor: PersonRef | null,
+  atMs: number,
+  note: string | null = null,
+  extra: Pick<AppointmentEvent, "from_start_at" | "to_start_at"> = {},
+) {
+  appt.events.push({ id: uuid(), type, at: iso(atMs), actor, note, ...extra });
+}
+
+export function nextQueueNumber(doctorId: Uuid, day: string): number {
+  const used = db.appointments
+    .filter((a) => a.doctor_id === doctorId && a.queue_date === day && a.queue_number !== null)
+    .map((a) => a.queue_number as number);
+  return used.length ? Math.max(...used) + 1 : 1;
+}
+
+export function leaveOn(doctorId: Uuid, day: string) {
+  return db.leaves.find((l) => l.doctor_id === doctorId && l.start_date <= day && l.end_date >= day);
+}
+
+export interface RawSlot {
+  start: number;
+  end: number;
+  department_id: Uuid;
+}
+
+/** Every slot of the weekly schedule on a day, ignoring bookings and leave. */
+export function scheduleSlots(doctorId: Uuid, day: string, departmentId?: Uuid): RawSlot[] {
+  const wd = weekdayOf(day);
+  const out: RawSlot[] = [];
+  for (const b of db.schedule) {
+    if (b.doctor_id !== doctorId || b.weekday !== wd) continue;
+    if (departmentId && b.department_id !== departmentId) continue;
+    const endMin = minutesOf(b.end_time);
+    for (let m = minutesOf(b.start_time); m + b.slot_minutes <= endMin; m += b.slot_minutes) {
+      const start = at(day, `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+      out.push({ start, end: start + b.slot_minutes * 60_000, department_id: b.department_id });
+    }
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** Appointments that hold time (not cancelled, not no-show). */
+export function holdsTime(a: AppointmentRow) {
+  return a.status !== "cancelled" && a.status !== "no_show" && a.start_at !== null;
+}
+
+function overlaps(a: AppointmentRow, start: number, end: number) {
+  if (!a.start_at || !a.end_at) return false;
+  return Date.parse(a.start_at) < end && Date.parse(a.end_at) > start;
+}
+
+/** Free slots: the weekly schedule minus leave, bookings and times already past. */
+export function freeSlots(doctorId: Uuid, day: string, departmentId?: Uuid, ignoreAppointmentId?: Uuid): RawSlot[] {
+  if (leaveOn(doctorId, day)) return [];
+  const now = Date.now();
+  const booked = db.appointments.filter(
+    (a) => a.doctor_id === doctorId && a.queue_date === day && holdsTime(a) && a.id !== ignoreAppointmentId,
+  );
+  return scheduleSlots(doctorId, day, departmentId).filter(
+    (s) => s.start > now && !booked.some((a) => overlaps(a, s.start, s.end)),
+  );
+}
+
+/** Checks a requested start time against the schedule; returns the slot or throws 400/409. */
+export function claimSlot(
+  doctor: StaffRow,
+  patientId: Uuid,
+  startMs: number,
+  departmentId: Uuid | undefined,
+  ignoreAppointmentId?: Uuid,
+): RawSlot {
+  const day = dayOf(startMs);
+  if (startMs <= Date.now()) throw badRequest("Appointments can't start in the past");
+  if (daysBetween(today(), day) > BOOKING_DAYS_AHEAD) {
+    throw badRequest(`Appointments can be booked at most ${BOOKING_DAYS_AHEAD} days ahead`);
+  }
+  const slot = scheduleSlots(doctor.id, day, departmentId).find((s) => s.start === startMs);
+  if (!slot) throw conflict("That time isn't one of the doctor's free slots any more. Pick another slot.");
+  if (leaveOn(doctor.id, day)) throw conflict("The doctor is on leave that day. Pick another day.");
+  const taken = db.appointments.some(
+    (a) => a.id !== ignoreAppointmentId && a.doctor_id === doctor.id && holdsTime(a) && overlaps(a, slot.start, slot.end),
+  );
+  if (taken) throw conflict("That slot was just taken. Pick another slot.");
+  const clash = db.appointments.find(
+    (a) => a.id !== ignoreAppointmentId && a.patient_id === patientId && holdsTime(a) && overlaps(a, slot.start, slot.end),
+  );
+  if (clash) {
+    const other = byId(db.staff, clash.doctor_id);
+    throw conflict(`The patient already has an appointment at that time (with ${other?.full_name ?? "another doctor"})`);
+  }
+  return slot;
+}
+
+/* -------------------------------------------------------------- billing */
+
+export function paymentRefunded(p: PaymentRow): number {
+  return db.refunds.filter((r) => r.payment_id === p.id).reduce((s, r) => s + cents(r.amount), 0);
+}
+
+export interface InvoiceFigures {
+  paid: number;
+  refunded: number;
+  net: number;
+  balance: number;
+  status: InvoiceStatus;
+}
+
+/** Guide 7.5: status and balance are calculated, never stored. */
+export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
+  const payments = db.payments.filter((p) => p.invoice_id === inv.id);
+  const paid = payments.reduce((s, p) => s + cents(p.amount), 0);
+  const refunded = payments.reduce((s, p) => s + paymentRefunded(p), 0);
+  const net = paid - refunded;
+  const total = cents(inv.total);
+  if (inv.voided_at) return { paid, refunded, net, balance: 0, status: "void" };
+  const balance = total - net;
+  const status: InvoiceStatus = balance <= 0 ? "paid" : net > 0 ? "partially_paid" : "unpaid";
+  return { paid, refunded, net, balance, status };
+}
+
+export interface NewLine {
+  service_id: Uuid | null;
+  description: string;
+  code: string | null;
+  quantity: number;
+  unit_price: Money;
+  category: ServiceCategory | "medicines";
+}
+
+export function createInvoice(input: {
+  patient_id: Uuid;
+  appointment_id: Uuid | null;
+  lines: NewLine[];
+  discount_cents?: number;
+  discount_reason?: string | null;
+  issued_by: PersonRef | null;
+  at: number;
+  source: "desk" | "pharmacy";
+}): InvoiceRow {
+  const items: InvoiceLineRow[] = input.lines.map((l) => ({
+    id: uuid(),
+    service_id: l.service_id,
+    description: l.description,
+    code: l.code,
+    quantity: l.quantity,
+    unit_price: l.unit_price,
+    amount: money(cents(l.unit_price) * l.quantity),
+    category: l.category,
+  }));
+  const subtotal = items.reduce((s, l) => s + cents(l.amount), 0);
+  const discount = input.discount_cents ?? 0;
+  const inv: InvoiceRow = {
+    id: uuid(),
+    number: nextNumber("invoice"),
+    patient_id: input.patient_id,
+    appointment_id: input.appointment_id,
+    items,
+    subtotal: money(subtotal),
+    discount_amount: money(discount),
+    discount_reason: discount > 0 ? (input.discount_reason ?? null) : null,
+    total: money(subtotal - discount),
+    currency: CURRENCY,
+    issued_by: input.issued_by,
+    issued_at: iso(input.at),
+    source: input.source,
+    void_reason: null,
+    voided_at: null,
+  };
+  db.invoices.push(inv);
+  return inv;
+}
+
+export function recordPayment(
+  inv: InvoiceRow,
+  amountCents: number,
+  method: PaymentMethod,
+  reference: string | null,
+  by: PersonRef,
+  atMs: number,
+): PaymentRow {
+  const p: PaymentRow = {
+    id: uuid(),
+    receipt_number: nextNumber("receipt"),
+    invoice_id: inv.id,
+    amount: money(amountCents),
+    method,
+    reference,
+    received_by: by,
+    received_at: iso(atMs),
+  };
+  db.payments.push(p);
+  return p;
+}
+
+export function recordRefund(
+  p: PaymentRow,
+  amountCents: number,
+  method: PaymentMethod,
+  reason: string,
+  by: PersonRef,
+  atMs: number,
+): RefundRow {
+  const r: RefundRow = {
+    id: uuid(),
+    refund_number: nextNumber("refund"),
+    payment_id: p.id,
+    amount: money(amountCents),
+    method,
+    reason,
+    refunded_by: by,
+    refunded_at: iso(atMs),
+  };
+  db.refunds.push(r);
+  return r;
+}
+
+/* ---------------------------------------------------------------- stock */
+
+/** A batch counts as expired on its expiry date (guide 3.10). */
+export function isExpired(b: BatchRow, onDay: string = today()) {
+  return b.expiry_date <= onDay;
+}
+
+/** Usable (unexpired) and expired units; `asOf` ignores batches received later (seeding the past). */
+export function stockOf(medicineId: Uuid, onDay: string = today(), asOf: number = Date.now()) {
+  const batches = db.batches.filter(
+    (b) => b.medicine_id === medicineId && b.quantity_on_hand > 0 && Date.parse(b.received_at) <= asOf,
+  );
+  let usable = 0;
+  let expired = 0;
+  let next: string | null = null;
+  for (const b of batches) {
+    if (isExpired(b, onDay)) expired += b.quantity_on_hand;
+    else {
+      usable += b.quantity_on_hand;
+      if (!next || b.expiry_date < next) next = b.expiry_date;
+    }
+  }
+  return { usable, expired, next_expiry: next };
+}
+
+export function addMovement(
+  b: BatchRow,
+  kind: MovementRow["kind"],
+  quantity: number,
+  reason: string | null,
+  reference: string | null,
+  by: PersonRef | null,
+  atMs: number,
+): MovementRow {
+  b.quantity_on_hand += quantity;
+  const m: MovementRow = {
+    id: uuid(),
+    batch_id: b.id,
+    medicine_id: b.medicine_id,
+    kind,
+    quantity,
+    balance_after: b.quantity_on_hand,
+    reason,
+    reference,
+    recorded_by: by,
+    recorded_at: iso(atMs),
+  };
+  db.movements.push(m);
+  return m;
+}
+
+export function medicineLabel(m: MedicineRow) {
+  return [m.name, m.strength].filter(Boolean).join(" ");
+}
+
+export function dispensedSoFar(prescriptionItemId: Uuid): number {
+  let n = 0;
+  for (const d of db.dispensations) for (const l of d.lines) if (l.prescription_item_id === prescriptionItemId) n += l.quantity;
+  return n;
+}
+
+/**
+ * Dispenses against a prescription: earliest-expiry-first across unexpired batches, one
+ * pharmacy invoice for exactly what was handed over. Throws 400/409 with nothing changed.
+ */
+export function dispense(
+  rx: PrescriptionRow,
+  request: { prescription_item_id: Uuid; quantity: number }[],
+  by: PersonRef,
+  atMs: number,
+): DispensationRow {
+  if (rx.status === "cancelled") throw badRequest("This prescription was cancelled");
+  const day = dayOf(atMs);
+
+  // Validate everything first: nothing is dispensed or billed on failure.
+  const perItem = new Map<Uuid, number>();
+  for (const line of request) {
+    const item = rx.items.find((i) => i.id === line.prescription_item_id);
+    if (!item) throw badRequest("That item isn't on this prescription");
+    perItem.set(item.id, (perItem.get(item.id) ?? 0) + line.quantity);
+  }
+  const perMedicine = new Map<Uuid, number>();
+  for (const [itemId, qty] of perItem) {
+    const item = rx.items.find((i) => i.id === itemId)!;
+    const med = byId(db.medicines, item.medicine_id)!;
+    const remaining = item.quantity - dispensedSoFar(itemId);
+    if (qty > remaining) throw badRequest(`Only ${remaining} of ${medicineLabel(med)} remain to be dispensed`);
+    if (med.unit_price === null) throw badRequest(`${medicineLabel(med)} has no selling price yet`);
+    perMedicine.set(med.id, (perMedicine.get(med.id) ?? 0) + qty);
+  }
+  for (const [medId, qty] of perMedicine) {
+    const { usable } = stockOf(medId, day, atMs);
+    if (qty > usable) {
+      const med = byId(db.medicines, medId)!;
+      throw conflict(`Only ${usable} units of ${medicineLabel(med)} are in stock (unexpired)`);
+    }
+  }
+
+  const consultation = byId(db.consultations, rx.consultation_id);
+  const appointment = byId(db.appointments, consultation?.appointment_id);
+  const dispensationId = uuid();
+  const lines: DispensationRow["lines"] = [];
+  const invoiceLines: NewLine[] = [];
+  const movements: { batch: BatchRow; qty: number }[] = [];
+
+  for (const [itemId, qty] of perItem) {
+    const item = rx.items.find((i) => i.id === itemId)!;
+    const med = byId(db.medicines, item.medicine_id)!;
+    let left = qty;
+    const batches = db.batches
+      .filter((b) => b.medicine_id === med.id && b.quantity_on_hand > 0 && !isExpired(b, day) && Date.parse(b.received_at) <= atMs)
+      .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date) || a.received_at.localeCompare(b.received_at));
+    for (const b of batches) {
+      if (left <= 0) break;
+      const take = Math.min(left, b.quantity_on_hand);
+      left -= take;
+      lines.push({ prescription_item_id: itemId, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
+      movements.push({ batch: b, qty: take });
+    }
+    invoiceLines.push({
+      service_id: null,
+      description: `${medicineLabel(med)} ${med.form}`,
+      code: null,
+      quantity: qty,
+      unit_price: med.unit_price!,
+      category: "medicines",
+    });
+  }
+
+  const invoice = createInvoice({
+    patient_id: appointment?.patient_id ?? "",
+    appointment_id: appointment?.id ?? null,
+    lines: invoiceLines,
+    issued_by: by,
+    at: atMs,
+    source: "pharmacy",
+  });
+  for (const m of movements) addMovement(m.batch, "dispensed", -m.qty, null, invoice.number, by, atMs);
+
+  const d: DispensationRow = {
+    id: dispensationId,
+    prescription_id: rx.id,
+    dispensed_by: by,
+    dispensed_at: iso(atMs),
+    lines,
+    invoice_id: invoice.id,
+  };
+  db.dispensations.push(d);
+  return d;
+}
+
+/* ------------------------------------------------------------- periods */
+
+/** Report period from query (guide 3.11): defaults, ≤ 366 days, from ≤ to. */
+export function reportPeriod(from: string | undefined, to: string | undefined) {
+  const dateTo = to ?? today();
+  const dateFrom = from ?? dateTo.slice(0, 8) + "01";
+  if (dateFrom > dateTo) throw badRequest("date_from can't be after date_to");
+  if (daysBetween(dateFrom, dateTo) + 1 > 366) throw badRequest("A report can cover at most 366 days");
+  const days: string[] = [];
+  for (let d = dateFrom; d <= dateTo; d = addDays(d, 1)) days.push(d);
+  return { dateFrom, dateTo, days };
+}

@@ -1,0 +1,32 @@
+/**
+ * Every mock endpoint, under `${config.apiBaseUrl}` ("/api/v1"). Order matters only where
+ * a fixed segment and a parameter share a position: "/staff/me" is listed before
+ * "/staff/:staffId", "/appointments/walk-ins" before "/appointments/:appointmentId".
+ */
+import { appointmentHandlers } from "./appointments-queue";
+import { auditHandlers } from "./audit";
+import { authHandlers } from "./auth";
+import { billingHandlers } from "./billing";
+import { clinicalHandlers } from "./clinical";
+import { patientHandlers } from "./patients";
+import { pharmacyHandlers } from "./pharmacy";
+import { prescriptionHandlers } from "./prescriptions";
+import { reportHandlers } from "./reports-dashboard";
+import { scheduleHandlers } from "./schedules";
+import { structureStaffHandlers } from "./structure-staff";
+import { userRoleHandlers } from "./users-roles";
+
+export const handlers = [
+  ...authHandlers,
+  ...userRoleHandlers,
+  ...structureStaffHandlers,
+  ...scheduleHandlers,
+  ...patientHandlers,
+  ...appointmentHandlers,
+  ...clinicalHandlers,
+  ...prescriptionHandlers,
+  ...billingHandlers,
+  ...pharmacyHandlers,
+  ...reportHandlers,
+  ...auditHandlers,
+];

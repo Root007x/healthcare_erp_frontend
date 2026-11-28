@@ -1,0 +1,196 @@
+"use client";
+
+import {
+  forwardRef,
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import { Search, X } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { ErrorNotice } from "./feedback";
+
+/**
+ * Control boundary: `border-control` (3:1, WCAG 1.4.11). Focus thickens it to a solid
+ * 2px scrub line (border + 1px ring), alert when the value is invalid.
+ */
+export const controlClass =
+  "w-full rounded-md border bg-surface px-3 text-ink placeholder:text-ink-3 " +
+  "border-control hover:border-ink-3 focus:border-scrub focus:outline-none focus:ring-1 focus:ring-scrub " +
+  "disabled:bg-paper disabled:text-ink-3 disabled:border-rule-strong " +
+  "aria-[invalid=true]:border-alert aria-[invalid=true]:focus:border-alert aria-[invalid=true]:focus:ring-alert";
+const control = controlClass;
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
+  { className, ...rest },
+  ref,
+) {
+  return <input ref={ref} className={cn(control, "h-10 text-[0.95rem]", className)} {...rest} />;
+});
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  function Textarea({ className, rows = 3, ...rest }, ref) {
+    return (
+      <textarea ref={ref} rows={rows} className={cn(control, "py-2 text-[0.95rem] leading-relaxed", className)} {...rest} />
+    );
+  },
+);
+
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
+  { className, children, ...rest },
+  ref,
+) {
+  return (
+    <select
+      ref={ref}
+      className={cn(
+        control,
+        "select-chevron h-10 appearance-none pr-8 text-[0.95rem]",
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </select>
+  );
+});
+
+export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode }>(
+  function Checkbox({ label, hint, className, id, ...rest }, ref) {
+    const auto = useId();
+    const cid = id ?? auto;
+    return (
+      <div className={cn("flex items-start gap-2.5", className)}>
+        <input
+          ref={ref}
+          id={cid}
+          type="checkbox"
+          className="mt-0.5 size-4 shrink-0 rounded border-control accent-scrub"
+          {...rest}
+        />
+        <label htmlFor={cid} className="text-sm leading-5">
+          <span className="text-ink">{label}</span>
+          {hint && <span className="block text-xs text-ink-3">{hint}</span>}
+        </label>
+      </div>
+    );
+  },
+);
+
+/**
+ * Label + control + hint + error. Pass the control as children; `id` ties them together.
+ * The hint stays visible next to an error (limits matter most then). Field errors are not
+ * live regions: on submit, focus moves to the first invalid control, which reads its
+ * error through aria-describedby. Spread `fieldAria(id, error, !!hint)` on the control.
+ */
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  error,
+  required,
+  optional,
+  className,
+  children,
+}: {
+  label: ReactNode;
+  htmlFor: string;
+  hint?: ReactNode;
+  error?: string;
+  required?: boolean;
+  optional?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline gap-1.5 text-sm font-semibold text-ink">
+        {label}
+        {required && <span className="sr-only"> (required)</span>}
+        {optional && <span className="text-xs font-normal text-ink-3"> (optional)</span>}
+      </label>
+      {children}
+      {error && (
+        <p id={`${htmlFor}-error`} className="mt-1 text-sm text-alert">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={`${htmlFor}-hint`} className="mt-1 text-xs text-ink-3">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Spread on a control inside <Field> to wire aria attributes. Pass `hint` when the Field has one. */
+export function fieldAria(id: string, error?: string, hint?: boolean) {
+  const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
+  return {
+    id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": describedBy || undefined,
+  } as const;
+}
+
+/** The top-of-form error: rules spanning several fields, or a business-rule refusal. */
+export function FormError({ error, message }: { error?: unknown; message?: string | null }) {
+  if (message) {
+    return (
+      <div role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm font-medium text-ink">
+        {message}
+      </div>
+    );
+  }
+  if (!error) return null;
+  return <ErrorNotice error={error} compact />;
+}
+
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  label,
+  className,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  label: string;
+  className?: string;
+  autoFocus?: boolean;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+      <input
+        type="search"
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        maxLength={100}
+        className={cn(control, "h-10 pl-9 pr-9 text-[0.95rem] [&::-webkit-search-cancel-button]:hidden")}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-3 hover:text-ink"
+        >
+          <X className="size-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("flex flex-wrap items-center justify-end gap-2 pt-2", className)}>{children}</div>;
+}

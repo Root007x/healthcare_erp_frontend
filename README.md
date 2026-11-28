@@ -1,0 +1,89 @@
+# Hospital ERP frontend
+
+The staff web app for the hospital ERP backend: front desk, doctors, nurses, billing,
+pharmacy, administration, reports and audit. Built from `frontend-guide.md`, which is
+the API contract; `DESIGN.md` holds the design system and code conventions.
+
+Next.js 16 (App Router), React 19, TypeScript, TanStack Query, react-hook-form + zod,
+Radix primitives, Tailwind CSS 4.
+
+## Running it
+
+```bash
+npm install
+cp .env.example .env.local     # then edit
+npm run dev                    # http://localhost:3000, needs the backend
+npm run dev:mock               # no backend: in-browser mock API with demo data
+```
+
+Mock mode demo accounts all use the password `demo-password`:
+`admin@demo.test` (super admin), `frontdesk@demo.test`, `doctor@demo.test`,
+`nurse@demo.test`, `pharmacist@demo.test`, `accountant@demo.test`,
+`manager@demo.test` (admin), `auditor@demo.test`. Never build production with
+`NEXT_PUBLIC_MOCK_API=true`.
+
+Production:
+
+```bash
+npm run build
+API_PROXY_TARGET=https://api.internal node .next/standalone/server.js
+```
+
+`output: "standalone"` produces a self-contained server in `.next/standalone` (copy
+`.next/static` and `public` next to it, as usual for standalone builds).
+
+## Configuration
+
+See `.env.example`. `NEXT_PUBLIC_*` values are fixed at build time; `API_PROXY_TARGET`
+is read when the server starts.
+
+Two ways to reach the API:
+
+1. **Same origin (recommended).** Leave `NEXT_PUBLIC_API_BASE_URL=/api/v1` and set
+   `API_PROXY_TARGET`; Next forwards `/api/*` and `/health/*` to the backend. Or put
+   both behind one reverse proxy. No CORS setup needed.
+2. **Cross origin.** Set `NEXT_PUBLIC_API_BASE_URL=https://api.example.org/api/v1` and
+   add this app's origin to the backend's `CORS_ORIGINS`. The CSP's `connect-src`
+   picks up that origin automatically.
+
+On the backend, `FRONTEND_URL` must be this app's `https://` address; the email links
+land on `/accept-invite` and `/reset-password`.
+
+## How the guide's rules are implemented
+
+| Guide | Where |
+|---|---|
+| 4.2–4.3 Token storage, single-flight refresh across tabs (Web Locks), re-read under lock, store new token first, 401 on refresh signs out | `src/api/session.ts`, `src/api/client.ts` |
+| 4.6 401 refresh-once, 403 refetches `/users/me` on `Missing permission` | `src/api/client.ts`, `src/lib/queryClient.ts` |
+| 4.8 Token read from `location.hash`, then removed from the address bar | `src/features/auth/SetPasswordPage.tsx` |
+| 4.9 429 with `Retry-After` countdown | `useCooldown` in `src/lib/hooks.ts`, used by the auth pages and My account |
+| 5 Permission-built menus, routes and controls; never role names | `src/components/shell/nav.ts`, `Guard.tsx`, `useAuth().can` |
+| 6.3–6.4 `detail` shown verbatim with the `X-Request-ID`; 422 `loc` mapped to fields | `ErrorNotice`, `FormError`, `src/lib/forms.ts` |
+| 6.6 The one safe 409 retried automatically (twice, jittered) | `src/api/client.ts` |
+| 6.8 Money as strings, integer-cent previews | `src/lib/money.ts` |
+| 6.9 Hospital time zone and hospital "today" everywhere | `src/lib/time.ts`, `useHospitalToday` |
+| 6.11 CSV download with the Authorization header | `downloadFile` in `src/api/client.ts` |
+| 9.1 Polling pauses in hidden tabs, backs off on 503 | TanStack Query defaults + `src/lib/queryClient.ts` |
+| 9.3 Payments, refunds, invoices, dispensing and stock writes never blind-retried | each feature's mutation handlers |
+| Security: per-request nonce CSP, no third-party scripts, `no-referrer` | `src/proxy.ts`, `next.config.ts` |
+
+## Types
+
+`src/api/types.ts` is written from the guide. When the backend's `openapi.json` is
+available, save it at the project root, run `npm run api:types` (install
+`openapi-typescript` first), and reconcile any differences. Keep that `openapi.json`
+in the repository in case `/docs` is disabled in production.
+
+## Project layout
+
+```
+src/
+  app/            routes (thin server files that set the page title)
+  features/       one folder per module: pages, panels, api.ts (query hooks)
+  components/ui   the component library
+  components/shell  app shell, navigation, Guard
+  api/            HTTP client, session, types, shared lookups
+  auth/           AuthProvider (current user, staff record, permissions)
+  lib/            time, money, forms, labels, hooks
+  mocks/          MSW mock API for `npm run dev:mock`
+```

@@ -1,0 +1,1108 @@
+/**
+ * Builds the demo hospital relative to the current hospital day (Asia/Dhaka), so "today"
+ * always has a queue, consultations, invoices and stock alerts:
+ * - 30 days of history (visits, consultations, prescriptions, invoices, dispensing);
+ * - today: every appointment status, one patient with each doctor at most, queue numbers
+ *   in arrival order (the demo doctor's queue is the fullest);
+ * - two weeks of upcoming bookings; one doctor on leave next week.
+ *
+ * Randomness is seeded, so account, staff and patient ids are the same on every load.
+ */
+import type {
+  AppointmentKind,
+  ConsultationContent,
+  ConsultationVersion,
+  HistoryVersion,
+  PaymentMethod,
+  PersonRef,
+  Uuid,
+} from "@/api/types";
+import {
+  addEvent,
+  addMovement,
+  audit,
+  byId,
+  createInvoice,
+  dispense,
+  leaveOn,
+  nextNumber,
+  nextQueueNumber,
+  personRef,
+  recordPayment,
+  recordRefund,
+  scheduleSlots,
+  type NewLine,
+  type RawSlot,
+} from "./domain";
+import {
+  AREAS,
+  DEPARTMENTS,
+  DOCTORS,
+  EXTRA_ACCOUNTS,
+  FEMALE_FIRST,
+  HISTORY_POOL,
+  LAST,
+  MALE_FIRST,
+  MEDICINES,
+  OTHER_STAFF,
+  PENICILLIN,
+  PERMISSIONS,
+  RELATIONSHIPS,
+  ROLES,
+  SERVICES,
+  SPECIALIZATIONS,
+  VISITS,
+  type DoctorFixture,
+  type HistoryFixture,
+  type VisitTemplate,
+} from "./fixtures";
+import { cents } from "./lib/money";
+import { seededRandom } from "./lib/random";
+import { addDays, at, iso, today, weekdayOf } from "./lib/time";
+import {
+  db,
+  emptyStore,
+  replaceStore,
+  type AppointmentRow,
+  type BatchRow,
+  type ConsultationRow,
+  type InvoiceRow,
+  type PatientRow,
+  type PrescriptionRow,
+  type StaffRow,
+  type UserRow,
+} from "./store";
+
+export const DEMO_PASSWORD = "demo-password";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const HISTORY_DAYS = 30;
+const UPCOMING_DAYS = 14;
+
+export function seed() {
+  const store = emptyStore();
+  store.seededFor = today();
+  replaceStore(store);
+
+  const rng = seededRandom(20_301);
+  const T = db.seededFor;
+  const NOW = Date.now();
+  const wdT = weekdayOf(T);
+  const recentFrom = at(addDays(T, -2), "00:00");
+
+  /** An instant no later than `minutesAgo` before now (keeps today's events in the past). */
+  const past = (natural: number, minutesAgo = 1) => Math.min(natural, NOW - minutesAgo * MIN);
+
+  const log = (
+    atMs: number,
+    actor: PersonRef | null,
+    action: string,
+    resource_type: string | null,
+    resource_id: string | null,
+    patient_id: Uuid | null = null,
+    details: Record<string, unknown> | null = null,
+  ) => {
+    if (atMs >= recentFrom && atMs <= NOW) audit({ at: atMs, actor, action, resource_type, resource_id, patient_id, details });
+  };
+
+  /* ---------------------------------------------- permissions, roles */
+
+  db.permissions = PERMISSIONS.map((p) => ({ ...p }));
+  const roleId: Record<string, Uuid> = {};
+  for (const r of ROLES) {
+    const id = rng.uuid();
+    roleId[r.name] = id;
+    db.roles.push({ id, name: r.name, description: r.description, is_system: r.is_system, permissions: [...r.permissions] });
+  }
+
+  /* ------------------------------------------------------- structure */
+
+  const deptId: Record<string, Uuid> = {};
+  for (const d of DEPARTMENTS) {
+    const id = rng.uuid();
+    deptId[d.code] = id;
+    db.departments.push({
+      id,
+      name: d.name,
+      code: d.code,
+      description: d.description,
+      location: d.location,
+      phone: d.phone,
+      head_staff_id: null,
+      is_active: d.active,
+    });
+  }
+  const deptCode = (id: Uuid) => db.departments.find((d) => d.id === id)?.code ?? "";
+
+  const specId: Record<string, Uuid> = {};
+  for (const s of SPECIALIZATIONS) {
+    const id = rng.uuid();
+    specId[s.name] = id;
+    db.specializations.push({ id, name: s.name, description: s.description, is_active: s.active });
+  }
+
+  /* -------------------------------------------------------- accounts */
+
+  const userByEmail: Record<string, UserRow> = {};
+  let accountSeq = 0;
+  const addUser = (email: string, name: string, role: string | null, active = true, verified = true): UserRow => {
+    const u: UserRow = {
+      id: rng.uuid(),
+      email,
+      full_name: name,
+      // A pending invitation has no password until the invitation is accepted.
+      password: verified ? DEMO_PASSWORD : "",
+      role_ids: role ? [roleId[role]] : [],
+      is_active: active,
+      email_verified: verified,
+      created_at: iso(at(addDays(T, -420 + accountSeq++ * 11), "10:30")),
+    };
+    db.users.push(u);
+    userByEmail[email] = u;
+    return u;
+  };
+
+  addUser(EXTRA_ACCOUNTS[0].email, EXTRA_ACCOUNTS[0].name, EXTRA_ACCOUNTS[0].role);
+
+  /* ----------------------------------------------------------- staff */
+
+  const addStaff = (row: Omit<StaffRow, "id" | "employee_number">): StaffRow => {
+    const s: StaffRow = { id: rng.uuid(), employee_number: nextNumber("employee"), ...row };
+    db.staff.push(s);
+    return s;
+  };
+
+  const doctors: { fx: DoctorFixture; row: StaffRow; user: UserRow | null }[] = [];
+  for (const fx of DOCTORS) {
+    const user = fx.email ? addUser(fx.email, fx.name, "doctor") : null;
+    const row = addStaff({
+      full_name: fx.name,
+      staff_type: "doctor",
+      employment_type: fx.employment,
+      designation: fx.designation,
+      phone: `+880 1711-0${String(40000 + doctors.length * 137).slice(0, 5)}`,
+      email: fx.email,
+      department_id: deptId[fx.home],
+      joined_on: addDays(T, -rng.int(400, 4000)),
+      is_active: fx.active !== false,
+      user_id: user?.id ?? null,
+      doctor: {
+        medical_registration_number: fx.regNo,
+        qualifications: fx.qualifications,
+        bio: fx.bio,
+        specialization_ids: fx.specializations.map((n) => specId[n]),
+        department_ids: fx.departments.map((c) => deptId[c]),
+      },
+    });
+    doctors.push({ fx, row, user });
+  }
+
+  const staffByName: Record<string, StaffRow> = {};
+  for (const fx of OTHER_STAFF) {
+    const user = fx.email ? addUser(fx.email, fx.name, fx.role, fx.active !== false) : null;
+    staffByName[fx.name] = addStaff({
+      full_name: fx.name,
+      staff_type: fx.type,
+      employment_type: fx.employment,
+      designation: fx.designation,
+      phone: `+880 1811-0${String(52000 + Object.keys(staffByName).length * 211).slice(0, 5)}`,
+      email: fx.email,
+      department_id: fx.department ? deptId[fx.department] : null,
+      joined_on: addDays(T, -rng.int(200, 2500)),
+      is_active: fx.active !== false,
+      user_id: user?.id ?? null,
+      doctor: null,
+    });
+  }
+  for (const acc of EXTRA_ACCOUNTS.slice(1)) addUser(acc.email, acc.name, acc.role, acc.active, acc.verified);
+  // The pending invitation went out two days ago.
+  userByEmail["nadia.islam@demo.test"].created_at = iso(at(addDays(T, -2), "11:20"));
+
+  const heads: Record<string, string> = {
+    MED: "Dr Farhana Rahman",
+    CARD: "Dr Kamrul Hasan",
+    PAED: "Dr Nusrat Jahan",
+    EMR: "Dr Tanvir Ahmed",
+    ORTH: "Dr Shahida Akter",
+  };
+  for (const d of db.departments) {
+    const head = doctors.find((x) => x.fx.name === heads[d.code]);
+    d.head_staff_id = head?.row.id ?? null;
+  }
+
+  const ref = (email: string) => personRef(userByEmail[email]);
+  const FRONT = ref("frontdesk@demo.test");
+  const NURSE = ref("nurse@demo.test");
+  const PHARM = ref("pharmacist@demo.test");
+  const ACCOUNTS = ref("accountant@demo.test");
+  const MANAGER = ref("manager@demo.test");
+  const ADMIN = ref("admin@demo.test");
+  const demo = doctors[0];
+  const DEMO_DOC = personRef(demo.user!);
+
+  /* -------------------------------------------------------- schedules */
+
+  for (const { fx, row } of doctors) {
+    for (const b of fx.blocks) {
+      for (let k = 0; k < 7; k++) {
+        if (b.offsets.includes(k)) continue;
+        db.schedule.push({
+          id: rng.uuid(),
+          doctor_id: row.id,
+          weekday: ((wdT - 1 + k) % 7) + 1,
+          start_time: b.start,
+          end_time: b.end,
+          slot_minutes: b.slot,
+          department_id: deptId[b.department],
+        });
+      }
+    }
+  }
+
+  const doctorNamed = (name: string) => doctors.find((d) => d.fx.name === name)!.row;
+  db.leaves.push(
+    {
+      id: rng.uuid(),
+      doctor_id: doctorNamed("Dr Mahbubur Rahman").id,
+      start_date: addDays(T, 6),
+      end_date: addDays(T, 10),
+      reason: "Annual leave",
+      created_at: iso(at(addDays(T, -12), "12:10")),
+      created_by: MANAGER,
+    },
+    {
+      id: rng.uuid(),
+      doctor_id: doctorNamed("Dr Kamrul Hasan").id,
+      start_date: addDays(T, -21),
+      end_date: addDays(T, -19),
+      reason: "Cardiology conference",
+      created_at: iso(at(addDays(T, -40), "09:40")),
+      created_by: MANAGER,
+    },
+    {
+      id: rng.uuid(),
+      doctor_id: doctorNamed("Dr Nusrat Jahan").id,
+      start_date: addDays(T, 25),
+      end_date: addDays(T, 26),
+      reason: "Personal",
+      created_at: iso(at(addDays(T, -3), "15:00")),
+      created_by: MANAGER,
+    },
+  );
+
+  /* --------------------------------------------------------- patients */
+
+  const usedNames = new Set<string>();
+  const childIdx = (i: number) => i % 5 === 3;
+  const penicillinIdx = new Set([2, 9, 21, 33, 50]);
+
+  for (let i = 1; i <= 60; i++) {
+    const female = i % 2 === 0 ? rng.chance(0.7) : rng.chance(0.3);
+    const firsts = female ? FEMALE_FIRST : MALE_FIRST;
+    let name = "";
+    for (let k = 0; !name || usedNames.has(name); k++) {
+      name = `${firsts[(i * 7 + k) % firsts.length]} ${LAST[(i * 3 + k * 5 + (female ? 4 : 0)) % LAST.length]}`;
+    }
+    usedNames.add(name);
+
+    const child = childIdx(i);
+    const age = child ? rng.int(1, 11) : rng.int(19, 78);
+    const birthYear = Number(T.slice(0, 4)) - age;
+    let dob: string | null = `${birthYear}-${String(rng.int(1, 12)).padStart(2, "0")}-${String(rng.int(1, 28)).padStart(2, "0")}`;
+    let estimated = false;
+    if (i % 9 === 4) {
+      dob = `${birthYear}-01-01`;
+      estimated = true;
+    }
+    if (i === 17 || i === 41) dob = null;
+
+    let created: number;
+    if (i <= 44) created = at(addDays(T, -420 + i * 8), "09:00") + rng.int(0, 480) * MIN;
+    else if (i <= 56) created = at(addDays(T, -HISTORY_DAYS + Math.floor((i - 45) * 2.5)), "08:30") + rng.int(0, 240) * MIN;
+    else created = Math.max(at(T, "00:05"), past(at(T, "09:00") + (i - 57) * 50 * MIN, (61 - i) * 35));
+
+    // Every third number is on the "01711" range, so a phone search finds several.
+    const prefix = i % 3 === 0 ? "711" : `${rng.pick(["3", "5", "7", "8", "9"])}${rng.int(10, 99)}`;
+    const phone = `+8801${prefix}000${String(100 + i).padStart(3, "0")}`;
+    const lastName = name.split(" ")[1];
+    const guardian = `${rng.pick(MALE_FIRST)} ${lastName}`;
+    const p: PatientRow = {
+      id: rng.uuid(),
+      patient_number: nextNumber("patient"),
+      full_name: name,
+      sex: female ? "female" : "male",
+      date_of_birth: dob,
+      dob_is_estimated: estimated,
+      blood_group: rng.chance(0.7) ? rng.pick(["A+", "A-", "B+", "B-", "AB+", "O+", "O+", "B+", "O-"] as const) : null,
+      phone,
+      email: !child && rng.chance(0.25) ? `${name.toLowerCase().replace(/\s+/g, ".")}${i}@example.com` : null,
+      national_id: !child && rng.chance(0.7) ? String(1_990_000_000 + i * 7_919) : null,
+      address: `House ${rng.int(1, 120)}, Road ${rng.int(1, 30)}, ${rng.pick(AREAS)}`,
+      emergency_contact_name: child ? guardian : rng.chance(0.8) ? `${rng.pick(female ? MALE_FIRST : FEMALE_FIRST)} ${lastName}` : null,
+      emergency_contact_relationship: child ? "Father" : rng.pick(RELATIONSHIPS),
+      emergency_contact_phone: `+8801${rng.pick(["7", "8", "9"])}${rng.int(10, 99)}000${String(400 + i).padStart(3, "0")}`,
+      created_at: iso(created),
+      updated_at: iso(created),
+    };
+    if (!p.emergency_contact_name) {
+      p.emergency_contact_relationship = null;
+      p.emergency_contact_phone = null;
+    }
+    db.patients.push(p);
+
+    // Medical history.
+    const recordedBy = rng.chance(0.5) ? DEMO_DOC : NURSE;
+    const histAt = created + 20 * MIN;
+    const entries: HistoryFixture[] = [];
+    if (penicillinIdx.has(i)) entries.push(PENICILLIN);
+    const pool = HISTORY_POOL.filter((h) => (h.title === "Caesarean section" ? female && !child : true)).filter(
+      (h) => !child || h.category === "immunization" || h.title === "Bronchial asthma",
+    );
+    const extra = child ? rng.int(0, 1) : rng.int(0, 3);
+    for (let k = 0; k < extra; k++) {
+      const h = rng.pick(pool);
+      if (!entries.includes(h)) entries.push(h);
+    }
+    entries.forEach((h, k) => {
+      const v1: HistoryVersion = {
+        version: 1,
+        category: h.category,
+        title: h.title,
+        details: h.details,
+        severity: h.severity,
+        status: "active",
+        onset_date: h.category === "chronic_condition" && dob ? addDays(T, -rng.int(300, 3000)) : null,
+        recorded_by: recordedBy,
+        recorded_at: iso(histAt + k * MIN),
+        change_reason: null,
+      };
+      const entry = { id: rng.uuid(), patient_id: p.id, created_at: v1.recorded_at, versions: [v1] };
+      db.history.push(entry);
+      if (h.category === "chronic_condition" && rng.chance(0.4)) {
+        entry.versions.push({
+          ...v1,
+          version: 2,
+          details: `${h.details ?? ""}; reviewed, plan unchanged`.replace(/^; /, ""),
+          recorded_by: DEMO_DOC,
+          recorded_at: iso(Math.max(created + 2 * HOUR, at(addDays(T, -rng.int(3, 25)), "11:00"))),
+          change_reason: "Updated at review",
+        });
+      }
+    });
+    if (i === 12) {
+      // A withdrawn mistake and a resolved condition, with their trails.
+      const e1: HistoryVersion = {
+        version: 1,
+        category: "allergy",
+        title: "Aspirin",
+        details: "Recorded against the wrong patient",
+        severity: "moderate",
+        status: "active",
+        onset_date: null,
+        recorded_by: NURSE,
+        recorded_at: iso(created + HOUR),
+        change_reason: null,
+      };
+      db.history.push({
+        id: rng.uuid(),
+        patient_id: p.id,
+        created_at: e1.recorded_at,
+        versions: [
+          e1,
+          { ...e1, version: 2, status: "entered_in_error", recorded_at: iso(created + 2 * HOUR), change_reason: "Entered on the wrong chart" },
+        ],
+      });
+      const r1: HistoryVersion = {
+        version: 1,
+        category: "other",
+        title: "Pulmonary tuberculosis",
+        details: "Six-month DOTS course started",
+        severity: "moderate",
+        status: "active",
+        onset_date: addDays(T, -900),
+        recorded_by: DEMO_DOC,
+        recorded_at: iso(created + 3 * HOUR),
+        change_reason: null,
+      };
+      db.history.push({
+        id: rng.uuid(),
+        patient_id: p.id,
+        created_at: r1.recorded_at,
+        versions: [r1, { ...r1, version: 2, status: "resolved", details: "Course completed; sputum negative", recorded_at: iso(at(addDays(T, -600), "10:00")), change_reason: "Treatment completed" }],
+      });
+    }
+    log(created, FRONT, "patient.created", "patient", p.id, p.id, { patient_number: p.patient_number });
+  }
+
+  const registeredBy = (p: PatientRow, day: string) => p.created_at.slice(0, 10) <= day;
+  const adults = db.patients.filter((_, k) => !childIdx(k + 1));
+  const children = db.patients.filter((_, k) => childIdx(k + 1));
+  const patientNo = (n: number) => db.patients[n - 1];
+
+  /* -------------------------------------------------------- medicines */
+
+  const medKey = (name: string, strength: string | null) => `${name}|${strength ?? ""}`;
+  const medId: Record<string, Uuid> = {};
+  for (const m of MEDICINES) {
+    const id = rng.uuid();
+    medId[medKey(m.name, m.strength)] = id;
+    db.medicines.push({
+      id,
+      name: m.name,
+      generic_name: m.generic,
+      form: m.form,
+      strength: m.strength,
+      unit_price: m.price,
+      reorder_level: m.reorder,
+      manufacturer: m.maker,
+      is_active: m.active !== false,
+    });
+    m.batches.forEach(([qty, expiresIn], k) => {
+      // First batches arrived months ago; later ones partly within this month's report.
+      const recent = k > 0 && expiresIn > 90;
+      const receivedMs = at(addDays(T, recent ? -rng.int(3, 25) : -rng.int(60, 300)), "11:00");
+      const b: BatchRow = {
+        id: rng.uuid(),
+        medicine_id: id,
+        batch_number: `${m.name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase()}-${String(rng.int(2300, 2699))}${String.fromCharCode(65 + k)}`,
+        expiry_date: addDays(T, expiresIn),
+        quantity_received: qty,
+        quantity_on_hand: 0,
+        unit_cost: m.price ? (cents(m.price) * 0.7 / 100).toFixed(2) : null,
+        supplier: m.maker,
+        received_at: iso(receivedMs),
+      };
+      db.batches.push(b);
+      addMovement(b, "received", qty, null, null, PHARM, receivedMs);
+    });
+  }
+  // An old, used-up batch, and a few ledger corrections.
+  {
+    const pcm = db.medicines[0];
+    const receivedMs = at(addDays(T, -260), "10:00");
+    const old: BatchRow = {
+      id: rng.uuid(),
+      medicine_id: pcm.id,
+      batch_number: "PAR-2211A",
+      expiry_date: addDays(T, -95),
+      quantity_received: 300,
+      quantity_on_hand: 0,
+      unit_cost: "1.05",
+      supplier: "Sample Pharma Ltd",
+      received_at: iso(receivedMs),
+    };
+    db.batches.push(old);
+    addMovement(old, "received", 300, null, null, PHARM, receivedMs);
+    addMovement(old, "dispensed", -260, null, "Before the current system", PHARM, at(addDays(T, -150), "12:00"));
+    addMovement(old, "write_off", -40, "Expired, returned to supplier", null, PHARM, at(addDays(T, -94), "10:30"));
+
+    const batchOf = (name: string, k: number) => db.batches.filter((b) => b.medicine_id === db.medicines.find((m) => m.name === name)!.id)[k];
+    addMovement(batchOf("Paracetamol", 1), "adjustment", -12, "Count differs at month-end stock take", null, PHARM, at(addDays(T, -6), "17:00"));
+    addMovement(batchOf("Aspirin", 1), "write_off", -50, "Expired, set aside for return", null, PHARM, at(addDays(T, -2), "16:30"));
+    addMovement(batchOf("Ciprofloxacin", 0), "adjustment", 4, "Found a carton in the ward store", null, PHARM, at(addDays(T, -1), "15:45"));
+    log(at(addDays(T, -2), "16:30"), PHARM, "stock.written_off", "batch", batchOf("Aspirin", 1).id, null, { quantity: -50 });
+  }
+  const medicineFor = (name: string, strength: string) => medId[medKey(name, strength)];
+
+  /* --------------------------------------------------------- services */
+
+  for (const s of SERVICES) {
+    db.services.push({
+      id: rng.uuid(),
+      code: s.code,
+      name: s.name,
+      category: s.category,
+      price: s.price,
+      description: s.description,
+      doctor_id: null,
+      department_id: s.department ? deptId[s.department] : null,
+      is_active: s.active !== false,
+    });
+  }
+  const feeService: Record<Uuid, Uuid> = {};
+  doctors.forEach(({ fx, row }, k) => {
+    const id = rng.uuid();
+    feeService[row.id] = id;
+    db.services.push({
+      id,
+      code: `CONS-${fx.home}-${String(k + 1).padStart(2, "0")}`,
+      name: `Consultation: ${fx.name}`,
+      category: "consultation",
+      price: fx.fee,
+      description: "Outpatient consultation fee",
+      doctor_id: row.id,
+      department_id: deptId[fx.home],
+      is_active: fx.active !== false,
+    });
+  });
+  const serviceByCode = (code: string) => db.services.find((s) => s.code === code)!;
+
+  /* ------------------------------------------------ visit building blocks */
+
+  const templatesFor = (deptIdValue: Uuid) => {
+    const code = deptCode(deptIdValue);
+    return VISITS.filter((v) => v.departments.includes(code));
+  };
+
+  const newAppointment = (input: {
+    patient: PatientRow;
+    doctor: StaffRow;
+    department_id: Uuid;
+    day: string;
+    slot: RawSlot | null;
+    reason: string;
+    bookedAt: number;
+    kind?: AppointmentKind;
+  }): AppointmentRow => {
+    const kind = input.kind ?? "scheduled";
+    const a: AppointmentRow = {
+      id: rng.uuid(),
+      patient_id: input.patient.id,
+      doctor_id: input.doctor.id,
+      department_id: input.department_id,
+      kind,
+      status: kind === "walk_in" ? "checked_in" : "scheduled",
+      queue_date: input.day,
+      start_at: input.slot ? iso(input.slot.start) : null,
+      end_at: input.slot ? iso(input.slot.end) : null,
+      queue_number: null,
+      reason_for_visit: input.reason,
+      checked_in_at: null,
+      called_at: null,
+      completed_at: null,
+      cancellation_reason: null,
+      created_at: iso(input.bookedAt),
+      events: [],
+    };
+    if (kind === "walk_in") {
+      a.queue_number = nextQueueNumber(input.doctor.id, input.day);
+      a.checked_in_at = a.created_at;
+      addEvent(a, "walked_in", FRONT, input.bookedAt);
+      log(input.bookedAt, FRONT, "appointment.walk_in", "appointment", a.id, a.patient_id);
+    } else {
+      addEvent(a, "booked", FRONT, input.bookedAt);
+      log(input.bookedAt, FRONT, "appointment.booked", "appointment", a.id, a.patient_id);
+    }
+    db.appointments.push(a);
+    return a;
+  };
+
+  const checkIn = (a: AppointmentRow, ms: number) => {
+    a.status = "checked_in";
+    a.queue_number = nextQueueNumber(a.doctor_id, a.queue_date);
+    a.checked_in_at = iso(ms);
+    addEvent(a, "checked_in", FRONT, ms);
+    log(ms, FRONT, "appointment.checked_in", "appointment", a.id, a.patient_id, { queue_number: a.queue_number });
+  };
+  const call = (a: AppointmentRow, ms: number, by: PersonRef) => {
+    a.status = "in_consultation";
+    a.called_at = iso(ms);
+    addEvent(a, "called", by, ms);
+    log(ms, by, "appointment.called", "appointment", a.id, a.patient_id);
+  };
+  const complete = (a: AppointmentRow, ms: number, by: PersonRef) => {
+    a.status = "completed";
+    a.completed_at = iso(ms);
+    addEvent(a, "completed", by, ms);
+    log(ms, by, "appointment.completed", "appointment", a.id, a.patient_id);
+  };
+  const noShow = (a: AppointmentRow, ms: number, by: PersonRef | null, note: string) => {
+    a.status = "no_show";
+    addEvent(a, "no_show", by, ms, note);
+    log(ms, by, "appointment.no_show", "appointment", a.id, a.patient_id);
+  };
+  const cancel = (a: AppointmentRow, ms: number, reason: string) => {
+    a.status = "cancelled";
+    a.cancellation_reason = reason;
+    addEvent(a, "cancelled", FRONT, ms, reason);
+    log(ms, FRONT, "appointment.cancelled", "appointment", a.id, a.patient_id);
+  };
+
+  const contentOf = (tpl: VisitTemplate, day: string): ConsultationContent => ({
+    chief_complaint: tpl.chief_complaint,
+    symptoms: tpl.symptoms,
+    examination: tpl.examination,
+    assessment_plan: tpl.assessment_plan,
+    diagnoses: tpl.diagnoses.map((d) => ({ ...d })),
+    follow_up_date: tpl.follow_up_days ? addDays(day, tpl.follow_up_days) : null,
+    follow_up_instructions: tpl.follow_up_instructions,
+  });
+
+  type ConsultMode = "draft" | "signed" | "worked" | "amended";
+  const addConsultation = (
+    a: AppointmentRow,
+    tpl: VisitTemplate,
+    author: PersonRef,
+    openedMs: number,
+    doneMs: number,
+    mode: ConsultMode,
+  ): ConsultationRow => {
+    const full = contentOf(tpl, a.queue_date);
+    const v = (n: number, content: ConsultationContent, ms: number, status: "draft" | "signed", reason: string | null = null): ConsultationVersion => ({
+      ...content,
+      diagnoses: content.diagnoses.map((d) => ({ ...d })),
+      version: n,
+      status,
+      recorded_by: author,
+      recorded_at: iso(ms),
+      change_reason: reason,
+    });
+    const versions: ConsultationVersion[] = [];
+    if (mode === "draft") {
+      versions.push(v(1, { ...full, examination: null, assessment_plan: null, diagnoses: [] }, openedMs, "draft"));
+    } else if (mode === "worked") {
+      versions.push(v(1, { ...full, examination: null, assessment_plan: null, diagnoses: [] }, openedMs, "draft"));
+      versions.push(v(2, full, openedMs + 3 * MIN, "draft"));
+      versions.push(v(3, full, doneMs, "signed"));
+    } else {
+      versions.push(v(1, full, openedMs, "draft"));
+      versions.push(v(2, full, doneMs, "signed"));
+    }
+    const c: ConsultationRow = {
+      id: rng.uuid(),
+      appointment_id: a.id,
+      created_at: iso(openedMs),
+      signed_at: mode === "draft" ? null : iso(doneMs),
+      author_id: author.id,
+      versions,
+    };
+    db.consultations.push(c);
+    log(openedMs, author, "consultation.opened", "consultation", c.id, a.patient_id);
+    if (c.signed_at) log(doneMs, author, "consultation.signed", "consultation", c.id, a.patient_id, { version: versions.length });
+    return c;
+  };
+
+  const addPrescription = (c: ConsultationRow, tpl: VisitTemplate, author: PersonRef, ms: number): PrescriptionRow | null => {
+    if (!tpl.rx.length) return null;
+    const rx: PrescriptionRow = {
+      id: rng.uuid(),
+      consultation_id: c.id,
+      status: "active",
+      items: tpl.rx.map((r) => ({
+        id: rng.uuid(),
+        medicine_id: medicineFor(r.medicine, r.strength),
+        dose: r.dose,
+        route: r.route,
+        frequency: r.frequency,
+        duration_days: r.days,
+        quantity: r.quantity,
+        instructions: r.instructions,
+      })),
+      notes: null,
+      issued_by: author,
+      issued_at: iso(ms),
+      cancellation: null,
+    };
+    db.prescriptions.push(rx);
+    const appt = byId(db.appointments, c.appointment_id)!;
+    log(ms, author, "prescription.issued", "prescription", rx.id, appt.patient_id, { items: rx.items.length });
+    return rx;
+  };
+
+  const methods: PaymentMethod[] = ["cash", "cash", "cash", "mobile_banking", "mobile_banking", "card"];
+  const referenceFor = (m: PaymentMethod) =>
+    m === "mobile_banking"
+      ? `MB-${rng.int(100000, 999999)}`
+      : m === "card"
+        ? `Card slip ${String(rng.int(1000, 9999)).padStart(6, "0")}`
+        : null;
+
+  const pay = (inv: InvoiceRow, amountCents: number, ms: number, by: PersonRef = FRONT, method?: PaymentMethod) => {
+    const m = method ?? rng.pick(methods);
+    const p = recordPayment(inv, amountCents, m, referenceFor(m), by, ms);
+    log(ms, by, "payment.received", "payment", p.id, inv.patient_id, { amount: p.amount, receipt_number: p.receipt_number });
+    return p;
+  };
+
+  type PayMode = "paid" | "partial" | "unpaid";
+  const DISCOUNT_REASONS = ["Staff family discount", "Poor patient fund", "Follow-up within a week"];
+  const billVisit = (
+    a: AppointmentRow,
+    tests: string[],
+    ms: number,
+    mode: PayMode,
+    extraLines: NewLine[] = [],
+    discountPercent = 0,
+  ) => {
+    const fee = byId(db.services, feeService[a.doctor_id])!;
+    const lines: NewLine[] = [
+      { service_id: fee.id, description: fee.name, code: fee.code, quantity: 1, unit_price: fee.price, category: "consultation" },
+      ...tests.map((code) => {
+        const s = serviceByCode(code);
+        return { service_id: s.id, description: s.name, code: s.code, quantity: 1, unit_price: s.price, category: s.category };
+      }),
+      ...extraLines,
+    ];
+    // Discounts need billing:discount, so accounts issues those invoices.
+    const discount = discountPercent ? Math.round((cents(fee.price) * discountPercent) / 100 / 100) * 100 : 0;
+    const issuer = discount ? ACCOUNTS : FRONT;
+    const inv = createInvoice({
+      patient_id: a.patient_id,
+      appointment_id: a.id,
+      lines,
+      discount_cents: discount,
+      discount_reason: discount ? rng.pick(DISCOUNT_REASONS) : null,
+      issued_by: issuer,
+      at: ms,
+      source: "desk",
+    });
+    log(ms, issuer, "invoice.issued", "invoice", inv.id, a.patient_id, { number: inv.number, total: inv.total });
+    const total = cents(inv.total);
+    if (mode === "paid") pay(inv, total, ms + 2 * MIN);
+    if (mode === "partial") pay(inv, Math.round(total / 200) * 100, ms + 2 * MIN);
+    return inv;
+  };
+
+  const dispenseAll = (rx: PrescriptionRow, ms: number, payMode: PayMode) => {
+    try {
+      const d = dispense(
+        rx,
+        rx.items.map((i) => ({ prescription_item_id: i.id, quantity: i.quantity })),
+        PHARM,
+        ms,
+      );
+      const inv = byId(db.invoices, d.invoice_id)!;
+      log(ms, PHARM, "prescription.dispensed", "prescription", rx.id, inv.patient_id, { invoice: inv.number });
+      if (payMode === "paid") pay(inv, cents(inv.total), ms + 4 * MIN, FRONT, "cash");
+      return d;
+    } catch {
+      return null; // out of stock in the seed: leave it undispensed
+    }
+  };
+
+  const pickPatient = (pool: PatientRow[], day: string, busy: Set<Uuid>) => {
+    const candidates = pool.filter((p) => registeredBy(p, day) && !busy.has(p.id));
+    const p = rng.pick(candidates.length ? candidates : pool);
+    busy.add(p.id);
+    return p;
+  };
+  const poolFor = (doctor: StaffRow) => {
+    const codes = (doctor.doctor?.department_ids ?? []).map(deptCode);
+    if (codes.includes("PAED")) return children;
+    if (codes.includes("EMR")) return db.patients;
+    return adults;
+  };
+
+  const activeDoctors = doctors.filter((d) => d.row.is_active && d.user);
+
+  /* ------------------------------------------------------------ history */
+
+  for (let back = HISTORY_DAYS; back >= 1; back--) {
+    const day = addDays(T, -back);
+    const busyPatients = new Set<Uuid>();
+    for (const { fx, row, user } of activeDoctors) {
+      if (leaveOn(row.id, day)) continue;
+      const doc = personRef(user!);
+      const slots = scheduleSlots(row.id, day);
+      const want = fx.busy === "demo" ? rng.int(3, 6) : rng.int(1, 3);
+      const chosen: RawSlot[] = [];
+      for (let k = 0; k < want && slots.length; k++) chosen.push(slots.splice(rng.int(0, slots.length - 1), 1)[0]);
+      chosen.sort((x, y) => x.start - y.start);
+
+      const visits: { a: AppointmentRow; tpl: VisitTemplate; start: number }[] = [];
+      for (const slot of chosen) {
+        const tpl = rng.pick(templatesFor(slot.department_id).length ? templatesFor(slot.department_id) : VISITS);
+        const patient = pickPatient(poolFor(row), day, busyPatients);
+        const bookedAt = at(addDays(day, -rng.int(1, 10)), "10:00") + rng.int(0, 420) * MIN;
+        const a = newAppointment({ patient, doctor: row, department_id: slot.department_id, day, slot, reason: tpl.reason, bookedAt });
+        visits.push({ a, tpl, start: slot.start });
+      }
+      // Emergency sees walk-ins.
+      if (fx.home === "EMR" || fx.departments.includes("EMR")) {
+        const emr = deptId.EMR;
+        for (let k = 0, n = rng.int(0, 2); k < n; k++) {
+          const tpl = rng.pick(templatesFor(emr));
+          const patient = pickPatient(db.patients, day, busyPatients);
+          const start = at(day, "11:00") + rng.int(0, 300) * MIN;
+          const a = newAppointment({ patient, doctor: row, department_id: emr, day, slot: null, reason: tpl.reason, bookedAt: start - 10 * MIN, kind: "walk_in" });
+          visits.push({ a, tpl, start });
+        }
+      }
+      visits.sort((x, y) => x.start - y.start);
+
+      for (const { a, tpl, start } of visits) {
+        const roll = rng.next();
+        if (a.kind === "scheduled" && roll < 0.08) {
+          cancel(a, Math.min(start - 3 * HOUR, Date.parse(a.created_at) + 20 * HOUR), rng.pick(["Patient asked to cancel", "Patient travelling", "Booked twice by mistake"]));
+          continue;
+        }
+        if (a.kind === "scheduled" && roll < 0.17) {
+          noShow(a, past(at(addDays(day, 1), "01:00"), 5), null, "Didn't arrive");
+          continue;
+        }
+        if (a.kind === "scheduled") checkIn(a, start - rng.int(5, 25) * MIN);
+        const calledAt = start + rng.int(0, 10) * MIN;
+        if (roll > 0.97) {
+          noShow(a, past(at(addDays(day, 1), "01:00"), 5), null, "Left without being seen");
+          continue;
+        }
+        call(a, calledAt, doc);
+        const doneAt = calledAt + rng.int(8, 18) * MIN;
+        complete(a, doneAt, doc);
+
+        const mode: ConsultMode = rng.chance(0.08) ? "draft" : rng.chance(0.2) ? "worked" : "signed";
+        const c = addConsultation(a, tpl, doc, calledAt + 2 * MIN, doneAt - MIN, mode);
+        const rx = rng.chance(0.75) ? addPrescription(c, tpl, doc, doneAt - MIN) : null;
+        const tests = tpl.tests.filter(() => rng.chance(0.6));
+        const payRoll = rng.next();
+        billVisit(
+          a,
+          tests,
+          doneAt + 6 * MIN,
+          payRoll < 0.84 ? "paid" : payRoll < 0.92 ? "partial" : "unpaid",
+          [],
+          rng.chance(0.06) ? rng.pick([10, 20, 50]) : 0,
+        );
+        if (rx && back <= 12 && rng.chance(0.5)) dispenseAll(rx, doneAt + 35 * MIN, rng.chance(0.8) ? "paid" : "unpaid");
+      }
+    }
+  }
+
+  // RF-000001: an X-ray charged twice three days ago, refunded by accounts.
+  {
+    const day = addDays(T, -3);
+    const patient = adults.find((p) => registeredBy(p, day) && p.patient_number === "P-000014") ?? adults[5];
+    const xr = serviceByCode("IMG-XR-CHEST");
+    const issuedMs = at(day, "11:40");
+    const inv = createInvoice({
+      patient_id: patient.id,
+      appointment_id: null,
+      lines: [{ service_id: xr.id, description: xr.name, code: xr.code, quantity: 2, unit_price: xr.price, category: "imaging" }],
+      issued_by: FRONT,
+      at: issuedMs,
+      source: "desk",
+    });
+    const p = pay(inv, cents(inv.total), issuedMs + 3 * MIN, FRONT, "cash");
+    const r = recordRefund(p, cents(xr.price), "cash", "Charged twice for the X-ray", ACCOUNTS, at(day, "15:20"));
+    log(at(day, "15:20"), ACCOUNTS, "refund.created", "refund", r.id, patient.id, { refund_number: r.refund_number, amount: r.amount });
+  }
+
+  /* -------------------------------------------------------------- today */
+
+  type TodayStatus = "completed" | "no_show" | "in_consultation" | "checked_in" | "cancelled" | "scheduled" | "walk_in";
+  interface PlanItem {
+    status: TodayStatus;
+    offset: number;
+    patient?: PatientRow;
+    consult?: ConsultMode;
+    pay?: PayMode;
+    special?: "notes" | "void" | "rx_reissued" | "dispensed" | "rescheduled";
+  }
+
+  const buildToday = (doctor: StaffRow, user: UserRow, plan: PlanItem[]) => {
+    const doc = personRef(user);
+    const slots = scheduleSlots(doctor.id, T);
+    const busyPatients = new Set<Uuid>(
+      db.appointments.filter((a) => a.queue_date === T).map((a) => a.patient_id),
+    );
+    const offsets = plan.filter((p) => p.status !== "walk_in").map((p) => p.offset);
+    const minOff = Math.min(0, ...offsets);
+    const maxOff = Math.max(0, ...offsets);
+    if (slots.length < maxOff - minOff + 1) return;
+    let idx = slots.findIndex((s) => s.start > NOW);
+    if (idx < 0) idx = slots.length;
+    const pivot = Math.min(Math.max(idx, -minOff), slots.length - 1 - maxOff);
+
+    // Arrival order = plan order; spacing keeps every arrival in the past.
+    const arrived = plan.filter((p) => ["completed", "in_consultation", "checked_in", "walk_in"].includes(p.status));
+    let arrivalNo = 0;
+
+    for (const item of plan) {
+      const slot = item.status === "walk_in" ? null : slots[pivot + item.offset];
+      const tpls = templatesFor(slot?.department_id ?? doctor.doctor!.department_ids[0]);
+      const tpl = rng.pick(tpls.length ? tpls : VISITS);
+      const patient = item.patient ?? pickPatient(poolFor(doctor), T, busyPatients);
+      busyPatients.add(patient.id);
+      const isArrival = arrived.includes(item);
+      const arrivalAt = isArrival
+        ? Math.min(slot ? slot.start - 10 * MIN : NOW - 4 * MIN, NOW - (arrived.length - arrivalNo++) * 12 * MIN)
+        : 0;
+
+      const bookedAt = item.status === "walk_in" ? arrivalAt : past(at(addDays(T, -rng.int(1, 6)), "10:00") + rng.int(0, 400) * MIN, 60);
+      const a = newAppointment({
+        patient,
+        doctor,
+        department_id: slot?.department_id ?? doctor.doctor!.department_ids[0],
+        day: T,
+        slot,
+        reason: tpl.reason,
+        bookedAt,
+        kind: item.status === "walk_in" ? "walk_in" : "scheduled",
+      });
+
+      switch (item.status) {
+        case "scheduled":
+          if (item.special === "rescheduled" && slot) {
+            const from = slot.start - 24 * HOUR;
+            const movedAt = past(at(addDays(T, -1), "16:30"), 30);
+            addEvent(a, "rescheduled", FRONT, movedAt, "Patient asked for a later day", { from_start_at: iso(from), to_start_at: iso(slot.start) });
+          }
+          break;
+        case "cancelled":
+          cancel(a, past(at(T, "08:15"), 90), "Patient called to say they are unwell and can't travel");
+          break;
+        case "no_show":
+          noShow(a, past((slot?.start ?? NOW) + 40 * MIN, 20), FRONT, "Didn't arrive");
+          break;
+        case "checked_in":
+          checkIn(a, arrivalAt);
+          break;
+        case "walk_in":
+          break;
+        case "in_consultation":
+          checkIn(a, arrivalAt);
+          call(a, Math.min(arrivalAt + 6 * MIN, NOW - MIN), doc);
+          break;
+        case "completed": {
+          checkIn(a, arrivalAt);
+          const calledAt = arrivalAt + 5 * MIN;
+          const doneAt = arrivalAt + 11 * MIN;
+          call(a, calledAt, doc);
+          complete(a, doneAt, doc);
+          const c = addConsultation(a, tpl, doc, calledAt + MIN, doneAt - MIN, item.consult ?? "signed");
+          if (item.consult === "amended") {
+            const last = c.versions[c.versions.length - 1];
+            c.versions.push({
+              ...last,
+              version: last.version + 1,
+              diagnoses: [...last.diagnoses.map((d) => ({ ...d })), { kind: "secondary", description: "Iron deficiency anaemia", icd10_code: "D50.9" }],
+              assessment_plan: `${last.assessment_plan ?? ""}. CBC shows Hb 9.8 g/dl: add iron`.replace(/^\. /, ""),
+              recorded_at: iso(past(doneAt + 50 * MIN, 8)),
+              change_reason: "Added anaemia after the CBC report came back",
+            });
+            log(past(doneAt + 50 * MIN, 8), doc, "consultation.amended", "consultation", c.id, a.patient_id, { version: c.versions.length });
+          }
+          let rx: PrescriptionRow | null = null;
+          if (item.consult !== "draft") rx = addPrescription(c, tpl, doc, doneAt - MIN);
+          if (rx && item.special === "rx_reissued") {
+            rx.status = "cancelled";
+            rx.cancellation = { reason: "Wrong duration; reissued", cancelled_by: doc, cancelled_at: iso(doneAt) };
+            log(doneAt, doc, "prescription.cancelled", "prescription", rx.id, a.patient_id);
+            rx = addPrescription(c, tpl, doc, doneAt + 30_000);
+          }
+          if (item.special === "notes") {
+            const n1 = { id: rng.uuid(), consultation_id: c.id, kind: "nursing_note" as const, text: "Triage: BP 150/95, pulse 88/min, temp 98.6°F, SpO2 98%. Weight 64 kg.", author: NURSE, created_at: iso(arrivalAt + 2 * MIN), corrects_note_id: null };
+            const n2 = { id: rng.uuid(), consultation_id: c.id, kind: "doctor_note" as const, text: "Discussed diet and the warning signs. Daughter to bring the glucose diary next visit.", author: doc, created_at: iso(doneAt), corrects_note_id: null };
+            const n3 = { id: rng.uuid(), consultation_id: c.id, kind: "progress_note" as const, text: "Observed for 30 minutes after the injection; no reaction. Sent home.", author: NURSE, created_at: iso(past(doneAt + 35 * MIN, 6)), corrects_note_id: null };
+            const n4 = { id: rng.uuid(), consultation_id: c.id, kind: "progress_note" as const, text: "Correction: observed for 20 minutes (not 30) after the injection; no reaction. Sent home.", author: NURSE, created_at: iso(past(doneAt + 40 * MIN, 5)), corrects_note_id: n3.id };
+            db.notes.push(n1, n2, n3, n4);
+          }
+          const testCodes = tpl.tests.slice(0, 1);
+          if (item.special === "void") {
+            const echo = serviceByCode("CARD-ECHO");
+            const wrong = billVisit(a, [], doneAt + 4 * MIN, "unpaid", [
+              { service_id: echo.id, description: echo.name, code: echo.code, quantity: 1, unit_price: echo.price, category: "imaging" },
+            ]);
+            wrong.void_reason = "Wrong service selected: echo instead of ECG";
+            wrong.voided_at = iso(past(doneAt + 9 * MIN, 3));
+            log(Date.parse(wrong.voided_at), ACCOUNTS, "invoice.voided", "invoice", wrong.id, a.patient_id, { number: wrong.number });
+            billVisit(a, ["CARD-ECG"], past(doneAt + 10 * MIN, 2), item.pay ?? "paid");
+          } else {
+            billVisit(a, testCodes, doneAt + 5 * MIN, item.pay ?? "paid");
+          }
+          if (rx && item.special === "dispensed") dispenseAll(rx, past(doneAt + 25 * MIN, 4), "unpaid");
+          break;
+        }
+      }
+    }
+  };
+
+  // The demo doctor's day: every status, the fullest queue.
+  const allergic = (n: number) => patientNo(n);
+  const walkInNew = db.patients[db.patients.length - 1];
+  buildToday(demo.row, demo.user!, [
+    { status: "completed", offset: -6, consult: "worked", pay: "paid", special: "dispensed" },
+    { status: "completed", offset: -5, consult: "amended", pay: "partial", special: "rx_reissued" },
+    { status: "no_show", offset: -4 },
+    { status: "completed", offset: -3, consult: "draft", pay: "unpaid" },
+    { status: "completed", offset: -2, consult: "signed", pay: "paid", special: "notes" },
+    { status: "in_consultation", offset: -1, patient: allergic(9) },
+    { status: "checked_in", offset: 0 },
+    { status: "checked_in", offset: 1, patient: allergic(21) },
+    { status: "cancelled", offset: 2 },
+    { status: "scheduled", offset: 3 },
+    { status: "scheduled", offset: 4, special: "rescheduled" },
+    { status: "scheduled", offset: 5 },
+    { status: "walk_in", offset: 0, patient: walkInNew },
+  ]);
+
+  const others = activeDoctors.slice(1);
+  for (const { fx, row, user } of others) {
+    if (leaveOn(row.id, T)) continue;
+    switch (fx.busy) {
+      case "high":
+        buildToday(row, user!, [
+          { status: "completed", offset: -4, pay: "paid", special: "void" },
+          { status: "completed", offset: -3, pay: "paid" },
+          { status: "no_show", offset: -2 },
+          { status: "in_consultation", offset: -1 },
+          { status: "checked_in", offset: 0 },
+          { status: "checked_in", offset: 1 },
+          { status: "scheduled", offset: 2 },
+          { status: "scheduled", offset: 3 },
+        ]);
+        break;
+      case "medium":
+        buildToday(row, user!, [
+          { status: "completed", offset: -2, pay: rng.chance(0.5) ? "paid" : "unpaid" },
+          { status: "completed", offset: -1, consult: "draft", pay: "paid" },
+          { status: "checked_in", offset: 0 },
+          ...(fx.home === "EMR" ? [{ status: "walk_in" as const, offset: 0 }] : []),
+          { status: "scheduled", offset: 2 },
+        ]);
+        break;
+      case "low":
+        buildToday(row, user!, [
+          { status: "completed", offset: -1, pay: "paid" },
+          { status: "cancelled", offset: 1 },
+          { status: "scheduled", offset: 2 },
+        ]);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* ---------------------------------------------------------- upcoming */
+
+  for (let ahead = 1; ahead <= UPCOMING_DAYS; ahead++) {
+    const day = addDays(T, ahead);
+    const busyPatients = new Set<Uuid>();
+    for (const { fx, row } of activeDoctors) {
+      if (leaveOn(row.id, day)) continue;
+      const slots = scheduleSlots(row.id, day);
+      const want = Math.min(slots.length, fx.busy === "demo" ? rng.int(3, 6) : rng.int(0, 3));
+      for (let k = 0; k < want; k++) {
+        const slot = slots.splice(rng.int(0, slots.length - 1), 1)[0];
+        const tpls = templatesFor(slot.department_id);
+        const tpl = rng.pick(tpls.length ? tpls : VISITS);
+        const patient = pickPatient(poolFor(row), T, busyPatients);
+        newAppointment({
+          patient,
+          doctor: row,
+          department_id: slot.department_id,
+          day,
+          slot,
+          reason: ahead > 7 && rng.chance(0.4) ? `Follow-up: ${tpl.reason.toLowerCase()}` : tpl.reason,
+          bookedAt: past(at(addDays(T, -rng.int(0, 8)), "09:30") + rng.int(0, 480) * MIN, 30),
+        });
+      }
+    }
+  }
+
+  /* ------------------------------------------------------ recent admin */
+
+  const nadia = userByEmail["nadia.islam@demo.test"];
+  log(Date.parse(nadia.created_at), ADMIN, "user.invited", "user", nadia.id, null, { email: nadia.email });
+  const rubel = userByEmail["rubel.mia@demo.test"];
+  log(at(addDays(T, -1), "17:45"), ADMIN, "user.deactivated", "user", rubel.id);
+  for (const email of ["frontdesk@demo.test", "doctor@demo.test", "nurse@demo.test", "pharmacist@demo.test"]) {
+    const u = userByEmail[email];
+    log(past(at(T, "08:30") + rng.int(0, 40) * MIN, 120), personRef(u), "auth.login", "user", u.id);
+  }
+  log(past(at(addDays(T, -1), "14:00"), 60), MANAGER, "schedule.replaced", "doctor", doctorNamed("Dr Shahida Akter").id);
+  log(past(at(addDays(T, -2), "10:00"), 60), null, "auth.login_failed", null, null, null, { email: "frontdesk@demo.test" });
+
+  db.audit.sort((x, y) => x.at.localeCompare(y.at));
+}

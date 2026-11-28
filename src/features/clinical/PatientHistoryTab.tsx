@@ -1,0 +1,677 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useForm, type UseFormReturn } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { isApiError } from "@/api/client";
+import type { HistoryCategory, HistoryEntry, HistoryVersion, Severity } from "@/api/types";
+import { useAuth } from "@/auth/AuthProvider";
+import {
+  Button,
+  Checkbox,
+  DateTimeText,
+  DayText,
+  Dialog,
+  EmptyState,
+  ErrorNotice,
+  Field,
+  FormError,
+  Input,
+  KeyValues,
+  LoadingBlock,
+  Notice,
+  Person,
+  ReasonDialog,
+  Select,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  Textarea,
+  Toolbar,
+  TR,
+  fieldAria,
+} from "@/components/ui";
+import { applyServerErrors, changedFields } from "@/lib/forms";
+import { useHospitalToday } from "@/lib/hooks";
+import { historyCategoryLabel, historyStatusLabel, options, severityLabel } from "@/lib/labels";
+import {
+  addHistoryEntry,
+  clinicalKeys,
+  fetchHistoryEntry,
+  reviseHistoryEntry,
+  useHistoryEntry,
+  usePatientHistory,
+  type HistoryRevisionBody,
+} from "./api";
+import { HistoryStatusMark, SeverityMark } from "./shared";
+
+const CATEGORIES = Object.keys(historyCategoryLabel) as HistoryCategory[];
+const SEVERITIES = Object.keys(severityLabel) as Severity[];
+const statusOrder = { active: 0, resolved: 1, entered_in_error: 2 } as const;
+
+/** Medical history by category (guide 3.7). Every view is audited. */
+export function PatientHistoryTab({ patientId }: { patientId: string }) {
+  const { can } = useAuth();
+  const [category, setCategory] = useState<HistoryCategory | "">("");
+  const [includeError, setIncludeError] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { data, error, refetch, isFetching } = usePatientHistory(patientId, category, includeError);
+  const canWrite = can("medical_history:write");
+
+  const groups = useMemo(() => {
+    if (!data) return [];
+    return CATEGORIES.map((c) => ({
+      category: c,
+      entries: data
+        .filter((e) => e.current.category === c)
+        .sort(
+          (a, b) =>
+            statusOrder[a.current.status] - statusOrder[b.current.status] ||
+            a.current.title.localeCompare(b.current.title),
+        ),
+    })).filter((g) => g.entries.length > 0);
+  }, [data]);
+
+  return (
+    <>
+      <Toolbar>
+        <Field label="Category" htmlFor="history-category" className="w-full sm:w-56">
+          <Select
+            id="history-category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as HistoryCategory | "")}
+          >
+            <option value="">All categories</option>
+            {options(historyCategoryLabel).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Checkbox
+          className="pb-2.5"
+          label="Show entries withdrawn as entered in error"
+          checked={includeError}
+          onChange={(e) => setIncludeError(e.target.checked)}
+        />
+        {canWrite && (
+          <Button variant="primary" className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+            Add entry
+          </Button>
+        )}
+      </Toolbar>
+
+      {error ? (
+        <ErrorNotice error={error} onRetry={() => refetch()} />
+      ) : !data ? (
+        <LoadingBlock label="Loading medical history" />
+      ) : groups.length === 0 ? (
+        <EmptyState title={category ? `No ${historyCategoryLabel[category].toLowerCase()} entries` : "No medical history recorded"} />
+      ) : (
+        <div className="space-y-6" aria-busy={isFetching || undefined}>
+          {groups.map((g) => (
+            <section key={g.category} aria-labelledby={`hist-${g.category}`}>
+              <h3 id={`hist-${g.category}`} className="mb-1 text-base font-bold">
+                {historyCategoryLabel[g.category]}
+              </h3>
+              <Table>
+                <THead>
+                  <tr>
+                    <TH>Entry</TH>
+                    <TH>Severity</TH>
+                    <TH>Status</TH>
+                    <TH>Onset</TH>
+                    <TH>Last recorded</TH>
+                  </tr>
+                </THead>
+                <TBody>
+                  {g.entries.map((e) => {
+                    const withdrawn = e.current.status === "entered_in_error";
+                    return (
+                      <TR key={e.id} muted={withdrawn}>
+                        <TD>
+                          <button
+                            type="button"
+                            onClick={() => setSelected(e.id)}
+                            className={
+                              "text-left font-semibold text-scrub underline-offset-2 hover:underline" +
+                              (withdrawn ? " line-through decoration-ink-3" : "")
+                            }
+                          >
+                            {e.current.title}
+                          </button>
+                          {e.current.details && (
+                            <span className="line-clamp-1 block text-sm text-ink-2">{e.current.details}</span>
+                          )}
+                        </TD>
+                        <TD>
+                          <SeverityMark severity={e.current.severity} />
+                        </TD>
+                        <TD>
+                          <HistoryStatusMark status={e.current.status} />
+                        </TD>
+                        <TD>
+                          <DayText day={e.current.onset_date} />
+                        </TD>
+                        <TD className="text-ink-2">
+                          <DateTimeText iso={e.current.recorded_at} />
+                          <span className="block text-xs text-ink-3">
+                            <Person person={e.current.recorded_by} />
+                          </span>
+                        </TD>
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {adding && (
+        <AddEntryDialog
+          patientId={patientId}
+          defaultCategory={category}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {selected && <EntryDialog patientId={patientId} entryId={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ form */
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep it under ${max} characters.`)
+    .transform((v) => (v === "" ? null : v));
+
+function makeSchema(today: string, withReason: boolean) {
+  return z.object({
+    category: z.enum(CATEGORIES as [HistoryCategory, ...HistoryCategory[]], { message: "Choose a category." }),
+    title: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Keep it under 200 characters."),
+    details: optionalText(2000),
+    severity: z
+      .string()
+      .transform((v) => (v === "" ? null : (v as Severity))),
+    status: z.enum(["active", "resolved"]),
+    onset_date: z
+      .string()
+      .refine((v) => v === "" || v <= today, "The onset date can't be in the future.")
+      .transform((v) => (v === "" ? null : v)),
+    change_reason: withReason
+      ? z.string().trim().min(3, "Say why, in at least 3 characters.").max(500, "Keep it under 500 characters.")
+      : z.string().optional(),
+  });
+}
+
+type FormInput = z.input<ReturnType<typeof makeSchema>>;
+type FormOutput = z.output<ReturnType<typeof makeSchema>>;
+const FIELDS = ["category", "title", "details", "severity", "status", "onset_date", "change_reason"] as const;
+
+function toForm(v: HistoryVersion | null, category: HistoryCategory | ""): FormInput {
+  return {
+    category: (v?.category ?? category) as FormInput["category"],
+    title: v?.title ?? "",
+    details: v?.details ?? "",
+    severity: v?.severity ?? "",
+    status: v?.status === "resolved" ? "resolved" : "active",
+    onset_date: v?.onset_date ?? "",
+    change_reason: "",
+  };
+}
+
+function HistoryFields({
+  form,
+  revising,
+  today,
+}: {
+  form: UseFormReturn<FormInput, unknown, FormOutput>;
+  revising: boolean;
+  today: string;
+}) {
+  const {
+    register,
+    formState: { errors },
+  } = form;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {revising ? (
+        <div>
+          <p className="mb-1.5 text-sm font-semibold text-ink">Category</p>
+          <p className="flex h-10 items-center text-ink-2">{historyCategoryLabel[form.getValues("category")]}</p>
+        </div>
+      ) : (
+        <Field label="Category" htmlFor="h-category" error={errors.category?.message} required>
+          <Select {...fieldAria("h-category", errors.category?.message)} {...register("category")}>
+            <option value="" disabled>
+              Choose a category
+            </option>
+            {options(historyCategoryLabel).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Field label="Title" htmlFor="h-title" error={errors.title?.message} required hint="For example: Penicillin, Type 2 diabetes">
+        <Input {...fieldAria("h-title", errors.title?.message, true)} {...register("title")} maxLength={200} autoComplete="off" />
+      </Field>
+      <Field label="Details" htmlFor="h-details" error={errors.details?.message} optional className="sm:col-span-2">
+        <Textarea {...fieldAria("h-details", errors.details?.message)} {...register("details")} rows={3} maxLength={2000} />
+      </Field>
+      <Field label="Severity" htmlFor="h-severity" error={errors.severity?.message} optional>
+        <Select {...fieldAria("h-severity", errors.severity?.message)} {...register("severity")}>
+          <option value="">Not recorded</option>
+          {SEVERITIES.map((s) => (
+            <option key={s} value={s}>
+              {severityLabel[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Status" htmlFor="h-status" error={errors.status?.message} required>
+        <Select {...fieldAria("h-status", errors.status?.message)} {...register("status")}>
+          <option value="active">{historyStatusLabel.active}</option>
+          <option value="resolved">{historyStatusLabel.resolved}</option>
+        </Select>
+      </Field>
+      <Field label="Onset" htmlFor="h-onset" error={errors.onset_date?.message} optional>
+        <Input type="date" max={today} {...fieldAria("h-onset", errors.onset_date?.message)} {...register("onset_date")} />
+      </Field>
+      {revising && (
+        <Field
+          label="Reason for the change"
+          htmlFor="h-reason"
+          error={errors.change_reason?.message}
+          required
+          className="sm:col-span-2"
+          hint="Kept with the version history, 3 to 500 characters."
+        >
+          <Textarea {...fieldAria("h-reason", errors.change_reason?.message, true)} {...register("change_reason")} rows={2} maxLength={500} />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- add */
+
+function AddEntryDialog({
+  patientId,
+  defaultCategory,
+  onClose,
+}: {
+  patientId: string;
+  defaultCategory: HistoryCategory | "";
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const today = useHospitalToday();
+  const [schema] = useState(() => makeSchema(today, false));
+  const [topError, setTopError] = useState<string | null>(null);
+  const form = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: toForm(null, defaultCategory),
+  });
+  const {
+    handleSubmit,
+    setError,
+    formState: { isSubmitting },
+  } = form;
+
+  const onSubmit = async (v: FormOutput) => {
+    setTopError(null);
+    try {
+      const created = await addHistoryEntry(patientId, {
+        category: v.category,
+        title: v.title,
+        details: v.details,
+        severity: v.severity,
+        status: v.status,
+        onset_date: v.onset_date,
+      });
+      toast.success(`${historyCategoryLabel[created.current.category]} recorded`);
+      onClose();
+    } catch (err) {
+      if (isApiError(err) && err.networkError) {
+        // Adding twice creates a duplicate (guide 9.3): reload and let them check.
+        setTopError(
+          "Couldn't confirm with the server whether the entry was saved. The list has been reloaded: check it before adding again.",
+        );
+        return;
+      }
+      setTopError(applyServerErrors(err, setError, FIELDS));
+    } finally {
+      void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Add medical history entry"
+      size="lg"
+      dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
+            Close without saving
+          </Button>
+          <Button variant="primary" type="submit" form="history-add" loading={isSubmitting}>
+            Add entry
+          </Button>
+        </>
+      }
+    >
+      <form id="history-add" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <FormError message={topError} />
+        <HistoryFields form={form} revising={false} today={today} />
+      </form>
+    </Dialog>
+  );
+}
+
+/* ---------------------------------------------------------------- detail */
+
+const FIELD_LABEL: Record<"title" | "details" | "severity" | "status" | "onset_date" | "category", string> = {
+  category: "Category",
+  title: "Title",
+  details: "Details",
+  severity: "Severity",
+  status: "Status",
+  onset_date: "Onset",
+};
+
+function show(field: keyof typeof FIELD_LABEL, v: HistoryVersion): string {
+  const raw = v[field];
+  if (raw === null || raw === "") return "not recorded";
+  if (field === "severity") return severityLabel[raw as Severity];
+  if (field === "status") return historyStatusLabel[v.status];
+  if (field === "category") return historyCategoryLabel[v.category];
+  return String(raw);
+}
+
+function describeChange(prev: HistoryVersion | undefined, v: HistoryVersion): string {
+  if (!prev) return "Recorded";
+  const changed = (Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[]).filter((f) => (prev[f] ?? null) !== (v[f] ?? null));
+  if (changed.length === 0) return "No field changes";
+  return changed
+    .map((f) =>
+      f === "details"
+        ? "Details changed"
+        : `${FIELD_LABEL[f]} changed from ${show(f, prev)} to ${show(f, v)}`,
+    )
+    .join("; ");
+}
+
+function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entryId: string; onClose: () => void }) {
+  const { can } = useAuth();
+  const { data: entry, error, refetch } = useHistoryEntry(patientId, entryId);
+  const [mode, setMode] = useState<"view" | "revise">("view");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+
+  const cur = entry?.current;
+  const final = cur?.status === "entered_in_error";
+  const canWrite = can("medical_history:write") && !!cur && !final;
+  const versions = entry?.versions ?? (cur ? [cur] : []);
+
+  const withdraw = async (reason: string) => {
+    if (!entry) return;
+    try {
+      await reviseHistoryEntry(patientId, entry.id, {
+        status: "entered_in_error",
+        change_reason: reason,
+        based_on_version: entry.current.version,
+      });
+      toast.success("Entry withdrawn as entered in error");
+    } finally {
+      void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={cur ? cur.title : "Medical history entry"}
+      description={cur ? `${historyCategoryLabel[cur.category]}, version ${cur.version}` : undefined}
+      size="lg"
+      dismissable={!busy}
+      footer={
+        mode === "view" ? (
+          <>
+            {canWrite && (
+              <Button variant="quiet-danger" onClick={() => setWithdrawing(true)}>
+                Withdraw as entered in error
+              </Button>
+            )}
+            {canWrite && (
+              <Button variant="primary" onClick={() => setMode("revise")}>
+                Revise entry
+              </Button>
+            )}
+            <Button onClick={onClose}>Close</Button>
+          </>
+        ) : undefined
+      }
+    >
+      {error ? (
+        <ErrorNotice error={error} onRetry={() => refetch()} />
+      ) : !entry || !cur ? (
+        <LoadingBlock />
+      ) : mode === "revise" ? (
+        <ReviseForm
+          patientId={patientId}
+          entry={entry}
+          onBusy={setBusy}
+          onDone={() => setMode("view")}
+        />
+      ) : (
+        <div className="space-y-5">
+          {final && (
+            <Notice tone="caution" title="Withdrawn as entered in error">
+              This entry was recorded by mistake. It is kept for the record and can&rsquo;t be changed.
+            </Notice>
+          )}
+          <KeyValues
+            items={[
+              { label: "Severity", value: cur.severity ? <SeverityMark severity={cur.severity} /> : null },
+              { label: "Status", value: <HistoryStatusMark status={cur.status} /> },
+              { label: "Onset", value: cur.onset_date ? <DayText day={cur.onset_date} long /> : null },
+              { label: "Recorded first", value: <DateTimeText iso={entry.created_at} /> },
+              {
+                label: "Details",
+                wide: true,
+                value: cur.details ? <span className="whitespace-pre-wrap">{cur.details}</span> : null,
+              },
+            ]}
+          />
+          <div>
+            <h3 className="mb-1 text-base font-bold">Versions</h3>
+            <Table>
+              <THead>
+                <tr>
+                  <TH>Version</TH>
+                  <TH>What changed</TH>
+                  <TH>Who and when</TH>
+                </tr>
+              </THead>
+              <TBody>
+                {versions.map((v, i) => (
+                  <TR key={v.version}>
+                    <TD className="tabular">{v.version}</TD>
+                    <TD>
+                      {describeChange(versions[i - 1], v)}
+                      {v.change_reason && <span className="block text-sm text-ink-2">Reason: {v.change_reason}</span>}
+                    </TD>
+                    <TD className="text-ink-2">
+                      <Person person={v.recorded_by} />
+                      <span className="block text-xs">
+                        <DateTimeText iso={v.recorded_at} />
+                      </span>
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {entry && (
+        <ReasonDialog
+          open={withdrawing}
+          onOpenChange={setWithdrawing}
+          title="Withdraw as entered in error"
+          description="Use this only for an entry recorded by mistake. It stays in the record, struck out, and can't be changed afterwards."
+          label="Why is it a mistake?"
+          confirmLabel="Withdraw entry"
+          onConfirm={withdraw}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+/* ---------------------------------------------------------------- revise */
+
+function ReviseForm({
+  patientId,
+  entry,
+  onBusy,
+  onDone,
+}: {
+  patientId: string;
+  entry: HistoryEntry;
+  onBusy: (b: boolean) => void;
+  onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const today = useHospitalToday();
+  const [schema] = useState(() => makeSchema(today, true));
+  // The version the user is editing on top of; moves forward after a 409 reload.
+  const [baseline, setBaseline] = useState<HistoryVersion>(entry.current);
+  const [topError, setTopError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
+  const form = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: toForm(entry.current, entry.current.category),
+  });
+  const {
+    handleSubmit,
+    setError,
+    formState: { isSubmitting },
+  } = form;
+
+  const onSubmit = async (v: FormOutput) => {
+    setTopError(null);
+    const original: Record<string, unknown> = {
+      title: baseline.title,
+      details: baseline.details,
+      severity: baseline.severity,
+      status: baseline.status,
+      onset_date: baseline.onset_date,
+    };
+    const diff = changedFields<Record<string, unknown>>(original, {
+      title: v.title,
+      details: v.details,
+      severity: v.severity,
+      status: v.status,
+      onset_date: v.onset_date,
+    });
+    if (Object.keys(diff).length === 0) {
+      setTopError("Nothing has changed yet. Change a field, or go back without saving.");
+      return;
+    }
+    const body: HistoryRevisionBody = {
+      ...(diff as Partial<HistoryRevisionBody>),
+      change_reason: v.change_reason ?? "",
+      based_on_version: baseline.version,
+    };
+    onBusy(true);
+    try {
+      await reviseHistoryEntry(patientId, entry.id, body);
+      toast.success("Entry revised");
+      void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
+      onDone();
+    } catch (err) {
+      if (isApiError(err) && (err.status === 409 || err.networkError)) {
+        // Someone revised it meanwhile, or we can't tell whether ours went in: reload, compare, retry.
+        void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
+        try {
+          const fresh = await qc.fetchQuery({
+            queryKey: clinicalKeys.historyEntry(patientId, entry.id),
+            queryFn: ({ signal }) => fetchHistoryEntry(patientId, entry.id, signal),
+            staleTime: 0,
+          });
+          setBaseline(fresh.current);
+          setConflict(err.detail);
+        } catch (reloadErr) {
+          setTopError(isApiError(reloadErr) ? reloadErr.detail : err.detail);
+        }
+        return;
+      }
+      setTopError(applyServerErrors(err, setError, FIELDS));
+    } finally {
+      onBusy(false);
+    }
+  };
+
+  const baselineFinal = baseline.status === "entered_in_error";
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <p className="text-sm text-ink-2">
+        Only the fields you change are saved, as version {baseline.version + 1}. The previous versions stay in the history.
+      </p>
+      <FormError message={topError} />
+      {conflict && (
+        <Notice tone="caution" title={conflict}>
+          <p>
+            Version {baseline.version} was recorded by <Person person={baseline.recorded_by} /> at{" "}
+            <DateTimeText iso={baseline.recorded_at} />. It now says:
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {(["title", "severity", "status", "onset_date"] as const).map((f) => (
+              <li key={f}>
+                {FIELD_LABEL[f]}: {show(f, baseline)}
+              </li>
+            ))}
+            <li>Details: {baseline.details || "not recorded"}</li>
+          </ul>
+          <p className="mt-1">
+            {baselineFinal
+              ? "It has been withdrawn as entered in error, so it can't be revised."
+              : "Your edits are still in the form. Check them against this version, then save again."}
+          </p>
+        </Notice>
+      )}
+      <HistoryFields form={form} revising today={today} />
+      <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
+        <Button variant="ghost" onClick={onDone} disabled={isSubmitting}>
+          Go back without saving
+        </Button>
+        <Button variant="primary" type="submit" loading={isSubmitting} disabled={baselineFinal}>
+          Save revision
+        </Button>
+      </div>
+    </form>
+  );
+}

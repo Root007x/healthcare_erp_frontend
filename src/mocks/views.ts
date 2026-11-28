@@ -1,0 +1,398 @@
+/**
+ * Rows to response shapes. Every function returns an exact type from src/api/types.ts,
+ * so the compiler checks the mock against what the frontend expects.
+ */
+import type {
+  Appointment,
+  Batch,
+  ClinicalNote,
+  Consultation,
+  ConsultationSummary,
+  CurrentUser,
+  Department,
+  DepartmentRef,
+  Dispensation,
+  DispensingStatus,
+  Doctor,
+  DoctorRef,
+  ExpiringBatch,
+  HistoryEntry,
+  Invoice,
+  Leave,
+  Medicine,
+  MedicineRef,
+  Patient,
+  PatientRef,
+  Payment,
+  Prescription,
+  Refund,
+  Role,
+  Schedule,
+  Service,
+  Staff,
+  StockMovement,
+  StockRow,
+  User,
+  Uuid,
+} from "@/api/types";
+import {
+  byId,
+  CURRENCY,
+  dispensedSoFar,
+  invoiceFigures,
+  isExpired,
+  paymentRefunded,
+  permissionsOf,
+  stockOf,
+  userRef,
+} from "./domain";
+import { cents, money } from "./lib/money";
+import { ageOn, daysBetween, HOSPITAL_TZ, today } from "./lib/time";
+import {
+  db,
+  type AppointmentRow,
+  type BatchRow,
+  type ConsultationRow,
+  type DepartmentRow,
+  type DispensationRow,
+  type HistoryEntryRow,
+  type InvoiceRow,
+  type LeaveRow,
+  type MedicineRow,
+  type MovementRow,
+  type NoteRow,
+  type PatientRow,
+  type PaymentRow,
+  type PrescriptionRow,
+  type RefundRow,
+  type ServiceRow,
+  type StaffRow,
+  type UserRow,
+} from "./store";
+
+/* ---------------------------------------------------------- accounts */
+
+export function userView(u: UserRow): User {
+  return {
+    id: u.id,
+    email: u.email,
+    full_name: u.full_name,
+    roles: db.roles.filter((r) => u.role_ids.includes(r.id)).map((r) => ({ id: r.id, name: r.name })),
+    is_active: u.is_active,
+    email_verified: u.email_verified,
+    created_at: u.created_at,
+  };
+}
+
+export function meView(u: UserRow): CurrentUser {
+  return { ...userView(u), permissions: [...permissionsOf(u)].sort() };
+}
+
+export function roleView(r: Role): Role {
+  return { ...r, permissions: [...r.permissions].sort() };
+}
+
+/* --------------------------------------------------------- structure */
+
+export function departmentRef(id: Uuid | null | undefined): DepartmentRef {
+  const d = byId(db.departments, id);
+  return d ? { id: d.id, name: d.name, code: d.code } : { id: id ?? "", name: "Unknown department" };
+}
+
+export function departmentView(d: DepartmentRow): Department {
+  const head = byId(db.staff, d.head_staff_id);
+  return { ...d, head: head ? { id: head.id, full_name: head.full_name } : null };
+}
+
+export function staffView(s: StaffRow): Staff {
+  const { department_id, doctor, ...rest } = s;
+  return {
+    ...rest,
+    department: department_id ? departmentRef(department_id) : null,
+    user: userRef(s.user_id),
+    doctor: doctor
+      ? {
+          medical_registration_number: doctor.medical_registration_number,
+          qualifications: doctor.qualifications,
+          bio: doctor.bio,
+          specializations: doctor.specialization_ids
+            .map((id) => byId(db.specializations, id))
+            .filter((x) => !!x)
+            .map((x) => ({ id: x.id, name: x.name })),
+          departments: doctor.department_ids.map((id) => departmentRef(id)),
+        }
+      : null,
+  };
+}
+
+export function doctorRef(id: Uuid): DoctorRef {
+  const s = byId(db.staff, id);
+  return { id, full_name: s?.full_name ?? "Unknown doctor" };
+}
+
+export function doctorView(s: StaffRow): Doctor {
+  const v = staffView(s);
+  return {
+    id: s.id,
+    full_name: s.full_name,
+    employee_number: s.employee_number,
+    designation: s.designation,
+    medical_registration_number: s.doctor?.medical_registration_number,
+    specializations: v.doctor?.specializations ?? [],
+    departments: v.doctor?.departments ?? [],
+    is_active: s.is_active,
+  };
+}
+
+export function scheduleView(doctorId: Uuid): Schedule {
+  return {
+    doctor_id: doctorId,
+    timezone: HOSPITAL_TZ,
+    blocks: db.schedule
+      .filter((b) => b.doctor_id === doctorId)
+      .sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time))
+      .map((b) => ({
+        id: b.id,
+        weekday: b.weekday,
+        start_time: b.start_time,
+        end_time: b.end_time,
+        slot_minutes: b.slot_minutes,
+        department: departmentRef(b.department_id),
+      })),
+  };
+}
+
+export function leaveView(l: LeaveRow): Leave {
+  return {
+    id: l.id,
+    start_date: l.start_date,
+    end_date: l.end_date,
+    reason: l.reason,
+    created_at: l.created_at,
+    created_by: l.created_by,
+  };
+}
+
+/* ----------------------------------------------------------- patients */
+
+export function patientView(p: PatientRow): Patient {
+  return { ...p, age: ageOn(p.date_of_birth) };
+}
+
+export function patientRef(id: Uuid): PatientRef {
+  const p = byId(db.patients, id);
+  return { id, patient_number: p?.patient_number ?? "", full_name: p?.full_name ?? "Unknown patient" };
+}
+
+export function historyView(e: HistoryEntryRow, withVersions: boolean): HistoryEntry {
+  const current = e.versions[e.versions.length - 1];
+  return {
+    id: e.id,
+    patient_id: e.patient_id,
+    created_at: e.created_at,
+    current,
+    ...(withVersions ? { versions: e.versions } : {}),
+  };
+}
+
+/* ------------------------------------------------------- appointments */
+
+export function appointmentView(a: AppointmentRow, withEvents = false): Appointment {
+  const { patient_id, doctor_id, department_id, events, ...rest } = a;
+  return {
+    ...rest,
+    patient: patientRef(patient_id),
+    doctor: doctorRef(doctor_id),
+    department: departmentRef(department_id),
+    ...(withEvents ? { events } : {}),
+  };
+}
+
+/* ----------------------------------------------------------- clinical */
+
+export function consultationView(c: ConsultationRow): Consultation {
+  const appt = byId(db.appointments, c.appointment_id)!;
+  return {
+    id: c.id,
+    appointment_id: c.appointment_id,
+    patient: patientRef(appt.patient_id),
+    doctor: doctorRef(appt.doctor_id),
+    signed_at: c.signed_at,
+    created_at: c.created_at,
+    current: c.versions[c.versions.length - 1],
+    versions: c.versions,
+  };
+}
+
+export function consultationSummary(c: ConsultationRow): ConsultationSummary {
+  const appt = byId(db.appointments, c.appointment_id)!;
+  const cur = c.versions[c.versions.length - 1];
+  return {
+    id: c.id,
+    appointment_id: c.appointment_id,
+    doctor: doctorRef(appt.doctor_id),
+    visit_date: appt.queue_date,
+    status: cur.status,
+    chief_complaint: cur.chief_complaint,
+    primary_diagnosis: cur.diagnoses.find((d) => d.kind === "primary") ?? cur.diagnoses[0] ?? null,
+    signed_at: c.signed_at,
+  };
+}
+
+export function noteView(n: NoteRow): ClinicalNote {
+  return { ...n, corrected: db.notes.some((o) => o.corrects_note_id === n.id) };
+}
+
+/* ------------------------------------------------------ prescriptions */
+
+export function medicineRef(id: Uuid): MedicineRef {
+  const m = byId(db.medicines, id);
+  return m
+    ? { id: m.id, name: m.name, generic_name: m.generic_name, form: m.form, strength: m.strength }
+    : { id, name: "Unknown medicine" };
+}
+
+export function prescriptionView(rx: PrescriptionRow): Prescription {
+  const c = byId(db.consultations, rx.consultation_id)!;
+  const appt = byId(db.appointments, c.appointment_id)!;
+  return {
+    id: rx.id,
+    consultation_id: rx.consultation_id,
+    patient: patientRef(appt.patient_id),
+    doctor: doctorRef(appt.doctor_id),
+    status: rx.status,
+    items: rx.items.map(({ medicine_id, ...item }) => ({ ...item, medicine: medicineRef(medicine_id) })),
+    notes: rx.notes,
+    issued_by: rx.issued_by,
+    issued_at: rx.issued_at,
+    cancellation: rx.cancellation,
+  };
+}
+
+/* ------------------------------------------------------------ billing */
+
+export function serviceView(s: ServiceRow): Service {
+  const { doctor_id, department_id, ...rest } = s;
+  return {
+    ...rest,
+    doctor: doctor_id ? doctorRef(doctor_id) : null,
+    department: department_id ? departmentRef(department_id) : null,
+  };
+}
+
+export function refundView(r: RefundRow): Refund {
+  return {
+    id: r.id,
+    refund_number: r.refund_number,
+    amount: r.amount,
+    method: r.method,
+    reason: r.reason,
+    refunded_by: r.refunded_by,
+    refunded_at: r.refunded_at,
+  };
+}
+
+export function paymentView(p: PaymentRow): Payment {
+  const refunded = paymentRefunded(p);
+  return {
+    ...p,
+    refunded: money(refunded),
+    refundable: money(cents(p.amount) - refunded),
+    refunds: db.refunds.filter((r) => r.payment_id === p.id).map(refundView),
+  };
+}
+
+export function invoiceView(inv: InvoiceRow, withPayments = true): Invoice {
+  const f = invoiceFigures(inv);
+  const { patient_id, items, ...rest } = inv;
+  return {
+    ...rest,
+    patient: patientRef(patient_id),
+    items: items.map(({ category: _category, ...line }) => line),
+    paid: money(f.paid),
+    refunded: money(f.refunded),
+    balance: money(f.balance),
+    status: f.status,
+    ...(withPayments
+      ? {
+          payments: db.payments
+            .filter((p) => p.invoice_id === inv.id)
+            .sort((a, b) => a.received_at.localeCompare(b.received_at))
+            .map(paymentView),
+        }
+      : {}),
+  };
+}
+
+/* ----------------------------------------------------------- pharmacy */
+
+export function medicineView(m: MedicineRow): Medicine {
+  return { ...m };
+}
+
+export function batchView(b: BatchRow): Batch {
+  const { medicine_id, ...rest } = b;
+  return { ...rest, medicine: medicineRef(medicine_id), expired: isExpired(b) };
+}
+
+export function expiringView(b: BatchRow): ExpiringBatch {
+  return { ...batchView(b), days_left: daysBetween(today(), b.expiry_date) };
+}
+
+export function movementView(m: MovementRow): StockMovement {
+  const { medicine_id: _medicineId, ...rest } = m;
+  return rest;
+}
+
+export function stockRowView(m: MedicineRow): StockRow {
+  const s = stockOf(m.id);
+  return {
+    medicine: medicineRef(m.id),
+    usable: s.usable,
+    expired: s.expired,
+    next_expiry: s.next_expiry,
+    reorder_level: m.reorder_level,
+    low: s.usable <= m.reorder_level,
+  };
+}
+
+export function dispensationView(d: DispensationRow): Dispensation {
+  const inv = byId(db.invoices, d.invoice_id);
+  return {
+    id: d.id,
+    prescription_id: d.prescription_id,
+    dispensed_by: d.dispensed_by,
+    dispensed_at: d.dispensed_at,
+    lines: d.lines.map((l) => {
+      const b = byId(db.batches, l.batch_id);
+      return {
+        prescription_item_id: l.prescription_item_id,
+        medicine: medicineRef(l.medicine_id),
+        batch: { id: l.batch_id, batch_number: b?.batch_number ?? "", expiry_date: b?.expiry_date ?? "" },
+        quantity: l.quantity,
+      };
+    }),
+    invoice: { id: d.invoice_id, number: inv?.number ?? "", total: inv?.total ?? "0.00", currency: CURRENCY },
+  };
+}
+
+export function dispensingStatusView(rx: PrescriptionRow): DispensingStatus {
+  return {
+    prescription_id: rx.id,
+    status: rx.status,
+    items: rx.items.map((i) => {
+      const dispensed = dispensedSoFar(i.id);
+      return {
+        prescription_item_id: i.id,
+        medicine: medicineRef(i.medicine_id),
+        prescribed: i.quantity,
+        dispensed,
+        remaining: rx.status === "cancelled" ? 0 : Math.max(0, i.quantity - dispensed),
+      };
+    }),
+    dispensations: db.dispensations
+      .filter((d) => d.prescription_id === rx.id)
+      .sort((a, b) => a.dispensed_at.localeCompare(b.dispensed_at))
+      .map(dispensationView),
+  };
+}
