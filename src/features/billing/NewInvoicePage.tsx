@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Control, type UseFormRegisterReturn } from "react-hook-form";
@@ -32,10 +31,11 @@ import {
   Table,
   TBody,
   TD,
+  Textarea,
+  TextLink,
   TH,
   THead,
   TR,
-  Textarea,
   fieldAria,
 } from "@/components/ui";
 import { config } from "@/config";
@@ -248,9 +248,9 @@ function InvoiceBuilder({
                   <>
                     <PatientIdentity patient={identity} />
                     {canReadPatients && (
-                      <Link href={`/patients/${patientId}`} className="mt-1 inline-block text-sm text-ink-2 hover:text-ink hover:underline">
+                      <TextLink href={`/patients/${patientId}`} className="mt-1 inline-block text-sm">
                         Open the chart
-                      </Link>
+                      </TextLink>
                     )}
                   </>
                 ) : patient.error ? (

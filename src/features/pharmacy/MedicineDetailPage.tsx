@@ -14,8 +14,10 @@ import type { Batch, Medicine } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
+  ActiveStatusMark,
   Button,
   Checkbox,
+  DateInput,
   DateTimeText,
   DayText,
   Dialog,
@@ -32,7 +34,6 @@ import {
   PageHeader,
   Section,
   Select,
-  ActiveStatusMark,
   StatusMark,
   Table,
   TBody,
@@ -569,9 +570,8 @@ function ReceiveDeliveryDialog({
             />
           </Field>
           <Field label="Expiry date" htmlFor="rcv-expiry" error={errors.expiry_date?.message} hint="After today." required>
-            <Input
+            <DateInput
               {...fieldAria("rcv-expiry", errors.expiry_date?.message, true)}
-              type="date"
               min={addDays(today, 1)}
               {...register("expiry_date")}
             />

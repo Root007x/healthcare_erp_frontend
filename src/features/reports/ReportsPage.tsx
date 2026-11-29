@@ -9,20 +9,20 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
+  DateInput,
   DayText,
   EmptyState,
   ErrorNotice,
   Field,
-  Input,
   LoadingBlock,
   MoneyText,
   PageHeader,
   Section,
   Tab,
+  Table,
   TabList,
   TabPanel,
   Tabs,
-  Table,
   TBody,
   TD,
   TH,
@@ -143,8 +143,7 @@ function Reports() {
 
       <form onSubmit={apply} className="mb-5 flex flex-wrap items-end gap-3" noValidate aria-label="Report period">
         <Field label="From" htmlFor="period-from" error={draftErrors.from}>
-          <Input
-            type="date"
+          <DateInput
             {...fieldAria("period-from", draftErrors.from)}
             value={draftFrom}
             min="1900-01-01"
@@ -154,8 +153,7 @@ function Reports() {
           />
         </Field>
         <Field label="To" htmlFor="period-to" error={draftErrors.to}>
-          <Input
-            type="date"
+          <DateInput
             {...fieldAria("period-to", draftErrors.to)}
             value={draftTo}
             min="1900-01-01"
@@ -164,11 +162,12 @@ function Reports() {
             className="w-44"
           />
         </Field>
-        <Button type="submit" variant="primary">
+        {/* mb-5: level with the date boxes, above their day-in-words line. */}
+        <Button type="submit" variant="primary" className="mb-5">
           Show period
         </Button>
         {(fromParam || toParam) && (
-          <Button variant="ghost" onClick={thisMonth}>
+          <Button variant="ghost" onClick={thisMonth} className="mb-5">
             This month so far
           </Button>
         )}

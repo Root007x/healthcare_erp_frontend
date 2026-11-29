@@ -4,7 +4,7 @@ import { useRef } from "react";
 import type { useFieldArray, UseFormReturn } from "react-hook-form";
 import { Plus, Trash2 } from "lucide-react";
 import type { ConsultationContent } from "@/api/types";
-import { Button, Field, IconButton, Input, Select, Textarea, fieldAria } from "@/components/ui";
+import { Button, DateInput, Field, IconButton, Input, Select, Textarea, fieldAria } from "@/components/ui";
 import { diagnosisKindLabel, options } from "@/lib/labels";
 import { addDays, formatDay } from "@/lib/time";
 import { MAX_DIAGNOSES, type FormValues } from "./consultationForm";
@@ -78,8 +78,7 @@ export function ContentFields({
           optional
           hint={visitDay ? `After ${formatDay(visitDay)}` : undefined}
         >
-          <Input
-            type="date"
+          <DateInput
             min={visitDay ? addDays(visitDay, 1) : undefined}
             {...fieldAria("cc-follow_up_date", e.follow_up_date?.message, !!visitDay)}
             {...register("follow_up_date")}

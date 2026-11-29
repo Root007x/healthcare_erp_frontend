@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
+  DateInput,
   DateTimeText,
   EmptyState,
   ErrorNotice,
@@ -255,8 +256,7 @@ function AuditLog() {
             />
           </Field>
           <Field label="From" htmlFor="f-from" error={errors.occurred_from} optional>
-            <Input
-              type="date"
+            <DateInput
               {...fieldAria("f-from", errors.occurred_from)}
               value={draft.occurred_from}
               min="1900-01-01"
@@ -265,8 +265,7 @@ function AuditLog() {
             />
           </Field>
           <Field label="To" htmlFor="f-to" error={errors.occurred_to} optional>
-            <Input
-              type="date"
+            <DateInput
               {...fieldAria("f-to", errors.occurred_to)}
               value={draft.occurred_to}
               min="1900-01-01"

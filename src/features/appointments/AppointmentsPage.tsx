@@ -10,12 +10,12 @@ import {
   AppointmentStatusMark,
   Button,
   ButtonLink,
+  DateInput,
   DayText,
   EmptyState,
   ErrorNotice,
   Field,
   IconButton,
-  Input,
   LoadingBlock,
   PageHeader,
   Pagination,
@@ -100,9 +100,9 @@ function AppointmentsList() {
             <IconButton label="Previous day" onClick={() => goTo(addDays(date, -1))}>
               <ChevronLeft className="size-4" />
             </IconButton>
-            <Input
+            <DateInput
               id="appt-day"
-              type="date"
+              echo={false}
               value={date}
               min="1900-01-01"
               max="2999-12-31"

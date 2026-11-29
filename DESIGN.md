@@ -118,6 +118,7 @@ Radii: 4px small marks, 6px controls, 10px panels and dialogs.
 - Money stays a string. Previews use `toCents`/`fromCents`; display with `<MoneyText>`
   and the response's `currency`; before a response has one, `config.currency`
   (`NEXT_PUBLIC_CURRENCY`, the default of `formatMoney`). Never write "BDT".
+- Date entry is `<DateInput>` (repeats the day in words under the box); a link in text or a meta line is `<TextLink>`.
 - Time: display with `<DateTimeText>`, `<DayText>`, `formatTime`; "today" is
   `useHospitalToday(serverToday)`. Call `setHospitalZone(response.timezone)` when a
   response reports it.

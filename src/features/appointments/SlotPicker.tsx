@@ -1,7 +1,7 @@
 "use client";
 
 import type { DepartmentRef, Slot } from "@/api/types";
-import { ErrorNotice, Field, Input, LoadingBlock, Select } from "@/components/ui";
+import { DateInput, ErrorNotice, Field, LoadingBlock, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { addDays, formatTime, formatWeekdayDay } from "@/lib/time";
 import { useAvailability } from "./api";
@@ -21,7 +21,7 @@ export function DayPicker({
   const quick = Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => d <= max);
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div role="group" aria-label="Next seven days" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Next seven days" className="flex flex-wrap gap-1.5 pb-5">
         {quick.map((d, i) => (
           <button
             key={d}
@@ -40,9 +40,8 @@ export function DayPicker({
         ))}
       </div>
       <Field label="Or another day" htmlFor="pick-day" className="w-44">
-        <Input
+        <DateInput
           id="pick-day"
-          type="date"
           min={today}
           max={max}
           value={value}

@@ -24,6 +24,7 @@ import {
   Notice,
   PatientIdentity,
   Select,
+  TextLink,
   fieldAria,
 } from "@/components/ui";
 import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
@@ -444,9 +445,9 @@ function ReceiptStage({ receipt, invoice, onClose }: { receipt: PaymentReceipt; 
         <PaymentReceiptDocument data={receiptData(receipt)} patient={invoice.patient} />
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
-        <Link href={`/billing/payments/${receipt.payment.id}`} className="mr-auto self-center text-sm text-ink-2 hover:text-ink hover:underline">
+        <TextLink href={`/billing/payments/${receipt.payment.id}`} className="mr-auto self-center text-sm">
           Open the payment
-        </Link>
+        </TextLink>
         <Button icon={<Printer className="size-4" />} onClick={printNow}>
           Print receipt
         </Button>

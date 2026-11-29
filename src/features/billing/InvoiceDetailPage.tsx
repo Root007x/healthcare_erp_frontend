@@ -27,6 +27,7 @@ import {
   Table,
   TBody,
   TD,
+  TextLink,
   TH,
   THead,
   TR,
@@ -107,9 +108,9 @@ function InvoiceDetail() {
             <>
               <InvoiceStatusMark status={inv.status} />
               <span>
-                <Link href={`/patients/${inv.patient.id}`} className="font-semibold text-ink hover:underline">
+                <TextLink href={`/patients/${inv.patient.id}`} className="font-semibold">
                   {inv.patient.full_name}
-                </Link>{" "}
+                </TextLink>{" "}
                 <Ident>{inv.patient.patient_number}</Ident>
               </span>
               <span>
@@ -118,9 +119,7 @@ function InvoiceDetail() {
               </span>
               {pharmacy && <span>From the pharmacy</span>}
               {inv.appointment_id && (
-                <Link href={`/appointments/${inv.appointment_id}`} className="hover:underline">
-                  Open the visit
-                </Link>
+                <TextLink href={`/appointments/${inv.appointment_id}`}>Open the visit</TextLink>
               )}
             </>
           }

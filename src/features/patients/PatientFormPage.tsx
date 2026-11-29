@@ -14,6 +14,7 @@ import { Guard } from "@/components/shell/Guard";
 import {
   Button,
   Checkbox,
+  DateInput,
   DayText,
   Dialog,
   ErrorNotice,
@@ -268,7 +269,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
               hint="If only the age is known, enter an estimated date and tick the box."
               optional
             >
-              <Input {...fieldAria("date_of_birth", errors.date_of_birth?.message, true)} type="date" max={today} {...register("date_of_birth")} />
+              <DateInput {...fieldAria("date_of_birth", errors.date_of_birth?.message, true)} max={today} {...register("date_of_birth")} />
             </Field>
             <div className="flex items-end pb-2.5">
               <Checkbox label="The birth date is estimated" {...register("dob_is_estimated")} />

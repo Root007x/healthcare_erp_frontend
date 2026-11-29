@@ -13,6 +13,7 @@ import type { Staff, StaffType } from "@/api/types";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
+  DateInput,
   Field,
   FormActions,
   FormError,
@@ -188,7 +189,7 @@ function NewStaff() {
               <Input {...fieldAria("designation", e.designation?.message, true)} maxLength={100} {...register("designation")} />
             </Field>
             <Field label="Joined on" htmlFor="joined_on" error={e.joined_on?.message} optional>
-              <Input {...fieldAria("joined_on", e.joined_on?.message)} type="date" {...register("joined_on")} />
+              <DateInput {...fieldAria("joined_on", e.joined_on?.message)} {...register("joined_on")} />
             </Field>
             <Field label="Phone" htmlFor="phone" error={e.phone?.message} optional>
               <Input {...fieldAria("phone", e.phone?.message)} type="tel" maxLength={30} {...register("phone")} />

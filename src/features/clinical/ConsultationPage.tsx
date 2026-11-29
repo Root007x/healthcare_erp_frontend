@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import type { AppointmentStatus, Consultation, ConsultationVersion } from "@/api/types";
@@ -18,6 +17,7 @@ import {
   PageHeader,
   Person,
   Section,
+  TextLink,
 } from "@/components/ui";
 import { useHospitalToday } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
@@ -109,9 +109,9 @@ function ConsultationScreen() {
           <>
             {patient &&
               (can("patients:read") ? (
-                <Link href={`/patients/${patient.id}`} className="hover:underline">
+                <TextLink href={`/patients/${patient.id}`}>
                   <Ident>{patient.patient_number}</Ident>
-                </Link>
+                </TextLink>
               ) : (
                 <Ident>{patient.patient_number}</Ident>
               ))}

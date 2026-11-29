@@ -16,6 +16,7 @@ import {
   Button,
   Checkbox,
   ConfirmDialog,
+  DateInput,
   DateTimeText,
   DayText,
   Dialog,
@@ -863,10 +864,10 @@ function LeaveDialog({ doctorId, open, onOpenChange }: { doctorId: string; open:
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First day" htmlFor="leave-start" error={e.start_date?.message} required>
-            <Input {...fieldAria("leave-start", e.start_date?.message)} type="date" {...register("start_date")} />
+            <DateInput {...fieldAria("leave-start", e.start_date?.message)} {...register("start_date")} />
           </Field>
           <Field label="Last day" htmlFor="leave-end" error={e.end_date?.message} required>
-            <Input {...fieldAria("leave-end", e.end_date?.message)} type="date" min={start || undefined} {...register("end_date")} />
+            <DateInput {...fieldAria("leave-end", e.end_date?.message)} min={start || undefined} {...register("end_date")} />
           </Field>
           <Field label="Reason" htmlFor="leave-reason" error={e.reason?.message} hint="Like Conference or Annual leave." optional className="sm:col-span-2">
             <Input {...fieldAria("leave-reason", e.reason?.message, true)} maxLength={200} {...register("reason")} />

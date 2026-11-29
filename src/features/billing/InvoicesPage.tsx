@@ -8,11 +8,11 @@ import {
   Button,
   ButtonLink,
   Checkbox,
+  DateInput,
   EmptyState,
   ErrorNotice,
   Field,
   Ident,
-  Input,
   LoadingBlock,
   PageHeader,
   Pagination,
@@ -82,7 +82,8 @@ function Invoices() {
       />
 
       <Toolbar>
-        <div className="min-w-0">
+        {/* pb-5 and pb-7.5: line up with the date fields, whose day-in-words line sits under the box. */}
+        <div className="min-w-0 pb-5">
           <p className="mb-1.5 text-sm font-semibold text-ink">Patient</p>
           {patientId ? (
             <div className="flex h-10 items-center gap-2 rounded-md border border-rule-strong bg-surface pl-3 pr-1">
@@ -110,9 +111,8 @@ function Invoices() {
           )}
         </div>
         <Field label="Issued from" htmlFor="issued-from">
-          <Input
+          <DateInput
             {...fieldAria("issued-from")}
-            type="date"
             value={from}
             min="1900-01-01"
             max="2999-12-31"
@@ -121,9 +121,8 @@ function Invoices() {
           />
         </Field>
         <Field label="Issued to" htmlFor="issued-to" error={rangeError ?? undefined}>
-          <Input
+          <DateInput
             {...fieldAria("issued-to", rangeError ?? undefined)}
-            type="date"
             value={to}
             min={from || "1900-01-01"}
             max="2999-12-31"
@@ -131,7 +130,7 @@ function Invoices() {
             className="w-44"
           />
         </Field>
-        <div className="pb-2.5">
+        <div className="pb-7.5">
           <Checkbox
             label="Include void invoices"
             checked={includeVoid}

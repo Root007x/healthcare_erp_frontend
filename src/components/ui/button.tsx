@@ -171,6 +171,31 @@ export function ButtonLink({
   );
 }
 
+/**
+ * A link inside text or a meta line ("Open the visit", the patient's name above an
+ * invoice): scrub with an underline, so it reads as a link without hovering. Record
+ * names in table rows stay plain ink (the row is the link's context).
+ */
+export function TextLink({
+  href,
+  className,
+  children,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "text-scrub underline decoration-scrub/40 underline-offset-4 hover:decoration-scrub",
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export function IconButton({
   label,
   className,

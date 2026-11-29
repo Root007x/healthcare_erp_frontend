@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -22,6 +21,7 @@ import {
   Field,
   FormError,
   Ident,
+  Input,
   KeyValues,
   LoadingBlock,
   MoneyText,
@@ -33,11 +33,11 @@ import {
   Table,
   TBody,
   TD,
+  Textarea,
+  TextLink,
   TH,
   THead,
   TR,
-  Textarea,
-  Input,
   WithReason,
   fieldAria,
   type Tone,
@@ -113,9 +113,9 @@ function BatchDetail() {
           </span>
         }
         description={
-          <Link href={`/pharmacy/medicines/${batch.medicine.id}`} className="hover:underline">
+          <TextLink href={`/pharmacy/medicines/${batch.medicine.id}`}>
             <MedicineName medicine={batch.medicine} />
-          </Link>
+          </TextLink>
         }
         actions={
           can("pharmacy:manage") && (

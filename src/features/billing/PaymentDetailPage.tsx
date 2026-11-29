@@ -19,6 +19,7 @@ import {
   Table,
   TBody,
   TD,
+  TextLink,
   TH,
   THead,
   TR,
@@ -82,9 +83,9 @@ function PaymentDetail() {
           meta={
             invoice ? (
               <span>
-                <Link href={`/patients/${invoice.patient.id}`} className="font-semibold text-ink hover:underline">
+                <TextLink href={`/patients/${invoice.patient.id}`} className="font-semibold">
                   {invoice.patient.full_name}
-                </Link>{" "}
+                </TextLink>{" "}
                 <Ident>{invoice.patient.patient_number}</Ident>
               </span>
             ) : undefined

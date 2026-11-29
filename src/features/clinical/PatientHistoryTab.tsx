@@ -13,6 +13,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import {
   Button,
   Checkbox,
+  DateInput,
   DateTimeText,
   DayText,
   Dialog,
@@ -30,9 +31,9 @@ import {
   Table,
   TBody,
   TD,
+  Textarea,
   TH,
   THead,
-  Textarea,
   Toolbar,
   TR,
   fieldAria,
@@ -290,7 +291,7 @@ function HistoryFields({
         </Select>
       </Field>
       <Field label="Onset" htmlFor="h-onset" error={errors.onset_date?.message} optional>
-        <Input type="date" max={today} {...fieldAria("h-onset", errors.onset_date?.message)} {...register("onset_date")} />
+        <DateInput max={today} {...fieldAria("h-onset", errors.onset_date?.message)} {...register("onset_date")} />
       </Field>
       {revising && (
         <Field

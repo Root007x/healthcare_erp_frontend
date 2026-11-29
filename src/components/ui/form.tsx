@@ -2,7 +2,10 @@
 
 import {
   forwardRef,
+  useEffect,
   useId,
+  useRef,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -10,6 +13,8 @@ import {
 } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { isValidDay } from "@/lib/time";
+import { DayText } from "./data";
 import { ErrorNotice } from "./feedback";
 
 /**
@@ -28,6 +33,56 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ref,
 ) {
   return <input ref={ref} className={cn(control, "h-10 text-base", className)} {...rest} />;
+});
+
+/**
+ * A date the person types or picks. The browser draws the box in its own locale's
+ * order (03/04/2026 can mean either), so the chosen day is repeated underneath in
+ * words, the way the app shows dates everywhere else ("Friday, 3 April 2026").
+ * Use it inside a `Field` like `Input`: it takes `register(...)` or `value`/`onChange`,
+ * and `min`/`max`. The echo line is always reserved (h-4 plus mt-1, 20px), so the
+ * layout doesn't jump when a date is chosen; in a bottom-aligned toolbar give the
+ * items beside it `pb-5`. `echo={false}` where the page already says the day in words.
+ */
+export const DateInput = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { echo?: boolean }
+>(function DateInput({ echo = true, onChange, className, ...rest }, ref) {
+  const inner = useRef<HTMLInputElement | null>(null);
+  const controlled = rest.value !== undefined;
+  const [seen, setSeen] = useState(() => String(rest.value ?? rest.defaultValue ?? ""));
+  // react-hook-form writes defaults and reset() values straight into the element,
+  // without an event: read the element back after each render to stay in step.
+  // No dependency list on purpose; the state only changes when the value differs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const v = inner.current?.value ?? "";
+    if (!controlled && v !== seen) setSeen(v);
+  });
+  const day = controlled ? String(rest.value ?? "") : seen;
+  return (
+    <>
+      <Input
+        ref={(el) => {
+          inner.current = el;
+          if (typeof ref === "function") ref(el);
+          else if (ref) ref.current = el;
+        }}
+        type="date"
+        className={className}
+        onChange={(e) => {
+          setSeen(e.target.value);
+          onChange?.(e);
+        }}
+        {...rest}
+      />
+      {echo && (
+        <p className="mt-1 h-4 truncate text-xs leading-4 text-ink-2">
+          {isValidDay(day) ? <DayText day={day} long /> : null}
+        </p>
+      )}
+    </>
+  );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(

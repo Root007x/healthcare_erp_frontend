@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -19,6 +18,7 @@ import {
   Button,
   ButtonLink,
   ConfirmDialog,
+  DateInput,
   DayText,
   Dialog,
   ErrorNotice,
@@ -34,6 +34,7 @@ import {
   Section,
   Select,
   Textarea,
+  TextLink,
   WithReason,
   fieldAria,
 } from "@/components/ui";
@@ -277,7 +278,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
           <Input {...fieldAria("sd-email", e.email?.message)} type="email" {...register("email")} />
         </Field>
         <Field label="Joined on" htmlFor="sd-joined" error={e.joined_on?.message} optional>
-          <Input {...fieldAria("sd-joined", e.joined_on?.message)} type="date" {...register("joined_on")} />
+          <DateInput {...fieldAria("sd-joined", e.joined_on?.message)} {...register("joined_on")} />
         </Field>
         <Field
           label="Administrative department"
@@ -372,9 +373,9 @@ function LinkedAccount({ staff }: { staff: Staff }) {
           <div className="min-w-0">
             <p className="font-semibold">
               {can("users:read") ? (
-                <Link href={`/admin/users/${linked.id}`} className="hover:underline">
+                <TextLink href={`/admin/users/${linked.id}`}>
                   {linked.full_name || linked.email || "Linked account"}
-                </Link>
+                </TextLink>
               ) : (
                 linked.full_name || linked.email || "Linked account"
               )}
