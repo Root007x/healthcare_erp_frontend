@@ -100,7 +100,7 @@ export const reportHandlers = [
         const d = dayOf(iso);
         return d >= dateFrom && d <= dateTo;
       };
-      const invoices = db.invoices.filter((i) => !i.voided_at && inRange(i.issued_at));
+      const invoices = db.invoices.filter((i) => !i.void && inRange(i.issued_at));
       const payments = db.payments.filter((p) => inRange(p.received_at));
       const refunds = db.refunds.filter((r) => inRange(r.refunded_at));
 
@@ -244,7 +244,7 @@ export const reportHandlers = [
     // Billed for what was dispensed: medicine lines of invoices issued in the period, not void.
     const valueOf: Record<string, number> = {};
     for (const i of db.invoices) {
-      if (i.voided_at || !inRange(i.issued_at)) continue;
+      if (i.void || !inRange(i.issued_at)) continue;
       for (const l of i.items) if (l.medicine_id) valueOf[l.medicine_id] = (valueOf[l.medicine_id] ?? 0) + cents(l.amount);
     }
     const moved = new Set(moves.map((m) => m.medicine_id));
@@ -296,7 +296,7 @@ export const reportHandlers = [
 
       let moneyFigures: Dashboard["money"] = null;
       if (ctx.can("reports:financial")) {
-        const invoiced = db.invoices.filter((i) => !i.voided_at && dayOf(i.issued_at) === t).reduce((s, i) => s + cents(i.total), 0);
+        const invoiced = db.invoices.filter((i) => !i.void && dayOf(i.issued_at) === t).reduce((s, i) => s + cents(i.total), 0);
         const collected = db.payments.filter((p) => dayOf(p.received_at) === t).reduce((s, p) => s + cents(p.amount), 0);
         const refunded = db.refunds.filter((r) => dayOf(r.refunded_at) === t).reduce((s, r) => s + cents(r.amount), 0);
         const outstanding = db.invoices.reduce((s, i) => s + Math.max(0, invoiceFigures(i).balance), 0);

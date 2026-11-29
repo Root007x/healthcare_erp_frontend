@@ -17,15 +17,6 @@ import { useAuth } from "@/auth/AuthProvider";
 
 /* ------------------------------------------------------------------ types */
 
-/** List rows may leave out lines and payments. */
-export type InvoiceRow = Omit<Invoice, "items" | "payments"> & {
-  items?: InvoiceLine[];
-  payments?: Payment[];
-};
-
-/** `GET /payments/{id}` may add the invoice number and currency; the invoice is fetched anyway. */
-export type BillingPayment = Payment & { invoice_number?: string; currency?: string };
-
 export interface InvoiceFilters {
   patient_id?: string;
   issued_from?: string;
@@ -80,7 +71,7 @@ export function useInvoices(filters: InvoiceFilters, opts: { enabled?: boolean }
   return useQuery({
     queryKey: billingKeys.invoiceList(filters),
     queryFn: ({ signal }) =>
-      api.get<Page<InvoiceRow>>(
+      api.get<Page<Invoice>>(
         "/invoices",
         {
           patient_id: filters.patient_id,
@@ -108,7 +99,7 @@ export function useInvoice(id: string | undefined, opts: { enabled?: boolean } =
 export function usePayment(id: string | undefined) {
   return useQuery({
     queryKey: billingKeys.payment(id ?? ""),
-    queryFn: ({ signal }) => api.get<BillingPayment>(`/payments/${id}`, undefined, signal),
+    queryFn: ({ signal }) => api.get<Payment>(`/payments/${id}`, undefined, signal),
     enabled: !!id,
   });
 }

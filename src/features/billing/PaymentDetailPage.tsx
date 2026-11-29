@@ -52,8 +52,8 @@ function PaymentDetail() {
   if (!payment) return <LoadingBlock label="Opening the payment" />;
 
   // The response's currency; before one is at hand, the configured one.
-  const currency = invoice?.currency ?? payment.currency ?? config.currency;
-  const invoiceNumber = invoice?.number ?? payment.invoice_number;
+  const currency = invoice?.currency ?? config.currency;
+  const invoiceNumber = invoice?.number;
   const refundReason = toCents(payment.refundable) <= 0n ? "Nothing is left to refund on this payment." : null;
 
   const reprint: ReceiptData = {
@@ -160,9 +160,9 @@ function PaymentDetail() {
               </THead>
               <TBody>
                 {payment.refunds.map((r) => (
-                  <TR key={r.id}>
+                  <TR key={r.number}>
                     <TD>
-                      <Ident>{r.refund_number}</Ident>
+                      <Ident>{r.number}</Ident>
                     </TD>
                     <TD>
                       <DateTimeText iso={r.refunded_at} />

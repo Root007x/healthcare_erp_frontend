@@ -18,7 +18,7 @@ import { uuid } from "../lib/random";
 import { dayOf, nowIso } from "../lib/time";
 import { queryBool, queryDay, querySearch, Validator } from "../lib/validate";
 import { db, type ServiceRow } from "../store";
-import { invoiceView, paymentView, refundView, serviceView } from "../views";
+import { invoiceView, patientRef, paymentView, refundView, serviceView } from "../views";
 import { auditCtx } from "./guards";
 import { getPatient } from "./patients";
 
@@ -144,16 +144,14 @@ export const billingHandlers = [
       const to = queryDay(ctx.query, "issued_to");
       const withVoid = queryBool(ctx.query, "include_void");
       const status = ctx.query.get("status");
-      const source = ctx.query.get("source");
       const rows = db.invoices
         .filter((i) => !patientId || i.patient_id === patientId)
         .filter((i) => !from || dayOf(i.issued_at) >= from)
         .filter((i) => !to || dayOf(i.issued_at) <= to)
-        .filter((i) => withVoid || status === "void" || !i.voided_at)
+        .filter((i) => withVoid || status === "void" || !i.void)
         .filter((i) => !status || invoiceFigures(i).status === status)
-        .filter((i) => !source || i.source === source)
         .sort((a, b) => b.issued_at.localeCompare(a.issued_at) || b.number.localeCompare(a.number));
-      return page(ctx, rows, (i) => invoiceView(i, false));
+      return page(ctx, rows, invoiceView);
     },
     { perms: ["billing:read"] },
   ),
@@ -204,7 +202,6 @@ export const billingHandlers = [
         discount_reason: discountReason ?? null,
         issued_by: ctx.actor,
         at: Date.now(),
-        source: "desk",
       });
       auditCtx(ctx, { action: "invoice.issued", resource_type: "invoice", resource_id: inv.id, patient_id: patient.id, details: { number: inv.number, total: inv.total } });
       return created(invoiceView(inv));
@@ -251,11 +248,14 @@ export const billingHandlers = [
       const v = new Validator(ctx.body);
       const reason = v.str("reason", { required: true, min: 3, max: 500 });
       v.done();
-      if (inv.voided_at) throw badRequest("This invoice is already void");
-      if (inv.source === "pharmacy") throw badRequest("This invoice bills dispensed medicines and can't be voided; refund it instead");
-      if (invoiceFigures(inv).net > 0) throw badRequest("Refund the payments on this invoice before voiding it");
-      inv.voided_at = nowIso();
-      inv.void_reason = reason!;
+      if (inv.void) throw badRequest("This invoice is already void");
+      if (inv.items.some((l) => l.medicine_id)) {
+        throw badRequest(
+          "This invoice bills medicines already dispensed and can't be voided; take the payment and refund what is owed instead",
+        );
+      }
+      if (invoiceFigures(inv).net !== 0) throw badRequest("Refund the payments on this invoice before voiding it");
+      inv.void = { reason: reason!, voided_by: ctx.actor, voided_at: nowIso() };
       auditCtx(ctx, { action: "invoice.voided", resource_type: "invoice", resource_id: inv.id, patient_id: inv.patient_id, details: { number: inv.number } });
       return invoiceView(inv);
     },
@@ -280,9 +280,10 @@ export const billingHandlers = [
       if (refundable <= 0) throw badRequest("This payment has already been refunded in full");
       if (cents(amount!) > refundable) throw badRequest(`That's more than the ${money(refundable)} that can still be refunded on this payment`);
       const r = recordRefund(p, cents(amount!), method!, reason!, ctx.actor, Date.now());
-      auditCtx(ctx, { action: "refund.created", resource_type: "refund", resource_id: r.id, patient_id: inv.patient_id, details: { refund_number: r.refund_number, amount: r.amount } });
+      auditCtx(ctx, { action: "refund.created", resource_type: "refund", resource_id: r.id, patient_id: inv.patient_id, details: { number: r.number, amount: r.amount } });
       const receipt: RefundReceipt = {
         invoice_number: inv.number,
+        invoice_total: inv.total,
         balance_after: money(invoiceFigures(inv).balance),
         currency: CURRENCY,
         payment_receipt_number: p.receipt_number,
@@ -299,12 +300,12 @@ export const billingHandlers = [
     (ctx: Ctx): PatientBalance => {
       const p = getPatient(ctx.params.patientId);
       const open = db.invoices
-        .filter((i) => i.patient_id === p.id && !i.voided_at)
+        .filter((i) => i.patient_id === p.id && !i.void)
         .map((i) => ({ i, f: invoiceFigures(i) }))
         .filter(({ f }) => f.balance > 0)
         .sort((a, b) => a.i.issued_at.localeCompare(b.i.issued_at));
       return {
-        patient_id: p.id,
+        patient: patientRef(p.id),
         currency: CURRENCY,
         outstanding: money(open.reduce((s, { f }) => s + f.balance, 0)),
         open_invoices: open.map(({ i, f }) => ({ id: i.id, number: i.number, total: i.total, balance: money(f.balance), issued_at: i.issued_at })),

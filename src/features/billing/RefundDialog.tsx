@@ -47,7 +47,7 @@ type RefundOutput = z.output<typeof refundSchema>;
 type Stage =
   | { kind: "form" }
   | { kind: "receipt"; receipt: RefundReceipt }
-  /** `known`: refund ids on the payment when the request was sent. */
+  /** `known`: refund numbers on the payment when the request was sent. */
   | { kind: "unconfirmed"; known: string[]; reloaded: boolean };
 
 /**
@@ -116,7 +116,7 @@ export function RefundDialog({
       setStage({ kind: "receipt", receipt });
     } catch (err) {
       if (isApiError(err) && err.networkError) {
-        const known = payment.refunds.map((r) => r.id);
+        const known = payment.refunds.map((r) => r.number);
         invalidateAfterMoney(qc, payment.invoice_id);
         setStage({ kind: "unconfirmed", known, reloaded: false });
         void reload();
@@ -132,7 +132,7 @@ export function RefundDialog({
 
   const title =
     stage.kind === "receipt" ? "Payment refunded" : stage.kind === "unconfirmed" ? "Check before refunding again" : "Refund payment";
-  const recent = stage.kind === "unconfirmed" ? payment.refunds.filter((r) => !stage.known.includes(r.id)) : [];
+  const recent = stage.kind === "unconfirmed" ? payment.refunds.filter((r) => !stage.known.includes(r.number)) : [];
   const reloaded = stage.kind === "unconfirmed" && stage.reloaded;
   const reloadError = reloaded ? null : live.error;
 
@@ -173,8 +173,8 @@ export function RefundDialog({
                 <p className="mb-1 text-sm font-semibold">New on this payment since you pressed Refund</p>
                 <ul className="divide-y divide-rule text-sm">
                   {recent.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
-                      <Ident>{r.refund_number}</Ident>
+                    <li key={r.number} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+                      <Ident>{r.number}</Ident>
                       <span className="text-ink-2">
                         {paymentMethodLabel[r.method]} · <DateTimeText iso={r.refunded_at} mode="time" />
                       </span>

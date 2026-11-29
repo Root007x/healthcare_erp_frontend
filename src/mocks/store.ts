@@ -124,20 +124,16 @@ export interface InvoiceLineRow extends InvoiceLine {
 }
 
 export interface InvoiceRow
-  extends Omit<
-    Invoice,
-    "patient" | "items" | "paid" | "refunded" | "balance" | "status" | "payments" | "void_reason" | "voided_at" | "source"
-  > {
+  extends Omit<Invoice, "patient" | "items" | "paid" | "refunded" | "balance" | "status" | "payments"> {
   patient_id: Uuid;
   items: InvoiceLineRow[];
-  source: "desk" | "pharmacy";
-  void_reason: string | null;
-  voided_at: Instant | null;
 }
 
 export type PaymentRow = Omit<Payment, "refunded" | "refundable" | "refunds">;
 
+/** The API shows refunds by `number`; the id is the mock's own key (audit log). */
 export interface RefundRow extends Refund {
+  id: Uuid;
   payment_id: Uuid;
 }
 

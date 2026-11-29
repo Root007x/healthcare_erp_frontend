@@ -11,8 +11,21 @@ import { auth, db, replaceStore, type AuthStore, type Store } from "./store";
 
 // Bump when row shapes change, so a tab holding data in the old shape seeds afresh.
 // v2: invoice lines carry `position` and `medicine_id` (no `id` or `code`).
-const DB_KEY = "erp.mock.db.v2";
+// v3: invoices carry `void` (no `void_reason`, `voided_at` or `source`); refunds `number`.
+const DB_PREFIX = "erp.mock.db.";
+const DB_KEY = `${DB_PREFIX}v3`;
 const AUTH_KEY = "erp.mock.auth.v1";
+
+/**
+ * Drops data saved under an older key. Two copies of the store don't fit in the tab's
+ * sessionStorage quota, so a stale one would make every save fail.
+ */
+function dropOldDbKeys() {
+  for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+    const key = window.sessionStorage.key(i);
+    if (key && key.startsWith(DB_PREFIX) && key !== DB_KEY) window.sessionStorage.removeItem(key);
+  }
+}
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let warned = false;
@@ -20,6 +33,7 @@ let warned = false;
 function saveDb() {
   timer = null;
   try {
+    dropOldDbKeys();
     window.sessionStorage.setItem(DB_KEY, JSON.stringify(db));
   } catch {
     // Storage full or blocked: keep running from memory; a reload starts from a fresh seed.

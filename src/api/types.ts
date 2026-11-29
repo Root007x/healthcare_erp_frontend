@@ -462,9 +462,9 @@ export interface InvoiceLine {
   amount: Money;
 }
 
+/** Backend `RefundPublic`. It has no id; `number` is unique. */
 export interface Refund {
-  id: Uuid;
-  refund_number: string;
+  number: string;
   amount: Money;
   method: PaymentMethod;
   reason: string;
@@ -503,10 +503,16 @@ export interface Invoice {
   currency: string;
   issued_by: PersonRef | null;
   issued_at: Instant;
-  void_reason?: string | null;
-  voided_at?: Instant | null;
-  source?: "desk" | "pharmacy";
-  payments?: Payment[];
+  /** Set once the invoice is void. */
+  void: InvoiceVoid | null;
+  payments: Payment[];
+}
+
+/** Why, when and by whom an invoice was voided (backend `InvoiceVoidPublic`). */
+export interface InvoiceVoid {
+  reason: string;
+  voided_by: PersonRef;
+  voided_at: Instant;
 }
 
 export interface PaymentReceipt {
@@ -519,6 +525,7 @@ export interface PaymentReceipt {
 
 export interface RefundReceipt {
   invoice_number: string;
+  invoice_total: Money;
   balance_after: Money;
   currency: string;
   payment_receipt_number: string;
@@ -526,10 +533,20 @@ export interface RefundReceipt {
 }
 
 export interface PatientBalance {
-  patient_id: Uuid;
+  patient: PatientRef;
   currency: string;
+  /** Owed across all invoices that aren't void. */
   outstanding: Money;
-  open_invoices: { id: Uuid; number: string; total: Money; balance: Money; issued_at?: Instant }[];
+  /** Invoices with something still owed. */
+  open_invoices: OpenInvoice[];
+}
+
+export interface OpenInvoice {
+  id: Uuid;
+  number: string;
+  total: Money;
+  balance: Money;
+  issued_at: Instant;
 }
 
 /* ---------- Pharmacy ---------- */

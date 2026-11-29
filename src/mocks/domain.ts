@@ -254,7 +254,7 @@ export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const refunded = payments.reduce((s, p) => s + paymentRefunded(p), 0);
   const net = paid - refunded;
   const total = cents(inv.total);
-  if (inv.voided_at) return { paid, refunded, net, balance: 0, status: "void" };
+  if (inv.void) return { paid, refunded, net, balance: 0, status: "void" };
   const balance = total - net;
   const status: InvoiceStatus = balance <= 0 ? "paid" : net > 0 ? "partially_paid" : "unpaid";
   return { paid, refunded, net, balance, status };
@@ -277,7 +277,6 @@ export function createInvoice(input: {
   discount_reason?: string | null;
   issued_by: PersonRef | null;
   at: number;
-  source: "desk" | "pharmacy";
 }): InvoiceRow {
   const items: InvoiceLineRow[] = input.lines.map((l, position) => ({
     position,
@@ -304,9 +303,7 @@ export function createInvoice(input: {
     currency: CURRENCY,
     issued_by: input.issued_by,
     issued_at: iso(input.at),
-    source: input.source,
-    void_reason: null,
-    voided_at: null,
+    void: null,
   };
   db.invoices.push(inv);
   return inv;
@@ -344,7 +341,7 @@ export function recordRefund(
 ): RefundRow {
   const r: RefundRow = {
     id: uuid(),
-    refund_number: nextNumber("refund"),
+    number: nextNumber("refund"),
     payment_id: p.id,
     amount: money(amountCents),
     method,
@@ -492,7 +489,6 @@ export function dispense(
     lines: invoiceLines,
     issued_by: by,
     at: atMs,
-    source: "pharmacy",
   });
   for (const m of movements) addMovement(m.batch, "dispensed", -m.qty, null, invoice.number, by, atMs);
 

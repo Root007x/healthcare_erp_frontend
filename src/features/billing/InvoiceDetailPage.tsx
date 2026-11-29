@@ -171,12 +171,11 @@ function InvoiceDetail() {
               ) : undefined
             }
           >
-            {inv.void_reason ? <>Reason: {inv.void_reason}. </> : null}
-            {inv.voided_at && (
+            {inv.void ? (
               <>
-                Voided <DateTimeText iso={inv.voided_at} />.
+                Reason: {inv.void.reason}. Voided <DateTimeText iso={inv.void.voided_at} />.
               </>
-            )}{" "}
+            ) : null}{" "}
             It no longer counts towards the patient&apos;s balance.
           </Notice>
         )}
@@ -391,10 +390,10 @@ function PaymentRows({ p, currency, onRefund }: { p: Payment; currency: string; 
         )}
       </TR>
       {(p.refunds ?? []).map((r) => (
-        <TR key={r.id} className="text-ink-2">
+        <TR key={r.number} className="text-ink-2">
           <TD className="pl-4">
             <span className="text-xs text-ink-3">Refund </span>
-            <Ident>{r.refund_number}</Ident>
+            <Ident>{r.number}</Ident>
             <span className="mt-0.5 block max-w-[32ch] text-xs">{r.reason}</span>
           </TD>
           <TD>
@@ -441,7 +440,7 @@ function PrintableInvoice({ inv }: { inv: Invoice }) {
         <p>
           <span className="font-semibold">{inv.patient.full_name}</span> <Ident>{inv.patient.patient_number}</Ident>
         </p>
-        {inv.status === "void" && inv.void_reason && <p>Void: {inv.void_reason}</p>}
+        {inv.void && <p>Void: {inv.void.reason}</p>}
       </div>
 
       <table className="w-full border-collapse">

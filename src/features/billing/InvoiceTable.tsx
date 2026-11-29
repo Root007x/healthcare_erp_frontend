@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { Invoice } from "@/api/types";
 import {
   Button,
   DateTimeText,
@@ -16,7 +17,7 @@ import {
   TR,
 } from "@/components/ui";
 import { toCents } from "@/lib/money";
-import type { InvoiceRow } from "./api";
+import { isPharmacyInvoice } from "./api";
 
 export function InvoiceTable({
   rows,
@@ -25,11 +26,11 @@ export function InvoiceTable({
   onPay,
   label = "Invoices",
 }: {
-  rows: InvoiceRow[];
+  rows: Invoice[];
   showPatient?: boolean;
   dense?: boolean;
   /** A "Take payment" row action on invoices with something still owed. */
-  onPay?: (invoice: InvoiceRow) => void;
+  onPay?: (invoice: Invoice) => void;
   /** Names the table's scroll region. */
   label?: string;
 }) {
@@ -65,7 +66,7 @@ export function InvoiceTable({
                 <Link href={`/billing/invoices/${inv.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
                   <Ident>{inv.number}</Ident>
                 </Link>
-                {inv.source === "pharmacy" && <span className="ml-2 text-xs text-ink-3">Pharmacy</span>}
+                {isPharmacyInvoice(inv) && <span className="ml-2 text-xs text-ink-3">Pharmacy</span>}
               </TD>
               {showPatient && (
                 <TD>

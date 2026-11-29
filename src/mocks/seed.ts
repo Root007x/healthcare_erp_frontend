@@ -745,7 +745,6 @@ export function seed() {
       discount_reason: discount ? rng.pick(DISCOUNT_REASONS) : null,
       issued_by: issuer,
       at: ms,
-      source: "desk",
     });
     log(ms, issuer, "invoice.issued", "invoice", inv.id, a.patient_id, { number: inv.number, total: inv.total });
     const total = cents(inv.total);
@@ -871,11 +870,10 @@ export function seed() {
       lines: [{ service_id: xr.id, medicine_id: null, description: xr.name, quantity: 2, unit_price: xr.price, category: "imaging" }],
       issued_by: FRONT,
       at: issuedMs,
-      source: "desk",
     });
     const p = pay(inv, cents(inv.total), issuedMs + 3 * MIN, FRONT, "cash");
     const r = recordRefund(p, cents(xr.price), "cash", "Charged twice for the X-ray", ACCOUNTS, at(day, "15:20"));
-    log(at(day, "15:20"), ACCOUNTS, "refund.created", "refund", r.id, patient.id, { refund_number: r.refund_number, amount: r.amount });
+    log(at(day, "15:20"), ACCOUNTS, "refund.created", "refund", r.id, patient.id, { number: r.number, amount: r.amount });
   }
 
   /* -------------------------------------------------------------- today */
@@ -994,9 +992,8 @@ export function seed() {
             const wrong = billVisit(a, [], doneAt + 4 * MIN, "unpaid", [
               { service_id: echo.id, medicine_id: null, description: echo.name, quantity: 1, unit_price: echo.price, category: "imaging" },
             ]);
-            wrong.void_reason = "Wrong service selected: echo instead of ECG";
-            wrong.voided_at = iso(past(doneAt + 9 * MIN, 3));
-            log(Date.parse(wrong.voided_at), ACCOUNTS, "invoice.voided", "invoice", wrong.id, a.patient_id, { number: wrong.number });
+            wrong.void = { reason: "Wrong service selected: echo instead of ECG", voided_by: ACCOUNTS, voided_at: iso(past(doneAt + 9 * MIN, 3)) };
+            log(Date.parse(wrong.void.voided_at), ACCOUNTS, "invoice.voided", "invoice", wrong.id, a.patient_id, { number: wrong.number });
             billVisit(a, ["CARD-ECG"], past(doneAt + 10 * MIN, 2), item.pay ?? "paid");
           } else {
             billVisit(a, testCodes, doneAt + 5 * MIN, item.pay ?? "paid");

@@ -99,7 +99,7 @@ export function RefundReceiptDocument({ receipt, patient }: { receipt: RefundRec
         <p className="font-semibold">{config.hospitalName}</p>
         <p>Refund receipt</p>
         <p className="mt-1 text-base font-semibold">
-          <Ident>{r.refund_number}</Ident>
+          <Ident>{r.number}</Ident>
         </p>
         <p className="tabular">{formatDateTime(r.refunded_at)}</p>
       </div>

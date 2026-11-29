@@ -281,8 +281,7 @@ export function serviceView(s: ServiceRow): Service {
 
 export function refundView(r: RefundRow): Refund {
   return {
-    id: r.id,
-    refund_number: r.refund_number,
+    number: r.number,
     amount: r.amount,
     method: r.method,
     reason: r.reason,
@@ -301,7 +300,8 @@ export function paymentView(p: PaymentRow): Payment {
   };
 }
 
-export function invoiceView(inv: InvoiceRow, withPayments = true): Invoice {
+/** Lists and details alike carry the lines and payments (backend `InvoicePublic`). */
+export function invoiceView(inv: InvoiceRow): Invoice {
   const f = invoiceFigures(inv);
   const { patient_id, items, ...rest } = inv;
   return {
@@ -312,14 +312,10 @@ export function invoiceView(inv: InvoiceRow, withPayments = true): Invoice {
     refunded: money(f.refunded),
     balance: money(f.balance),
     status: f.status,
-    ...(withPayments
-      ? {
-          payments: db.payments
-            .filter((p) => p.invoice_id === inv.id)
-            .sort((a, b) => a.received_at.localeCompare(b.received_at))
-            .map(paymentView),
-        }
-      : {}),
+    payments: db.payments
+      .filter((p) => p.invoice_id === inv.id)
+      .sort((a, b) => a.received_at.localeCompare(b.received_at))
+      .map(paymentView),
   };
 }
 
