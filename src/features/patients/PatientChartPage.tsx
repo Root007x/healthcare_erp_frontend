@@ -98,7 +98,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
         <Ident copy className="text-lg text-ink-2">
           {patient.patient_number}
         </Ident>
-        <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.01em]">{patient.full_name}</h1>
+        <h1 className="mt-0.5 text-2xl font-semibold">{patient.full_name}</h1>
         <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
           {facts.map((f) => (
             <li key={f} className="tabular">

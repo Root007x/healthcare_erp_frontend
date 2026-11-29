@@ -49,7 +49,7 @@ export function NowServing({
           {/* Keyed by appointment so the highlighter sweeps once per newly called patient. */}
           <p
             key={current.id}
-            className="marker-sweep inline-block rounded-sm px-3 py-1.5 text-6xl font-extrabold leading-none tabular-nums text-ink sm:text-7xl"
+            className="marker-sweep inline-block rounded-sm px-3 py-1.5 text-numeral-now font-extrabold tabular-nums text-ink sm:text-numeral-now-lg"
           >
             <span className="sr-only">Queue number </span>
             {current.queue_number ?? "–"}

@@ -60,7 +60,7 @@ function DaySheet() {
     <div className="max-w-3xl">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.01em] text-ink">
+          <h1 className="text-2xl font-semibold text-ink">
             <time dateTime={today}>{formatDay(today, "long")}</time>
           </h1>
           <p className="mt-1 text-sm text-ink-2">
@@ -184,7 +184,7 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
         {parts.map((p) => (
           <li key={p.status} className={cn("inline-flex items-center gap-1.5", p.count === 0 && "text-ink-3")}>
             <span
-              className={cn("size-2.5 shrink-0 rounded-[2px]", STATUS_FILL[p.status].fill, p.count === 0 && "opacity-50")}
+              className={cn("size-2.5 shrink-0 rounded-xs", STATUS_FILL[p.status].fill, p.count === 0 && "opacity-50")}
               aria-hidden
             />
             <span>{appointmentStatusLabel[p.status]}</span>

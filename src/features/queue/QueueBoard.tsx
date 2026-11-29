@@ -186,7 +186,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                   data-appt-row={a.id}
                   className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:px-5"
                 >
-                  <span className="text-4xl font-extrabold leading-none tabular-nums text-ink sm:text-5xl">
+                  <span className="text-numeral font-extrabold tabular-nums text-ink sm:text-numeral-lg">
                     <span className="sr-only">Queue number </span>
                     {a.queue_number ?? "–"}
                   </span>

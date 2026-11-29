@@ -105,7 +105,7 @@ function PrescriptionView() {
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-rule-strong pb-4">
           <div>
             <p className="text-sm font-semibold text-ink-2">{config.hospitalName}</p>
-            <h1 id="rx-title" className="mt-0.5 text-2xl font-semibold tracking-[-0.01em]">
+            <h1 id="rx-title" className="mt-0.5 text-2xl font-semibold">
               Prescription
             </h1>
             <p className="mt-1 text-sm text-ink-2">

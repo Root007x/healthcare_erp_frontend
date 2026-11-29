@@ -20,7 +20,7 @@ export function AuthFrame({ title, intro, children }: { title: string; intro?: R
       </header>
       <main className="flex items-start justify-center pt-[8vh]">
         <div className="w-full max-w-sm">
-          <h1 className="text-2xl font-semibold tracking-[-0.01em] text-ink">{title}</h1>
+          <h1 className="text-2xl font-semibold text-ink">{title}</h1>
           {intro && <div className="mt-1.5 text-ink-2">{intro}</div>}
           <div className="mt-6">{children}</div>
         </div>

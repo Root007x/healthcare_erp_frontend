@@ -59,7 +59,7 @@ const dot: Record<Tone, string> = {
 export function StatusMark({ tone, children, className }: { tone: Tone; children: string; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-sm", tone === "muted" && "text-ink-3", className)}>
-      <span className={cn("size-2 shrink-0 rounded-[2px]", dot[tone])} aria-hidden />
+      <span className={cn("size-2 shrink-0 rounded-xs", dot[tone])} aria-hidden />
       {children}
     </span>
   );

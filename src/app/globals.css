@@ -8,9 +8,10 @@
 @import "@fontsource/atkinson-hyperlegible-mono/500.css";
 
 /*
-  Tokens. See DESIGN.md for the reasoning.
+  Tokens. See DESIGN.md for the reasoning and the measured contrast of each one.
   paper/surface/ink/rule: the record itself. scrub: actions. marker: "with the doctor now".
-  alert: allergies and destructive actions. caution: low stock, waiting, unpaid.
+  alert: allergies, destructive actions, unpaid, errors.
+  caution: waiting, low stock, partly paid, warnings. calm: booked, informational.
 */
 @theme {
   --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
@@ -59,7 +60,20 @@
   --text-xl--line-height: 1.8rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.2rem;
+  --text-2xl--letter-spacing: -0.01em;
 
+  /* The queue's numerals, the product's one bold element (800 on the board, 700 in lists). */
+  --text-numeral: 2.25rem;
+  --text-numeral--line-height: 1;
+  --text-numeral-lg: 3rem;
+  --text-numeral-lg--line-height: 1;
+  --text-numeral-now: 3.75rem;
+  --text-numeral-now--line-height: 1;
+  --text-numeral-now-lg: 4.5rem;
+  --text-numeral-now-lg--line-height: 1;
+
+  /* xs: the status square. sm: small marks. md: controls. lg: panels and dialogs. */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
