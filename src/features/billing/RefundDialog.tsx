@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Printer } from "lucide-react";
 import { api, isApiError } from "@/api/client";
-import type { PatientRef, Payment, RefundReceipt } from "@/api/types";
+import type { PatientSummary, Payment, RefundReceipt } from "@/api/types";
 import {
   Button,
   DateTimeText,
@@ -65,7 +65,7 @@ export function RefundDialog({
   /** The payment as the opening page has it; the dialog reads it fresh as well. */
   payment: Payment;
   invoiceNumber: string | null;
-  patient: PatientRef | null;
+  patient: PatientSummary | null;
   currency: string;
   onClose: () => void;
 }) {

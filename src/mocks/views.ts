@@ -22,7 +22,7 @@ import type {
   Medicine,
   MedicineRef,
   Patient,
-  PatientRef,
+  PatientSummary,
   Payment,
   Prescription,
   Refund,
@@ -178,9 +178,12 @@ export function patientView(p: PatientRow): Patient {
   return { ...p, age: ageOn(p.date_of_birth) };
 }
 
-export function patientRef(id: Uuid): PatientRef {
+/** The patient as the API embeds them elsewhere (backend `PatientSummary`). */
+export function patientRef(id: Uuid): PatientSummary {
   const p = byId(db.patients, id);
-  return { id, patient_number: p?.patient_number ?? "", full_name: p?.full_name ?? "Unknown patient" };
+  return p
+    ? { id, patient_number: p.patient_number, full_name: p.full_name, sex: p.sex, date_of_birth: p.date_of_birth, phone: p.phone }
+    : { id, patient_number: "", full_name: "Unknown patient", sex: "unknown", date_of_birth: null, phone: null };
 }
 
 export function historyView(e: HistoryEntryRow, withVersions: boolean): HistoryEntry {

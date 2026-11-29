@@ -197,20 +197,26 @@ export interface Patient {
   updated_at?: Instant;
 }
 
-export interface PatientMatch {
-  id: Uuid;
-  patient_number: string;
-  full_name: string;
-  sex: Sex;
-  date_of_birth: Day | null;
-  phone: string | null;
-}
-
+/** The least that names a patient: what pickers hand on once someone is chosen. */
 export interface PatientRef {
   id: Uuid;
   patient_number: string;
   full_name: string;
 }
+
+/**
+ * How the API embeds a patient in appointments, queues, consultations, prescriptions,
+ * invoices and balances (backend `PatientSummary`): enough to tell patients apart.
+ * Pass it whole to `<PatientIdentity>`, which shows sex and age from it.
+ */
+export interface PatientSummary extends PatientRef {
+  sex: Sex;
+  date_of_birth: Day | null;
+  phone: string | null;
+}
+
+/** A likely duplicate in a registration 409 (`body.matches`), also a `PatientSummary`. */
+export type PatientMatch = PatientSummary;
 
 /* ---------- Appointments ---------- */
 
@@ -246,7 +252,7 @@ export interface AppointmentEvent {
 
 export interface Appointment {
   id: Uuid;
-  patient: PatientRef;
+  patient: PatientSummary;
   doctor: DoctorRef;
   department: DepartmentRef;
   kind: AppointmentKind;
@@ -317,7 +323,7 @@ export interface ConsultationVersion extends ConsultationContent {
 export interface Consultation {
   id: Uuid;
   appointment_id: Uuid;
-  patient: PatientRef;
+  patient: PatientSummary;
   doctor: DoctorRef;
   signed_at: Instant | null;
   created_at: Instant;
@@ -414,7 +420,7 @@ export interface PrescriptionItem {
 export interface Prescription {
   id: Uuid;
   consultation_id: Uuid;
-  patient: PatientRef;
+  patient: PatientSummary;
   doctor: DoctorRef;
   status: PrescriptionStatus;
   items: PrescriptionItem[];
@@ -489,7 +495,7 @@ export interface Payment {
 export interface Invoice {
   id: Uuid;
   number: string;
-  patient: PatientRef;
+  patient: PatientSummary;
   appointment_id: Uuid | null;
   items: InvoiceLine[];
   subtotal: Money;
@@ -533,7 +539,7 @@ export interface RefundReceipt {
 }
 
 export interface PatientBalance {
-  patient: PatientRef;
+  patient: PatientSummary;
   currency: string;
   /** Owed across all invoices that aren't void. */
   outstanding: Money;
