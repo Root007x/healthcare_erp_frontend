@@ -116,7 +116,7 @@ function Catalogue() {
           </Select>
         </div>
         <Checkbox
-          label="Include inactive"
+          label="Include deactivated"
           checked={includeInactive}
           onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
           className="pb-2.5"

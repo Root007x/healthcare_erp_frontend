@@ -36,16 +36,11 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
   if (error) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!data) return <LoadingBlock label="Loading the balance" />;
 
-  const owes = toCents(data.outstanding) > 0n;
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-sm text-ink-2">Outstanding</span>
-        <MoneyText
-          amount={data.outstanding}
-          currency={data.currency}
-          className={owes ? "text-xl font-semibold text-alert" : "text-xl font-semibold"}
-        />
+        <span className="text-sm text-ink-2">Balance due</span>
+        <MoneyText amount={data.outstanding} currency={data.currency} className="text-xl font-semibold" />
         <span className="text-sm text-ink-3">
           {data.open_invoices.length === 0
             ? "Nothing owed"

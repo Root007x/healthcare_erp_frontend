@@ -105,7 +105,7 @@ function Detail() {
           </Notice>
         )}
         {!medicine.is_active && (
-          <Notice tone="info" title="This medicine is inactive">
+          <Notice tone="info" title="This medicine is deactivated">
             Doctors can&apos;t prescribe it. Its stock and history are kept.
           </Notice>
         )}
@@ -244,7 +244,7 @@ function EditMedicineDialog({
               <Input {...fieldAria("edit-reorder", errors.reorder_level?.message, true)} inputMode="numeric" {...register("reorder_level")} />
             </Field>
             <div className="flex items-end pb-2.5">
-              <Checkbox label="Active" hint="Inactive medicines can't be prescribed." {...register("is_active")} />
+              <Checkbox label="Active" hint="Deactivated medicines can't be prescribed." {...register("is_active")} />
             </div>
           </div>
         )}

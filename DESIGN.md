@@ -57,6 +57,16 @@ Radii: 4px small marks, 6px controls, 10px panels and dialogs.
    the toast echoes it ("Payment taken").
 7. **Motion:** only in response to an action, plus the single marker sweep on the queue.
 
+### Decisions
+
+- **Balance due is ink, `font-semibold`, labelled "Balance due".** Red money means a
+  negative amount (`MoneyText` does it); a red positive balance read as a refund owed.
+- **Status tones on clinical records.** "Active" is scrub, as for every record, but an
+  active allergy is alert (the allergy token). A draft consultation is neutral: it is a
+  state, not a warning, and caution already means "Waiting".
+- **"Deactivated", never "inactive",** for reference records and accounts that are
+  switched off (`activeStatusLabel`), in marks, filters, hints and notices alike.
+
 ## Interaction and accessibility
 
 - **Focus.** Every control shows a visible focus indicator: the global 2px scrub outline,

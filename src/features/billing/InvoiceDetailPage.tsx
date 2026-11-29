@@ -303,13 +303,9 @@ function Totals({ inv }: { inv: Invoice }) {
         </div>
       )}
       <div className={`${row} border-t border-rule-strong pt-2`}>
-        <dt className="font-semibold">Balance</dt>
+        <dt className="font-semibold">Balance due</dt>
         <dd>
-          <MoneyText
-            amount={inv.balance}
-            currency={inv.currency}
-            className={toCents(inv.balance) > 0n ? "text-lg font-semibold text-alert" : "text-lg font-semibold"}
-          />
+          <MoneyText amount={inv.balance} currency={inv.currency} className="text-lg font-semibold" />
         </dd>
       </div>
     </dl>
@@ -491,7 +487,7 @@ function PrintableInvoice({ inv }: { inv: Invoice }) {
           </PrintRow>
         )}
         <div className="border-t border-black">
-          <PrintRow label="Balance" strong>
+          <PrintRow label="Balance due" strong>
             <MoneyText amount={inv.balance} currency={inv.currency} />
           </PrintRow>
         </div>

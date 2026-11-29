@@ -157,7 +157,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                           <SeverityMark severity={e.current.severity} />
                         </TD>
                         <TD>
-                          <HistoryStatusMark status={e.current.status} />
+                          <HistoryStatusMark status={e.current.status} category={e.category} />
                         </TD>
                         <TD>
                           <DayText day={e.current.onset_date} />
@@ -493,7 +493,7 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
           <KeyValues
             items={[
               { label: "Severity", value: cur.severity ? <SeverityMark severity={cur.severity} /> : null },
-              { label: "Status", value: <HistoryStatusMark status={cur.status} /> },
+              { label: "Status", value: <HistoryStatusMark status={cur.status} category={entry.category} /> },
               { label: "Onset", value: cur.onset_date ? <DayText day={cur.onset_date} long /> : null },
               { label: "Recorded first", value: <DateTimeText iso={entry.created_at} /> },
               {

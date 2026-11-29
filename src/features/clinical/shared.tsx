@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
+  HistoryCategory,
   ConsultationContent,
   ConsultationStatus,
   Diagnosis,
@@ -47,7 +48,8 @@ import { cancelPrescription, invalidatePrescriptions, isForbidden } from "./api"
 
 /* ---------------------------------------------------------- status marks */
 
-const consultationTone: Record<ConsultationStatus, Tone> = { draft: "caution", signed: "scrub" };
+/** A draft is a state, not a warning: neutral, so it never reads as "Waiting" (caution). */
+const consultationTone: Record<ConsultationStatus, Tone> = { draft: "neutral", signed: "scrub" };
 export function ConsultationStatusMark({ status }: { status: ConsultationStatus }) {
   return <StatusMark tone={consultationTone[status]}>{consultationStatusLabel[status]}</StatusMark>;
 }
@@ -57,9 +59,14 @@ export function PrescriptionStatusMark({ status }: { status: PrescriptionStatus 
   return <StatusMark tone={prescriptionTone[status]}>{prescriptionStatusLabel[status]}</StatusMark>;
 }
 
-const historyTone: Record<HistoryStatus, Tone> = { active: "calm", resolved: "neutral", entered_in_error: "muted" };
-export function HistoryStatusMark({ status }: { status: HistoryStatus }) {
-  return <StatusMark tone={historyTone[status]}>{historyStatusLabel[status]}</StatusMark>;
+/**
+ * "Active" reads scrub, as it does for every other record; an active allergy is alert,
+ * the token DESIGN gives allergies. calm stays for booked and informational.
+ */
+const historyTone: Record<HistoryStatus, Tone> = { active: "scrub", resolved: "neutral", entered_in_error: "muted" };
+export function HistoryStatusMark({ status, category }: { status: HistoryStatus; category?: HistoryCategory }) {
+  const tone = status === "active" && category === "allergy" ? "alert" : historyTone[status];
+  return <StatusMark tone={tone}>{historyStatusLabel[status]}</StatusMark>;
 }
 
 const severityTone: Record<Severity, Tone> = {
