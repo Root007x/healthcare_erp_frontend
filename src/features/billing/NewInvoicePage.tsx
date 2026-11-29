@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { api, isApiError } from "@/api/client";
-import type { Appointment, Service, ServiceCategory } from "@/api/types";
+import type { Appointment, Invoice, Service, ServiceCategory } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -53,7 +53,6 @@ import {
   usePatientAppointments,
   usePatientBalance,
   useServices,
-  type BillingInvoice,
 } from "./api";
 import { BillingPatientPicker } from "./BillingPatientPicker";
 import { InvoiceTable } from "./InvoiceTable";
@@ -210,7 +209,7 @@ function InvoiceBuilder({
       body.discount_reason = v.discount_reason;
     }
     try {
-      const inv = await api.post<BillingInvoice>("/invoices", body);
+      const inv = await api.post<Invoice>("/invoices", body);
       invalidateAfterMoney(qc, inv.id);
       toast.success(`Invoice ${inv.number} issued`);
       router.push(`/billing/invoices/${inv.id}`);

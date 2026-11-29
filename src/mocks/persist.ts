@@ -9,7 +9,9 @@
 import { today } from "./lib/time";
 import { auth, db, replaceStore, type AuthStore, type Store } from "./store";
 
-const DB_KEY = "erp.mock.db.v1";
+// Bump when row shapes change, so a tab holding data in the old shape seeds afresh.
+// v2: invoice lines carry `position` and `medicine_id` (no `id` or `code`).
+const DB_KEY = "erp.mock.db.v2";
 const AUTH_KEY = "erp.mock.auth.v1";
 
 let timer: ReturnType<typeof setTimeout> | null = null;

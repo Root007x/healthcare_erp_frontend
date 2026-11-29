@@ -34,21 +34,20 @@ import { config } from "@/config";
 import { cn } from "@/lib/cn";
 import { useHospitalToday, useSearchParamState } from "@/lib/hooks";
 import { humanize, paymentMethodLabel, serviceCategoryLabel, sexLabel } from "@/lib/labels";
+import { medicineLabel } from "@/lib/medicine";
 import { formatMoney, toCents } from "@/lib/money";
 import { daysBetween, firstOfMonth, formatDay, isValidDay, setHospitalZone } from "@/lib/time";
-import type { PaymentMethod, ServiceCategory, Sex } from "@/api/types";
-import {
-  doctorOf,
-  medicineOf,
-  rowDay,
-  useReport,
-  type AppointmentsReport,
-  type PatientsReport,
-  type PharmacyReport,
-  type ReportMap,
-  type ReportName,
-  type RevenueReport,
-} from "./api";
+import type {
+  AppointmentsReport,
+  Money,
+  PatientsReport,
+  PaymentMethod,
+  PharmacyReport,
+  RevenueReport,
+  ServiceCategory,
+  Sex,
+} from "@/api/types";
+import { useReport, type ReportMap, type ReportName } from "./api";
 import { BarListChart, ColumnChart, type ChartDatum } from "./charts";
 
 const REPORTS: { key: ReportName; label: string; perms: string[] }[] = [
@@ -319,8 +318,9 @@ function Breakdown({
   head,
 }: {
   title: string;
-  head: [string, string];
-  rows: { key: string; label: string; value: ReactNode }[];
+  /** The label column's heading, then one per value column. */
+  head: [string, ...string[]];
+  rows: { key: string; label: string; values: ReactNode[] }[];
 }) {
   return (
     <Section title={title} className="min-w-0">
@@ -331,14 +331,22 @@ function Breakdown({
           <THead>
             <tr>
               <TH>{head[0]}</TH>
-              <TH align="right">{head[1]}</TH>
+              {head.slice(1).map((h) => (
+                <TH key={h} align="right">
+                  {h}
+                </TH>
+              ))}
             </tr>
           </THead>
           <TBody>
             {rows.map((r) => (
               <TR key={r.key}>
                 <TD>{r.label}</TD>
-                <TD align="right">{r.value}</TD>
+                {r.values.map((v, i) => (
+                  <TD key={i} align="right">
+                    {v}
+                  </TD>
+                ))}
               </TR>
             ))}
           </TBody>
@@ -348,28 +356,30 @@ function Breakdown({
   );
 }
 
-const byAmountDesc = (a: [string, string], b: [string, string]) => {
-  const d = toCents(b[1]) - toCents(a[1]);
+/** Largest amount first. */
+const byAmountDesc = (a: Money, b: Money) => {
+  const d = toCents(b) - toCents(a);
   return d > 0n ? 1 : d < 0n ? -1 : 0;
 };
+
+/** A category of the revenue report: a service category, or "medicines". */
+const categoryLabel = (c: string) =>
+  c === "medicines" ? "Medicines" : (serviceCategoryLabel[c as ServiceCategory] ?? humanize(c));
 
 /* ----------------------------------------------------------------- revenue */
 
 function Revenue({ data }: { data: RevenueReport }) {
-  const currency = data.currency ?? "BDT";
-  const t = data.totals ?? ({} as typeof data.totals);
-  const chart: ChartDatum[] = data.rows.map((r) => {
-    const day = rowDay(r);
-    return {
-      key: day,
-      label: formatDay(day),
-      axisLabel: dayMonth(day),
-      value: toNumber(r.net_collected),
-      display: formatMoney(r.net_collected, currency),
-    };
-  });
-  const methods = Object.entries(data.by_method ?? {}).sort(byAmountDesc);
-  const categories = Object.entries(data.by_category ?? {}).sort(byAmountDesc);
+  const currency = data.currency || config.currency;
+  const t = data.totals;
+  const chart: ChartDatum[] = data.rows.map((r) => ({
+    key: r.day,
+    label: formatDay(r.day),
+    axisLabel: dayMonth(r.day),
+    value: toNumber(r.net_collected),
+    display: formatMoney(r.net_collected, currency),
+  }));
+  const methods = [...data.by_method].sort((a, b) => byAmountDesc(a.net_collected, b.net_collected));
+  const categories = [...data.by_category].sort((a, b) => byAmountDesc(a.billed, b.billed));
 
   return (
     <>
@@ -402,9 +412,9 @@ function Revenue({ data }: { data: RevenueReport }) {
           </THead>
           <TBody>
             {data.rows.map((r) => (
-              <TR key={rowDay(r)}>
+              <TR key={r.day}>
                 <TD>
-                  <DayText day={rowDay(r)} />
+                  <DayText day={r.day} />
                 </TD>
                 <TD align="right">{fmtInt(r.invoices)}</TD>
                 <TD align="right"><MoneyText amount={r.invoiced} currency={currency} /></TD>
@@ -435,20 +445,24 @@ function Revenue({ data }: { data: RevenueReport }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Breakdown
           title="By payment method"
-          head={["Method", "Amount"]}
-          rows={methods.map(([k, v]) => ({
-            key: k,
-            label: paymentMethodLabel[k as PaymentMethod] ?? humanize(k),
-            value: <MoneyText amount={v} currency={currency} />,
+          head={["Method", "Collected", "Refunded", "Net collected"]}
+          rows={methods.map((m) => ({
+            key: m.method,
+            label: paymentMethodLabel[m.method as PaymentMethod] ?? humanize(m.method),
+            values: [
+              <MoneyText key="c" amount={m.collected} currency={currency} />,
+              <MoneyText key="r" amount={m.refunded} currency={currency} />,
+              <MoneyText key="n" amount={m.net_collected} currency={currency} strong />,
+            ],
           }))}
         />
         <Breakdown
-          title="By category"
-          head={["Category", "Amount"]}
-          rows={categories.map(([k, v]) => ({
-            key: k,
-            label: serviceCategoryLabel[k as ServiceCategory] ?? humanize(k),
-            value: <MoneyText amount={v} currency={currency} />,
+          title="Billed by category"
+          head={["Category", "Before discounts"]}
+          rows={categories.map((c) => ({
+            key: c.category,
+            label: categoryLabel(c.category),
+            values: [<MoneyText key="b" amount={c.billed} currency={currency} />],
           }))}
         />
       </div>
@@ -459,14 +473,11 @@ function Revenue({ data }: { data: RevenueReport }) {
 /* ------------------------------------------------------------ appointments */
 
 function Appointments({ data }: { data: AppointmentsReport }) {
-  const t = data.totals ?? ({} as typeof data.totals);
+  const t = data.totals;
   const chart: ChartDatum[] = [...data.rows]
     .sort((a, b) => b.total - a.total)
     .slice(0, 15)
-    .map((r) => {
-      const d = doctorOf(r);
-      return { key: d.id, label: d.name, value: r.total, display: fmtInt(r.total) };
-    });
+    .map((r) => ({ key: r.doctor_id, label: r.doctor_name, value: r.total, display: fmtInt(r.total) }));
 
   if (data.rows.length === 0) {
     return <EmptyState title="No appointments in this period">Choose a longer period or another range of days.</EmptyState>;
@@ -500,20 +511,17 @@ function Appointments({ data }: { data: AppointmentsReport }) {
           </tr>
         </THead>
         <TBody>
-          {data.rows.map((r) => {
-            const d = doctorOf(r);
-            return (
-              <TR key={d.id}>
-                <TD className="font-medium">{d.name}</TD>
-                <TD align="right">{fmtInt(r.total)}</TD>
-                <TD align="right">{fmtInt(r.walk_ins)}</TD>
-                <TD align="right">{fmtInt(r.completed)}</TD>
-                <TD align="right">{fmtInt(r.cancelled)}</TD>
-                <TD align="right">{fmtInt(r.no_show)}</TD>
-                <TD align="right">{fmtInt(r.open)}</TD>
-              </TR>
-            );
-          })}
+          {data.rows.map((r) => (
+            <TR key={r.doctor_id}>
+              <TD className="font-medium">{r.doctor_name}</TD>
+              <TD align="right">{fmtInt(r.total)}</TD>
+              <TD align="right">{fmtInt(r.walk_ins)}</TD>
+              <TD align="right">{fmtInt(r.completed)}</TD>
+              <TD align="right">{fmtInt(r.cancelled)}</TD>
+              <TD align="right">{fmtInt(r.no_show)}</TD>
+              <TD align="right">{fmtInt(r.open)}</TD>
+            </TR>
+          ))}
         </TBody>
         <Foot>
           <tr>
@@ -537,12 +545,15 @@ function Appointments({ data }: { data: AppointmentsReport }) {
 /* ---------------------------------------------------------------- patients */
 
 function Patients({ data }: { data: PatientsReport }) {
-  const t = data.totals ?? ({} as typeof data.totals);
-  const chart: ChartDatum[] = data.rows.map((r) => {
-    const day = rowDay(r);
-    return { key: day, label: formatDay(day), axisLabel: dayMonth(day), value: r.registered, display: fmtInt(r.registered) };
-  });
-  const bySex = Object.entries(data.registered_by_sex ?? {}).sort((a, b) => b[1] - a[1]);
+  const t = data.totals;
+  const chart: ChartDatum[] = data.rows.map((r) => ({
+    key: r.day,
+    label: formatDay(r.day),
+    axisLabel: dayMonth(r.day),
+    value: r.registered,
+    display: fmtInt(r.registered),
+  }));
+  const bySex = [...data.registered_by_sex].sort((a, b) => b.count - a.count);
 
   return (
     <>
@@ -570,9 +581,9 @@ function Patients({ data }: { data: PatientsReport }) {
           </THead>
           <TBody>
             {data.rows.map((r) => (
-              <TR key={rowDay(r)}>
+              <TR key={r.day}>
                 <TD>
-                  <DayText day={rowDay(r)} />
+                  <DayText day={r.day} />
                 </TD>
                 <TD align="right">{fmtInt(r.registered)}</TD>
                 <TD align="right">{fmtInt(r.visits)}</TD>
@@ -594,10 +605,10 @@ function Patients({ data }: { data: PatientsReport }) {
         <Breakdown
           title="Registered by sex"
           head={["Sex", "Patients"]}
-          rows={bySex.map(([k, v]) => ({
-            key: k,
-            label: sexLabel[k as Sex] ?? humanize(k),
-            value: fmtInt(v),
+          rows={bySex.map((s) => ({
+            key: s.key,
+            label: sexLabel[s.key as Sex] ?? humanize(s.key),
+            values: [fmtInt(s.count)],
           }))}
         />
       </div>
@@ -608,8 +619,8 @@ function Patients({ data }: { data: PatientsReport }) {
 /* ---------------------------------------------------------------- pharmacy */
 
 function Pharmacy({ data }: { data: PharmacyReport }) {
-  const currency = data.currency ?? "BDT";
-  const t = data.totals ?? ({} as typeof data.totals);
+  const currency = data.currency || config.currency;
+  const t = data.totals;
   const chart: ChartDatum[] = [...data.rows]
     .filter((r) => toCents(r.dispensed_value) > 0n)
     .sort((a, b) => {
@@ -617,22 +628,35 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
       return d > 0n ? 1 : d < 0n ? -1 : 0;
     })
     .slice(0, 12)
-    .map((r) => {
-      const m = medicineOf(r);
-      return {
-        key: m.id,
-        label: m.name,
-        value: toNumber(r.dispensed_value),
-        display: formatMoney(r.dispensed_value, currency),
-      };
-    });
+    .map((r) => ({
+      key: r.medicine_id,
+      label: medicineLabel(r),
+      value: toNumber(r.dispensed_value),
+      display: formatMoney(r.dispensed_value, currency),
+    }));
+
+  const handovers = (
+    <p className="text-sm text-ink-2">
+      <span className="tabular text-ink">{fmtInt(t.dispensations)}</span>{" "}
+      {t.dispensations === 1 ? "handover" : "handovers"} to{" "}
+      <span className="tabular text-ink">{fmtInt(t.patients_served)}</span>{" "}
+      {t.patients_served === 1 ? "patient" : "patients"}, billed{" "}
+      <MoneyText amount={t.dispensed_value} currency={currency} />.
+    </p>
+  );
 
   if (data.rows.length === 0) {
-    return <EmptyState title="No stock movements in this period">Choose a longer period or another range of days.</EmptyState>;
+    return (
+      <>
+        {handovers}
+        <EmptyState title="No stock movements in this period">Choose a longer period or another range of days.</EmptyState>
+      </>
+    );
   }
 
   return (
     <>
+      {handovers}
       {chart.length > 1 && (
         <BarListChart
           title="Dispensed value by medicine"
@@ -654,27 +678,21 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
           </tr>
         </THead>
         <TBody>
-          {data.rows.map((r) => {
-            const m = medicineOf(r);
-            return (
-              <TR key={m.id}>
-                <TD className="font-medium">{m.name}</TD>
-                <TD align="right">{fmtInt(r.received)}</TD>
-                <TD align="right">{fmtInt(r.dispensed)}</TD>
-                <TD align="right">{fmtInt(r.adjusted)}</TD>
-                <TD align="right">{fmtInt(r.written_off)}</TD>
-                <TD align="right"><MoneyText amount={r.dispensed_value} currency={currency} /></TD>
-              </TR>
-            );
-          })}
+          {data.rows.map((r) => (
+            <TR key={r.medicine_id}>
+              <TD className="font-medium">{medicineLabel(r)}</TD>
+              <TD align="right">{fmtInt(r.received)}</TD>
+              <TD align="right">{fmtInt(r.dispensed)}</TD>
+              <TD align="right">{fmtInt(r.adjusted)}</TD>
+              <TD align="right">{fmtInt(r.written_off)}</TD>
+              <TD align="right"><MoneyText amount={r.dispensed_value} currency={currency} /></TD>
+            </TR>
+          ))}
         </TBody>
         <Foot>
           <tr>
-            <TD>Totals</TD>
-            <TD align="right">{fmtInt(t.received)}</TD>
-            <TD align="right">{fmtInt(t.dispensed)}</TD>
-            <TD align="right">{fmtInt(t.adjusted)}</TD>
-            <TD align="right">{fmtInt(t.written_off)}</TD>
+            {/* Units differ between medicines, so only the money is totalled (as the API does). */}
+            <TD colSpan={5}>Total dispensed value</TD>
             <TD align="right"><MoneyText amount={t.dispensed_value} currency={currency} /></TD>
           </tr>
         </Foot>

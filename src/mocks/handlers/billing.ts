@@ -191,7 +191,7 @@ export const billingHandlers = [
       const lines: NewLine[] = wanted.map((w) => {
         const s = byId(db.services, w.service_id);
         if (!s || !s.is_active) throw badRequest(`Unknown or inactive service: ${s?.name ?? w.service_id}`);
-        return { service_id: s.id, description: s.name, code: s.code, quantity: w.quantity, unit_price: s.price, category: s.category };
+        return { service_id: s.id, medicine_id: null, description: s.name, quantity: w.quantity, unit_price: s.price, category: s.category };
       });
       const subtotal = lines.reduce((sum, l) => sum + cents(l.unit_price) * l.quantity, 0);
       if (discountCents > subtotal) throw badRequest("The discount can't be more than the subtotal");

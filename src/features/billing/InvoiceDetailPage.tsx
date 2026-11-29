@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Ban, HandCoins, Printer, ReceiptText } from "lucide-react";
 import { api, isApiError } from "@/api/client";
-import type { Payment } from "@/api/types";
+import type { Invoice, Payment } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -35,7 +35,7 @@ import { config } from "@/config";
 import { invoiceStatusLabel, paymentMethodLabel } from "@/lib/labels";
 import { formatDateTime } from "@/lib/time";
 import { toCents } from "@/lib/money";
-import { invalidateAfterMoney, isPharmacyInvoice, useInvoice, type BillingInvoice } from "./api";
+import { invalidateAfterMoney, isPharmacyInvoice, useInvoice } from "./api";
 import { PrintRow, PrintSheet, printNow } from "./print";
 import { personName } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
@@ -77,7 +77,7 @@ function InvoiceDetail() {
 
   const voidInvoice = async (reason: string) => {
     try {
-      await api.post<BillingInvoice>(`/invoices/${inv.id}/void`, { reason });
+      await api.post<Invoice>(`/invoices/${inv.id}/void`, { reason });
     } catch (err) {
       // Voiding twice is refused, so after a lost response reload and treat "void" as done (guide 9.3).
       if (isApiError(err) && err.networkError) {
@@ -231,7 +231,7 @@ function InvoiceDetail() {
   );
 }
 
-function LinesTable({ inv }: { inv: BillingInvoice }) {
+function LinesTable({ inv }: { inv: Invoice }) {
   return (
     <Table>
       <THead>
@@ -244,14 +244,9 @@ function LinesTable({ inv }: { inv: BillingInvoice }) {
       </THead>
       <TBody>
         {inv.items.map((l) => (
-          <TR key={l.id}>
+          <TR key={l.position}>
             <TD>
               <span className="font-semibold">{l.description}</span>
-              {l.code && (
-                <span className="ml-2 text-ink-3">
-                  <Ident>{l.code}</Ident>
-                </span>
-              )}
             </TD>
             <TD align="right">
               <MoneyText amount={l.unit_price} currency={inv.currency} />
@@ -267,7 +262,7 @@ function LinesTable({ inv }: { inv: BillingInvoice }) {
   );
 }
 
-function Totals({ inv }: { inv: BillingInvoice }) {
+function Totals({ inv }: { inv: Invoice }) {
   const hasDiscount = toCents(inv.discount_amount) > 0n;
   const row = "flex items-baseline justify-between gap-3 py-1";
   return (
@@ -333,7 +328,7 @@ function Discount({ amount, currency }: { amount: string; currency: string }) {
   );
 }
 
-function PaymentsTable({ inv, onRefund }: { inv: BillingInvoice; onRefund?: (p: Payment) => void }) {
+function PaymentsTable({ inv, onRefund }: { inv: Invoice; onRefund?: (p: Payment) => void }) {
   const payments = inv.payments ?? [];
   if (payments.length === 0) {
     return <p className="text-sm text-ink-2">No payments yet.</p>;
@@ -424,7 +419,7 @@ function PaymentRows({ p, currency, onRefund }: { p: Payment; currency: string; 
 
 /* --------------------------------------------------------------- printing */
 
-function PrintableInvoice({ inv }: { inv: BillingInvoice }) {
+function PrintableInvoice({ inv }: { inv: Invoice }) {
   const hasDiscount = toCents(inv.discount_amount) > 0n;
   const payments = inv.payments ?? [];
   return (
@@ -461,16 +456,8 @@ function PrintableInvoice({ inv }: { inv: BillingInvoice }) {
         </thead>
         <tbody>
           {inv.items.map((l) => (
-            <tr key={l.id} className="border-b border-[#bbb] align-top">
-              <td className="py-1 pr-2">
-                {l.description}
-                {l.code && (
-                  <>
-                    {" "}
-                    <Ident>{l.code}</Ident>
-                  </>
-                )}
-              </td>
+            <tr key={l.position} className="border-b border-[#bbb] align-top">
+              <td className="py-1 pr-2">{l.description}</td>
               <td className="py-1 pl-2 text-right">
                 <MoneyText amount={l.unit_price} currency={inv.currency} />
               </td>

@@ -449,13 +449,16 @@ export interface Service {
 export type InvoiceStatus = "unpaid" | "partially_paid" | "paid" | "void";
 export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer" | "other";
 
+/** An invoice line (backend `InvoiceItemPublic`): a catalogue service or a dispensed medicine. */
 export interface InvoiceLine {
-  id: Uuid;
+  /** Order on the invoice, from 0; unique within the invoice. */
+  position: number;
   service_id: Uuid | null;
+  /** Set on lines for dispensed medicines. */
+  medicine_id: Uuid | null;
   description: string;
-  code?: string | null;
-  quantity: number;
   unit_price: Money;
+  quantity: number;
   amount: Money;
 }
 
@@ -653,20 +656,139 @@ export interface Dashboard {
   } | null;
 }
 
+/**
+ * Reports (guide 3.11), field for field from the backend's `app/schemas/report.py`.
+ * Each report covers hospital days `date_from` to `date_to`, both included. `rows` is
+ * also what `?format=csv` downloads. Amounts may be negative where money went back out.
+ */
 export interface ReportPeriod {
   date_from: Day;
   date_to: Day;
   timezone: string;
 }
 
-export interface Report<Row, Totals = Record<string, string | number>> {
+export interface RevenueFigures {
+  /** Invoices issued and not void. */
+  invoices: number;
+  /** Their totals, after discounts. */
+  invoiced: Money;
+  discounts: Money;
+  payments: number;
+  collected: Money;
+  refunds: number;
+  refunded: Money;
+  /** collected - refunded; may be negative. */
+  net_collected: Money;
+}
+
+export interface RevenueDay extends RevenueFigures {
+  day: Day;
+}
+
+export interface MethodTotals {
+  /** A payment method; sorted by method. */
+  method: string;
+  collected: Money;
+  refunded: Money;
+  net_collected: Money;
+}
+
+export interface CategoryTotal {
+  /** A service category, or "medicines" for dispensed medicines; sorted by category. */
+  category: string;
+  /** Invoice lines, before invoice discounts. */
+  billed: Money;
+}
+
+export interface RevenueReport {
   period: ReportPeriod;
-  currency?: string;
-  rows: Row[];
-  totals: Totals;
-  by_method?: Record<string, Money>;
-  by_category?: Record<string, Money>;
-  registered_by_sex?: Record<string, number>;
+  currency: string;
+  /** Every day of the period. */
+  rows: RevenueDay[];
+  totals: RevenueFigures;
+  by_method: MethodTotals[];
+  by_category: CategoryTotal[];
+}
+
+export interface AppointmentFigures {
+  total: number;
+  walk_ins: number;
+  completed: number;
+  cancelled: number;
+  no_show: number;
+  /** Still booked, waiting or in consultation. */
+  open: number;
+}
+
+export interface DoctorAppointments extends AppointmentFigures {
+  doctor_id: Uuid;
+  employee_number: string;
+  doctor_name: string;
+}
+
+export interface AppointmentsReport {
+  period: ReportPeriod;
+  /** Doctors with appointments in the period, by name. */
+  rows: DoctorAppointments[];
+  totals: AppointmentFigures;
+}
+
+export interface PatientFigures {
+  /** New patients. */
+  registered: number;
+  /** Completed appointments. */
+  visits: number;
+  /** Different patients among those visits; in `totals`, each patient once over the period. */
+  patients_seen: number;
+}
+
+export interface PatientsDay extends PatientFigures {
+  day: Day;
+}
+
+export interface CountByKey {
+  key: string;
+  count: number;
+}
+
+export interface PatientsReport {
+  period: ReportPeriod;
+  /** Every day of the period. */
+  rows: PatientsDay[];
+  totals: PatientFigures;
+  /** Keyed by sex; sorted by key. */
+  registered_by_sex: CountByKey[];
+}
+
+export interface MedicineFigures {
+  received: number;
+  dispensed: number;
+  /** Net of stock-count corrections, + or -. */
+  adjusted: number;
+  written_off: number;
+  /** Billed for what was dispensed (invoices not void). */
+  dispensed_value: Money;
+}
+
+export interface MedicineActivity extends MedicineFigures {
+  medicine_id: Uuid;
+  name: string;
+  strength: string;
+  form: MedicineForm;
+}
+
+export interface PharmacyTotals {
+  dispensations: number;
+  patients_served: number;
+  dispensed_value: Money;
+}
+
+export interface PharmacyReport {
+  period: ReportPeriod;
+  currency: string;
+  /** Medicines with any stock movement in the period, by name, form and strength. */
+  rows: MedicineActivity[];
+  totals: PharmacyTotals;
 }
 
 export interface AuditEvent {

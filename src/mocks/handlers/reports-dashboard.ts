@@ -1,14 +1,24 @@
 /** Reports (JSON or CSV) and today's dashboard (guide 3.11). */
 import { HttpResponse } from "msw";
-import type { AppointmentStatus, Dashboard, Report } from "@/api/types";
-import { CURRENCY, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
+import type {
+  AppointmentStatus,
+  AppointmentsReport,
+  Dashboard,
+  DoctorAppointments,
+  MedicineActivity,
+  Money,
+  PatientsDay,
+  PatientsReport,
+  PharmacyReport,
+  RevenueDay,
+  RevenueReport,
+} from "@/api/types";
+import { byId, CURRENCY, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { addDays, dayOf, HOSPITAL_TZ, today } from "../lib/time";
 import { queryDay, ValidationFailed } from "../lib/validate";
 import { db } from "../store";
-
-type Row = Record<string, string | number>;
 
 function wantsCsv(ctx: Ctx): boolean {
   const f = ctx.query.get("format");
@@ -19,15 +29,32 @@ function wantsCsv(ctx: Ctx): boolean {
   ]);
 }
 
-function csvCell(v: string | number) {
-  const s = String(v);
+// Like the backend's CsvDownload: text that a spreadsheet would run as a formula gets a
+// leading apostrophe. Numbers and amounts are written as they are, minus signs included.
+const FORMULA_START = ["=", "+", "-", "@", "\t", "\r"];
+
+function csvCell(v: unknown, text: boolean) {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (text && FORMULA_START.some((c) => s.startsWith(c))) s = "'" + s;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function csvResponse(name: string, from: string, to: string, rows: Row[], columns: string[]) {
-  const lines = [columns.join(","), ...rows.map((r) => columns.map((c) => csvCell(r[c] ?? "")).join(","))];
+/**
+ * The report's `rows` as a CSV download. Columns are the row's own key fields (day,
+ * doctor or medicine) followed by its figures, as the backend writes them.
+ */
+function csvResponse<T extends object>(
+  name: string,
+  from: string,
+  to: string,
+  rows: readonly T[],
+  columns: readonly (keyof T & string)[],
+  textColumns: readonly (keyof T & string)[] = [],
+) {
+  const text = new Set<string>(textColumns);
+  const lines = [columns.join(","), ...rows.map((r) => columns.map((c) => csvCell(r[c], text.has(c))).join(","))];
   const filename = `${name}_${from}_${to}.csv`;
-  return new HttpResponse(`﻿${lines.join("\r\n")}\r\n`, {
+  return new HttpResponse(`\ufeff${lines.join("\r\n")}\r\n`, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
@@ -40,12 +67,27 @@ function periodOf(ctx: Ctx) {
   return reportPeriod(queryDay(ctx.query, "date_from"), queryDay(ctx.query, "date_to"));
 }
 
-const sumRows = (rows: Row[], keys: string[], moneyKeys: string[]): Row => {
-  const totals: Row = {};
-  for (const k of keys) totals[k] = rows.reduce((s, r) => s + Number(r[k] ?? 0), 0);
-  for (const k of moneyKeys) totals[k] = money(rows.reduce((s, r) => s + cents(String(r[k] ?? "0")), 0));
-  return totals;
+/** Adds up integer figures and money figures over the rows (the backend's `_sum`). */
+function sumFigures<K extends string, M extends string>(
+  rows: readonly (Record<K, number> & Record<M, Money>)[],
+  counts: readonly K[],
+  amounts: readonly M[],
+): Record<K, number> & Record<M, Money> {
+  const out = {} as Record<string, number | Money>;
+  for (const k of counts) out[k] = rows.reduce((s, r) => s + r[k], 0);
+  for (const k of amounts) out[k] = money(rows.reduce((s, r) => s + cents(r[k]), 0));
+  return out as Record<K, number> & Record<M, Money>;
+}
+
+const byKey = <T,>(key: (x: T) => string) => (a: T, b: T) => {
+  const x = key(a);
+  const y = key(b);
+  return x < y ? -1 : x > y ? 1 : 0;
 };
+
+const REVENUE_COUNTS = ["invoices", "payments", "refunds"] as const;
+const REVENUE_AMOUNTS = ["invoiced", "discounts", "collected", "refunded", "net_collected"] as const;
+const APPOINTMENT_COUNTS = ["total", "walk_ins", "completed", "cancelled", "no_show", "open"] as const;
 
 export const reportHandlers = [
   /* ----------------------------------------------------------- revenue */
@@ -62,14 +104,14 @@ export const reportHandlers = [
       const payments = db.payments.filter((p) => inRange(p.received_at));
       const refunds = db.refunds.filter((r) => inRange(r.refunded_at));
 
-      const rows: Row[] = days.map((date) => {
-        const inv = invoices.filter((i) => dayOf(i.issued_at) === date);
-        const pay = payments.filter((p) => dayOf(p.received_at) === date);
-        const ref = refunds.filter((r) => dayOf(r.refunded_at) === date);
+      const rows: RevenueDay[] = days.map((day) => {
+        const inv = invoices.filter((i) => dayOf(i.issued_at) === day);
+        const pay = payments.filter((p) => dayOf(p.received_at) === day);
+        const ref = refunds.filter((r) => dayOf(r.refunded_at) === day);
         const collected = pay.reduce((s, p) => s + cents(p.amount), 0);
         const refunded = ref.reduce((s, r) => s + cents(r.amount), 0);
         return {
-          date,
+          day,
           invoices: inv.length,
           invoiced: money(inv.reduce((s, i) => s + cents(i.total), 0)),
           discounts: money(inv.reduce((s, i) => s + cents(i.discount_amount), 0)),
@@ -80,22 +122,31 @@ export const reportHandlers = [
           net_collected: money(collected - refunded),
         };
       });
-      const columns = ["date", "invoices", "invoiced", "discounts", "payments", "collected", "refunds", "refunded", "net_collected"];
+      const columns = ["day", "invoices", "invoiced", "discounts", "payments", "collected", "refunds", "refunded", "net_collected"] as const;
       if (wantsCsv(ctx)) return csvResponse("revenue", dateFrom, dateTo, rows, columns);
 
-      const byMethod: Record<string, number> = {};
-      for (const p of payments) byMethod[p.method] = (byMethod[p.method] ?? 0) + cents(p.amount);
-      for (const r of refunds) byMethod[r.method] = (byMethod[r.method] ?? 0) - cents(r.amount);
-      const byCategory: Record<string, number> = {};
-      for (const i of invoices) for (const l of i.items) byCategory[l.category] = (byCategory[l.category] ?? 0) + cents(l.amount);
+      const collectedBy: Record<string, number> = {};
+      const refundedBy: Record<string, number> = {};
+      for (const p of payments) collectedBy[p.method] = (collectedBy[p.method] ?? 0) + cents(p.amount);
+      for (const r of refunds) refundedBy[r.method] = (refundedBy[r.method] ?? 0) + cents(r.amount);
+      const methods = [...new Set([...Object.keys(collectedBy), ...Object.keys(refundedBy)])].sort();
+      // Line amounts, before invoice discounts; medicine lines are one category, "medicines".
+      const billedBy: Record<string, number> = {};
+      for (const i of invoices) for (const l of i.items) billedBy[l.category] = (billedBy[l.category] ?? 0) + cents(l.amount);
 
-      const report: Report<Row> = {
+      const report: RevenueReport = {
         period: { date_from: dateFrom, date_to: dateTo, timezone: HOSPITAL_TZ },
         currency: CURRENCY,
         rows,
-        totals: sumRows(rows, ["invoices", "payments", "refunds"], ["invoiced", "discounts", "collected", "refunded", "net_collected"]),
-        by_method: Object.fromEntries(Object.entries(byMethod).map(([k, v]) => [k, money(v)])),
-        by_category: Object.fromEntries(Object.entries(byCategory).map(([k, v]) => [k, money(v)])),
+        totals: sumFigures(rows, REVENUE_COUNTS, REVENUE_AMOUNTS),
+        by_method: methods.map((method) => {
+          const c = collectedBy[method] ?? 0;
+          const r = refundedBy[method] ?? 0;
+          return { method, collected: money(c), refunded: money(r), net_collected: money(c - r) };
+        }),
+        by_category: Object.keys(billedBy)
+          .sort()
+          .map((category) => ({ category, billed: money(billedBy[category]) })),
       };
       return report;
     },
@@ -110,14 +161,16 @@ export const reportHandlers = [
       const { dateFrom, dateTo } = periodOf(ctx);
       const appts = db.appointments.filter((a) => a.queue_date >= dateFrom && a.queue_date <= dateTo);
       const doctorIds = new Set(appts.map((a) => a.doctor_id));
-      const rows: Row[] = db.staff
-        .filter((s) => s.staff_type === "doctor" && (s.is_active || doctorIds.has(s.id)))
-        .sort((a, b) => a.full_name.localeCompare(b.full_name))
+      // Only doctors with appointments in the period, by name then employee number.
+      const rows: DoctorAppointments[] = db.staff
+        .filter((s) => doctorIds.has(s.id))
+        .sort(byKey((s) => `${s.full_name.toLowerCase()}\u0000${s.employee_number}`))
         .map((s) => {
           const mine = appts.filter((a) => a.doctor_id === s.id);
           const count = (...st: AppointmentStatus[]) => mine.filter((a) => st.includes(a.status)).length;
           return {
             doctor_id: s.id,
+            employee_number: s.employee_number,
             doctor_name: s.full_name,
             total: mine.length,
             walk_ins: mine.filter((a) => a.kind === "walk_in").length,
@@ -127,12 +180,14 @@ export const reportHandlers = [
             open: count("scheduled", "checked_in", "in_consultation"),
           };
         });
-      const columns = ["doctor_id", "doctor_name", "total", "walk_ins", "completed", "cancelled", "no_show", "open"];
-      if (wantsCsv(ctx)) return csvResponse("appointments", dateFrom, dateTo, rows, columns);
-      const report: Report<Row> = {
+      const columns = ["doctor_id", "employee_number", "doctor_name", ...APPOINTMENT_COUNTS] as const;
+      if (wantsCsv(ctx)) {
+        return csvResponse("appointments", dateFrom, dateTo, rows, columns, ["employee_number", "doctor_name"]);
+      }
+      const report: AppointmentsReport = {
         period: { date_from: dateFrom, date_to: dateTo, timezone: HOSPITAL_TZ },
         rows,
-        totals: sumRows(rows, ["total", "walk_ins", "completed", "cancelled", "no_show", "open"], []),
+        totals: sumFigures(rows, APPOINTMENT_COUNTS, []),
       };
       return report;
     },
@@ -149,27 +204,28 @@ export const reportHandlers = [
         const d = dayOf(p.created_at);
         return d >= dateFrom && d <= dateTo;
       });
-      const rows: Row[] = days.map((date) => {
-        const seen = db.appointments.filter((a) => a.queue_date === date && a.status === "completed");
+      const rows: PatientsDay[] = days.map((day) => {
+        const seen = db.appointments.filter((a) => a.queue_date === day && a.status === "completed");
         return {
-          date,
-          registered: registered.filter((p) => dayOf(p.created_at) === date).length,
+          day,
+          registered: registered.filter((p) => dayOf(p.created_at) === day).length,
           visits: seen.length,
           patients_seen: new Set(seen.map((a) => a.patient_id)).size,
         };
       });
-      const columns = ["date", "registered", "visits", "patients_seen"];
+      const columns = ["day", "registered", "visits", "patients_seen"] as const;
       if (wantsCsv(ctx)) return csvResponse("patients", dateFrom, dateTo, rows, columns);
       const bySex: Record<string, number> = {};
       for (const p of registered) bySex[p.sex] = (bySex[p.sex] ?? 0) + 1;
-      const totals = sumRows(rows, ["registered", "visits"], []);
+      // A patient seen on several days counts once over the period.
       const allSeen = db.appointments.filter((a) => a.queue_date >= dateFrom && a.queue_date <= dateTo && a.status === "completed");
-      totals.patients_seen = new Set(allSeen.map((a) => a.patient_id)).size;
-      const report: Report<Row> = {
+      const report: PatientsReport = {
         period: { date_from: dateFrom, date_to: dateTo, timezone: HOSPITAL_TZ },
         rows,
-        totals,
-        registered_by_sex: bySex,
+        totals: { ...sumFigures(rows, ["registered", "visits"], []), patients_seen: new Set(allSeen.map((a) => a.patient_id)).size },
+        registered_by_sex: Object.keys(bySex)
+          .sort()
+          .map((key) => ({ key, count: bySex[key] })),
       };
       return report;
     },
@@ -185,34 +241,44 @@ export const reportHandlers = [
       return d >= dateFrom && d <= dateTo;
     };
     const moves = db.movements.filter((m) => inRange(m.recorded_at));
-    const dispensed = db.dispensations.filter((d) => inRange(d.dispensed_at));
-    const rows: Row[] = db.medicines
-      .filter((m) => m.is_active || moves.some((x) => x.medicine_id === m.id))
-      .sort((a, b) => a.name.localeCompare(b.name) || (a.strength ?? "").localeCompare(b.strength ?? ""))
+    // Billed for what was dispensed: medicine lines of invoices issued in the period, not void.
+    const valueOf: Record<string, number> = {};
+    for (const i of db.invoices) {
+      if (i.voided_at || !inRange(i.issued_at)) continue;
+      for (const l of i.items) if (l.medicine_id) valueOf[l.medicine_id] = (valueOf[l.medicine_id] ?? 0) + cents(l.amount);
+    }
+    const moved = new Set(moves.map((m) => m.medicine_id));
+    // Medicines with any stock movement in the period, by name, form and strength.
+    const rows: MedicineActivity[] = db.medicines
+      .filter((m) => moved.has(m.id))
+      .sort(byKey((m) => `${m.name.toLowerCase()}\u0000${m.form}\u0000${m.strength ?? ""}`))
       .map((m) => {
         const mine = moves.filter((x) => x.medicine_id === m.id);
         const sum = (kind: string) => mine.filter((x) => x.kind === kind).reduce((s, x) => s + x.quantity, 0);
-        const value = dispensed
-          .flatMap((d) => d.lines)
-          .filter((l) => l.medicine_id === m.id)
-          .reduce((s, l) => s + cents(l.unit_price) * l.quantity, 0);
         return {
           medicine_id: m.id,
-          medicine_name: [m.name, m.strength, m.form].filter(Boolean).join(" "),
+          name: m.name,
+          strength: m.strength ?? "",
+          form: m.form,
           received: sum("received"),
           dispensed: -sum("dispensed"),
           adjusted: sum("adjustment"),
           written_off: -sum("write_off"),
-          dispensed_value: money(value),
+          dispensed_value: money(valueOf[m.id] ?? 0),
         };
       });
-    const columns = ["medicine_id", "medicine_name", "received", "dispensed", "adjusted", "written_off", "dispensed_value"];
-    if (wantsCsv(ctx)) return csvResponse("pharmacy", dateFrom, dateTo, rows, columns);
-    const report: Report<Row> = {
+    const columns = ["medicine_id", "name", "strength", "form", "received", "dispensed", "adjusted", "written_off", "dispensed_value"] as const;
+    if (wantsCsv(ctx)) return csvResponse("pharmacy", dateFrom, dateTo, rows, columns, ["name", "strength"]);
+    const handovers = db.dispensations.filter((d) => inRange(d.dispensed_at));
+    const report: PharmacyReport = {
       period: { date_from: dateFrom, date_to: dateTo, timezone: HOSPITAL_TZ },
       currency: CURRENCY,
       rows,
-      totals: sumRows(rows, ["received", "dispensed", "adjusted", "written_off"], ["dispensed_value"]),
+      totals: {
+        dispensations: handovers.length,
+        patients_served: new Set(handovers.map((d) => byId(db.invoices, d.invoice_id)?.patient_id)).size,
+        dispensed_value: money(Object.values(valueOf).reduce((s, v) => s + v, 0)),
+      },
     };
     return report;
   }),

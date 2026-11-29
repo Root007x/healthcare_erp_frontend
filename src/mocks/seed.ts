@@ -727,10 +727,10 @@ export function seed() {
   ) => {
     const fee = byId(db.services, feeService[a.doctor_id])!;
     const lines: NewLine[] = [
-      { service_id: fee.id, description: fee.name, code: fee.code, quantity: 1, unit_price: fee.price, category: "consultation" },
+      { service_id: fee.id, medicine_id: null, description: fee.name, quantity: 1, unit_price: fee.price, category: "consultation" },
       ...tests.map((code) => {
         const s = serviceByCode(code);
-        return { service_id: s.id, description: s.name, code: s.code, quantity: 1, unit_price: s.price, category: s.category };
+        return { service_id: s.id, medicine_id: null, description: s.name, quantity: 1, unit_price: s.price, category: s.category };
       }),
       ...extraLines,
     ];
@@ -868,7 +868,7 @@ export function seed() {
     const inv = createInvoice({
       patient_id: patient.id,
       appointment_id: null,
-      lines: [{ service_id: xr.id, description: xr.name, code: xr.code, quantity: 2, unit_price: xr.price, category: "imaging" }],
+      lines: [{ service_id: xr.id, medicine_id: null, description: xr.name, quantity: 2, unit_price: xr.price, category: "imaging" }],
       issued_by: FRONT,
       at: issuedMs,
       source: "desk",
@@ -992,7 +992,7 @@ export function seed() {
           if (item.special === "void") {
             const echo = serviceByCode("CARD-ECHO");
             const wrong = billVisit(a, [], doneAt + 4 * MIN, "unpaid", [
-              { service_id: echo.id, description: echo.name, code: echo.code, quantity: 1, unit_price: echo.price, category: "imaging" },
+              { service_id: echo.id, medicine_id: null, description: echo.name, quantity: 1, unit_price: echo.price, category: "imaging" },
             ]);
             wrong.void_reason = "Wrong service selected: echo instead of ECG";
             wrong.voided_at = iso(past(doneAt + 9 * MIN, 3));

@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Printer } from "lucide-react";
 import { api, isApiError } from "@/api/client";
-import type { PaymentReceipt } from "@/api/types";
+import type { Invoice, PaymentReceipt } from "@/api/types";
 import {
   Button,
   DateTimeText,
@@ -29,7 +29,7 @@ import {
 import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
-import { invalidateAfterMoney, useInvoice, type BillingInvoice } from "./api";
+import { invalidateAfterMoney, useInvoice } from "./api";
 import { METHOD_VALUES, PAYMENT_METHODS, changeDue, moneyField, positiveAmount } from "./moneyFields";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { PaymentReceiptDocument, personName, receiptData } from "./receipts";
@@ -198,7 +198,7 @@ function PaymentForm({
   onSubmit,
   onServerError,
 }: {
-  invoice: BillingInvoice;
+  invoice: Invoice;
   topError: string | null;
   setBusy: (b: boolean) => void;
   onCancel: () => void;
@@ -369,7 +369,7 @@ function UnconfirmedStage({
   onAgain,
   onClose,
 }: {
-  invoice: BillingInvoice;
+  invoice: Invoice;
   known: string[];
   reloaded: boolean;
   reloading: boolean;
@@ -437,7 +437,7 @@ function UnconfirmedStage({
   );
 }
 
-function ReceiptStage({ receipt, invoice, onClose }: { receipt: PaymentReceipt; invoice: BillingInvoice; onClose: () => void }) {
+function ReceiptStage({ receipt, invoice, onClose }: { receipt: PaymentReceipt; invoice: Invoice; onClose: () => void }) {
   return (
     <div className="space-y-4">
       <div className="rounded-md border border-rule px-4 py-3">

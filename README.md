@@ -69,10 +69,12 @@ land on `/accept-invite` and `/reset-password`.
 
 ## Types
 
-`src/api/types.ts` is written from the guide. When the backend's `openapi.json` is
-available, save it at the project root, run `npm run api:types` (install
-`openapi-typescript` first), and reconcile any differences. Keep that `openapi.json`
-in the repository in case `/docs` is disabled in production.
+`src/api/types.ts` is written from the guide. `openapi.json` at the project root is the
+backend's schema; after replacing it with a newer one, run `npm run api:types`
+(`openapi-typescript` is a dev dependency) to regenerate `src/api/schema.d.ts`, and
+reconcile any differences with `types.ts`. Keep that `openapi.json` in the repository
+in case `/docs` is disabled in production. The report and invoice-line types already
+follow it; other types haven't been reconciled yet.
 
 ## Project layout
 

@@ -17,20 +17,9 @@ import { useAuth } from "@/auth/AuthProvider";
 
 /* ------------------------------------------------------------------ types */
 
-/**
- * Lines may carry more than the shared type says: pharmacy invoices bill dispensed
- * medicines, which have no `service_id` and may name the dispensation.
- */
-export type BillingInvoiceLine = InvoiceLine & {
-  dispensation_id?: string | null;
-  medicine?: { id: string; name: string } | null;
-};
-
-export type BillingInvoice = Omit<Invoice, "items"> & { items: BillingInvoiceLine[] };
-
 /** List rows may leave out lines and payments. */
 export type InvoiceRow = Omit<Invoice, "items" | "payments"> & {
-  items?: BillingInvoiceLine[];
+  items?: InvoiceLine[];
   payments?: Payment[];
 };
 
@@ -111,7 +100,7 @@ export function useInvoices(filters: InvoiceFilters, opts: { enabled?: boolean }
 export function useInvoice(id: string | undefined, opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: billingKeys.invoice(id ?? ""),
-    queryFn: ({ signal }) => api.get<BillingInvoice>(`/invoices/${id}`, undefined, signal),
+    queryFn: ({ signal }) => api.get<Invoice>(`/invoices/${id}`, undefined, signal),
     enabled: !!id && (opts.enabled ?? true),
   });
 }
@@ -209,7 +198,6 @@ export function useAppointmentCheck(id: string | undefined) {
  * Invoices that bill dispensed medicines can't be voided; they're corrected with a
  * refund (guide 3.9).
  */
-export function isPharmacyInvoice(inv: Pick<BillingInvoice, "source"> & { items?: BillingInvoiceLine[] }) {
-  if (inv.source === "pharmacy") return true;
-  return (inv.items ?? []).some((l) => !l.service_id || !!l.dispensation_id || !!l.medicine);
+export function isPharmacyInvoice(inv: { items?: Pick<InvoiceLine, "medicine_id">[] }) {
+  return (inv.items ?? []).some((l) => l.medicine_id !== null);
 }

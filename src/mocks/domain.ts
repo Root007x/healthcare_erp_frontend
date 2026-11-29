@@ -262,8 +262,8 @@ export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
 
 export interface NewLine {
   service_id: Uuid | null;
+  medicine_id: Uuid | null;
   description: string;
-  code: string | null;
   quantity: number;
   unit_price: Money;
   category: ServiceCategory | "medicines";
@@ -279,11 +279,11 @@ export function createInvoice(input: {
   at: number;
   source: "desk" | "pharmacy";
 }): InvoiceRow {
-  const items: InvoiceLineRow[] = input.lines.map((l) => ({
-    id: uuid(),
+  const items: InvoiceLineRow[] = input.lines.map((l, position) => ({
+    position,
     service_id: l.service_id,
+    medicine_id: l.medicine_id,
     description: l.description,
-    code: l.code,
     quantity: l.quantity,
     unit_price: l.unit_price,
     amount: money(cents(l.unit_price) * l.quantity),
@@ -477,8 +477,9 @@ export function dispense(
     }
     invoiceLines.push({
       service_id: null,
-      description: `${medicineLabel(med)} ${med.form}`,
-      code: null,
+      medicine_id: med.id,
+      // As the backend writes it: name, strength and form.
+      description: [med.name, med.strength, med.form].filter(Boolean).join(" "),
       quantity: qty,
       unit_price: med.unit_price!,
       category: "medicines",
@@ -513,8 +514,9 @@ export function dispense(
 export function reportPeriod(from: string | undefined, to: string | undefined) {
   const dateTo = to ?? today();
   const dateFrom = from ?? dateTo.slice(0, 8) + "01";
-  if (dateFrom > dateTo) throw badRequest("date_from can't be after date_to");
-  if (daysBetween(dateFrom, dateTo) + 1 > 366) throw badRequest("A report can cover at most 366 days");
+  // The backend's sentences (app/services/report.py).
+  if (dateFrom > dateTo) throw badRequest("date_from must not be after date_to");
+  if (daysBetween(dateFrom, dateTo) + 1 > 366) throw badRequest("A report covers at most 366 days");
   const days: string[] = [];
   for (let d = dateFrom; d <= dateTo; d = addDays(d, 1)) days.push(d);
   return { dateFrom, dateTo, days };
