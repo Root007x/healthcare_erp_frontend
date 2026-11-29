@@ -83,7 +83,7 @@ const FIELDS = [
   "phone",
   "email",
   "department_id",
-  "joined_on",
+  "hire_date",
   "doctor",
 ] as const;
 
@@ -110,7 +110,7 @@ function NewStaff() {
       phone: "",
       email: "",
       department_id: "",
-      joined_on: "",
+      hire_date: "",
       doctor: { medical_registration_number: "", qualifications: "", bio: "", specialization_ids: [], department_ids: [] },
     },
   });
@@ -188,8 +188,8 @@ function NewStaff() {
             <Field label="Designation" htmlFor="designation" error={e.designation?.message} hint="Job title, like Senior consultant." optional>
               <Input {...fieldAria("designation", e.designation?.message, true)} maxLength={100} {...register("designation")} />
             </Field>
-            <Field label="Joined on" htmlFor="joined_on" error={e.joined_on?.message} optional>
-              <DateInput {...fieldAria("joined_on", e.joined_on?.message)} {...register("joined_on")} />
+            <Field label="Joined on" htmlFor="hire_date" error={e.hire_date?.message} optional>
+              <DateInput {...fieldAria("hire_date", e.hire_date?.message)} {...register("hire_date")} />
             </Field>
             <Field label="Phone" htmlFor="phone" error={e.phone?.message} optional>
               <Input {...fieldAria("phone", e.phone?.message)} type="tel" maxLength={30} {...register("phone")} />

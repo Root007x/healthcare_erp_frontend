@@ -167,8 +167,10 @@ export function seed() {
 
   /* ----------------------------------------------------------- staff */
 
-  const addStaff = (row: Omit<StaffRow, "id" | "employee_number">): StaffRow => {
-    const s: StaffRow = { id: rng.uuid(), employee_number: nextNumber("employee"), ...row };
+  const addStaff = (row: Omit<StaffRow, "id" | "employee_number" | "created_at" | "updated_at">): StaffRow => {
+    // Records predate the demo: created on the hire date, unchanged since.
+    const since = `${row.hire_date ?? addDays(T, -365)}T09:00:00+06:00`;
+    const s: StaffRow = { id: rng.uuid(), employee_number: nextNumber("employee"), ...row, created_at: since, updated_at: since };
     db.staff.push(s);
     return s;
   };
@@ -184,7 +186,7 @@ export function seed() {
       phone: `+880 1711-0${String(40000 + doctors.length * 137).slice(0, 5)}`,
       email: fx.email,
       department_id: deptId[fx.home],
-      joined_on: addDays(T, -rng.int(400, 4000)),
+      hire_date: addDays(T, -rng.int(400, 4000)),
       is_active: fx.active !== false,
       user_id: user?.id ?? null,
       doctor: {
@@ -209,7 +211,7 @@ export function seed() {
       phone: `+880 1811-0${String(52000 + Object.keys(staffByName).length * 211).slice(0, 5)}`,
       email: fx.email,
       department_id: fx.department ? deptId[fx.department] : null,
-      joined_on: addDays(T, -rng.int(200, 2500)),
+      hire_date: addDays(T, -rng.int(200, 2500)),
       is_active: fx.active !== false,
       user_id: user?.id ?? null,
       doctor: null,
@@ -454,8 +456,8 @@ export function seed() {
       strength: m.strength,
       unit_price: m.price,
       reorder_level: m.reorder,
-      manufacturer: m.maker,
       is_active: m.active !== false,
+      created_at: iso(at(addDays(T, -400), "09:00")),
     });
     m.batches.forEach(([qty, expiresIn], k) => {
       // First batches arrived months ago; later ones partly within this month's report.
@@ -513,7 +515,6 @@ export function seed() {
       name: s.name,
       category: s.category,
       price: s.price,
-      description: s.description,
       doctor_id: null,
       department_id: s.department ? deptId[s.department] : null,
       is_active: s.active !== false,
@@ -529,7 +530,6 @@ export function seed() {
       name: `Consultation: ${fx.name}`,
       category: "consultation",
       price: fx.fee,
-      description: "Outpatient consultation fee",
       doctor_id: row.id,
       department_id: deptId[fx.home],
       is_active: fx.active !== false,

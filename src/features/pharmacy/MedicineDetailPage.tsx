@@ -123,7 +123,6 @@ function Detail() {
                 value: medicine.unit_price === null ? null : <MoneyText amount={medicine.unit_price} />,
               },
               { label: "Reorder level", value: <span className="tabular">{qty(medicine.reorder_level)} units</span> },
-              ...(medicine.manufacturer ? [{ label: "Manufacturer", value: medicine.manufacturer }] : []),
             ]}
           />
         </Section>
@@ -232,7 +231,7 @@ function EditMedicineDialog({
                 ))}
               </Select>
             </Field>
-            <Field label="Strength" htmlFor="edit-strength" error={errors.strength?.message} optional>
+            <Field label="Strength" htmlFor="edit-strength" error={errors.strength?.message} required>
               <Input {...fieldAria("edit-strength", errors.strength?.message)} maxLength={50} autoComplete="off" {...register("strength")} />
             </Field>
             <Field

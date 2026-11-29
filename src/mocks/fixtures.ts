@@ -433,7 +433,7 @@ export interface MedicineFixture {
   name: string;
   generic: string;
   form: MedicineForm;
-  strength: string | null;
+  strength: string;
   price: string | null;
   reorder: number;
   maker: string;

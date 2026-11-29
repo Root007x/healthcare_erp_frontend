@@ -71,7 +71,6 @@ export const billingHandlers = [
       const name = v.str("name", { required: true, min: 2, max: 200 });
       const category = v.oneOf("category", CATEGORIES, { required: true });
       const price = v.money("price", { required: true });
-      const description = v.str("description", { max: 500 });
       const doctorId = v.uuid("doctor_id");
       const deptId = v.uuid("department_id");
       v.done();
@@ -83,7 +82,6 @@ export const billingHandlers = [
         name: name!,
         category: category!,
         price: money(cents(price!)),
-        description: description ?? null,
         doctor_id: doctorId ?? null,
         department_id: deptId ?? null,
         is_active: true,
@@ -103,25 +101,17 @@ export const billingHandlers = [
     (ctx: Ctx) => {
       const s = getService(ctx.params.serviceId);
       const v = new Validator(ctx.body);
-      const code = v.str("code", { upper: true, pattern: SERVICE_CODE, notNull: true });
+      // Backend ServiceUpdate: name, category, price and is_active only. Anything else in
+      // the body (code, doctor_id, department_id) is ignored, as FastAPI ignores it.
       const name = v.str("name", { min: 2, max: 200, notNull: true });
       const category = v.oneOf("category", CATEGORIES, { notNull: true });
       const price = v.money("price", { notNull: true });
-      const description = v.str("description", { max: 500 });
-      const doctorId = v.uuid("doctor_id");
-      const deptId = v.uuid("department_id");
       const active = v.bool("is_active", { notNull: true });
       v.done();
-      if (code && db.services.some((x) => x.id !== s.id && x.code === code)) throw conflict("A service with this code already exists");
-      checkServiceRefs(doctorId, deptId);
       const before = s.price;
-      if (code) s.code = code;
       if (name) s.name = name;
       if (category) s.category = category;
       if (price) s.price = money(cents(price));
-      if (description !== undefined) s.description = description;
-      if (doctorId !== undefined) s.doctor_id = doctorId;
-      if (deptId !== undefined) s.department_id = deptId;
       if (typeof active === "boolean") s.is_active = active;
       auditCtx(ctx, {
         action: before !== s.price ? "service.price_changed" : "service.updated",

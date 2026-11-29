@@ -282,7 +282,7 @@ export function createInvoice(input: {
   lines: NewLine[];
   discount_cents?: number;
   discount_reason?: string | null;
-  issued_by: PersonRef | null;
+  issued_by: PersonRef;
   at: number;
 }): InvoiceRow {
   const items: InvoiceLineRow[] = input.lines.map((l, position) => ({

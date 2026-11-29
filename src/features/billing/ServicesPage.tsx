@@ -39,7 +39,6 @@ import {
   TH,
   THead,
   TR,
-  Textarea,
   Toolbar,
   fieldAria,
 } from "@/components/ui";
@@ -185,7 +184,6 @@ function PriceList() {
                   </TD>
                   <TD>
                     <span className={s.is_active ? "font-semibold" : undefined}>{s.name}</span>
-                    {s.description && <p className="mt-0.5 max-w-[50ch] text-xs text-ink-3">{s.description}</p>}
                   </TD>
                   <TD>{serviceCategoryLabel[s.category]}</TD>
                   <TD>
@@ -252,17 +250,12 @@ const serviceSchema = z.object({
   name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(200, "Keep it under 200 characters."),
   category: z.enum(CATEGORY_VALUES, { message: "Choose a category." }),
   price: moneyField({ required: true }).transform((v) => normaliseAmount(v) ?? v),
-  description: z
-    .string()
-    .trim()
-    .max(500, "Keep it under 500 characters.")
-    .transform((v) => (v === "" ? null : v)),
   doctor_id: z.string().transform((v) => (v === "" ? null : v)),
   department_id: z.string().transform((v) => (v === "" ? null : v)),
 });
 type ServiceInput = z.input<typeof serviceSchema>;
 type ServiceOutput = z.output<typeof serviceSchema>;
-const FIELDS = ["code", "name", "category", "price", "description", "doctor_id", "department_id"] as const;
+const FIELDS = ["code", "name", "category", "price", "doctor_id", "department_id"] as const;
 
 function toForm(s: Service | null): ServiceInput {
   return {
@@ -270,7 +263,6 @@ function toForm(s: Service | null): ServiceInput {
     name: s?.name ?? "",
     category: (s?.category ?? "") as ServiceInput["category"],
     price: s?.price ?? "",
-    description: s?.description ?? "",
     doctor_id: s?.doctor?.id ?? "",
     department_id: s?.department?.id ?? "",
   };
@@ -282,7 +274,6 @@ function original(s: Service): Partial<ServiceOutput> {
     name: s.name,
     category: s.category,
     price: normaliseAmount(s.price) ?? s.price,
-    description: s.description,
     doctor_id: s.doctor?.id ?? null,
     department_id: s.department?.id ?? null,
   };
@@ -336,7 +327,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
   // Keep the current link selectable even if that doctor or department is no longer active.
   const doctorOptions = [...(doctors.data ?? [])];
   if (service?.doctor && !doctorOptions.some((d) => d.id === service.doctor!.id)) {
-    doctorOptions.unshift({ id: service.doctor.id, full_name: service.doctor.full_name, designation: null, specializations: [], departments: [] });
+    doctorOptions.unshift({ id: service.doctor.id, employee_number: "", full_name: service.doctor.full_name, designation: null, qualifications: null, specializations: [], departments: [] });
   }
   const departmentOptions = (departments.data ?? []).filter((d) => d.is_active || d.id === service?.department?.id);
   if (service?.department && !departmentOptions.some((d) => d.id === service.department!.id)) {
@@ -429,14 +420,6 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
               </Select>
             </Field>
           )}
-          <Field label="Description" htmlFor="svc-description" error={errors.description?.message} optional className="sm:col-span-2">
-            <Textarea
-              {...fieldAria("svc-description", errors.description?.message)}
-              rows={2}
-              maxLength={500}
-              {...register("description")}
-            />
-          </Field>
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>

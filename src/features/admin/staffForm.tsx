@@ -30,7 +30,7 @@ export const staffBaseShape = {
     .refine((v) => v === "" || z.string().email().safeParse(v).success, "Enter a valid email address.")
     .transform((v) => (v === "" ? null : v.toLowerCase())),
   department_id: z.string().transform((v) => (v === "" ? null : v)),
-  joined_on: z.string().transform((v) => (v === "" ? null : v)),
+  hire_date: z.string().transform((v) => (v === "" ? null : v)),
 };
 
 export const medRegField = z

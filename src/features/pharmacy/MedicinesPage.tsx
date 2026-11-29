@@ -246,10 +246,10 @@ function AddMedicineDialog({
     const body: Record<string, unknown> = {
       name: v.name,
       form: v.form,
+      strength: v.strength,
       reorder_level: v.reorder_level,
     };
     if (v.generic_name) body.generic_name = v.generic_name;
-    if (v.strength) body.strength = v.strength;
     if (canPrice && v.unit_price) body.unit_price = v.unit_price;
     try {
       const created = await api.post<Medicine>("/medicines", body);
@@ -304,7 +304,7 @@ function AddMedicineDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Strength" htmlFor="med-strength" error={errors.strength?.message} hint="For example 500 mg or 5 mg/ml." optional>
+          <Field label="Strength" htmlFor="med-strength" error={errors.strength?.message} hint="For example 500 mg or 5 mg/ml." required>
             <Input {...fieldAria("med-strength", errors.strength?.message, true)} maxLength={50} autoComplete="off" {...register("strength")} />
           </Field>
           <Field

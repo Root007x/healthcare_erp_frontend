@@ -4,7 +4,7 @@ import { byId, linkedStaff, mustFind, nextNumber } from "../domain";
 import { badRequest, conflict, notFound } from "../lib/errors";
 import { created, page, route, type Ctx } from "../lib/http";
 import { uuid } from "../lib/random";
-import { today } from "../lib/time";
+import { nowIso, today } from "../lib/time";
 import { queryBool, querySearch, Validator } from "../lib/validate";
 import { db, type DepartmentRow, type SpecializationRow, type StaffRow } from "../store";
 import { departmentView, doctorView, staffView } from "../views";
@@ -227,7 +227,7 @@ export const structureStaffHandlers = [
       const phone = v.str("phone", { pattern: STAFF_PHONE });
       const email = v.email("email");
       const deptId = v.uuid("department_id");
-      const joined = v.day("joined_on");
+      const joined = v.day("hire_date");
       let doctor: StaffRow["doctor"] = null;
       if (v.has("doctor") && ctx.body.doctor !== null) {
         const dv = v.nested("doctor", ctx.body.doctor);
@@ -252,14 +252,16 @@ export const structureStaffHandlers = [
         employee_number: nextNumber("employee"),
         full_name: fullName!,
         staff_type: type!,
-        employment_type: employment ?? null,
+        employment_type: employment ?? "full_time",
         designation: designation ?? null,
         phone: phone ?? null,
         email: email ?? null,
         department_id: deptId ?? null,
-        joined_on: joined ?? null,
+        hire_date: joined ?? null,
         is_active: true,
         user_id: null,
+        created_at: nowIso(),
+        updated_at: nowIso(),
         doctor,
       };
       db.staff.push(s);
@@ -279,12 +281,12 @@ export const structureStaffHandlers = [
       const v = new Validator(ctx.body);
       const fullName = v.str("full_name", { min: 2, max: 200, notNull: true });
       const type = v.oneOf("staff_type", STAFF_TYPES, { notNull: true });
-      const employment = v.oneOf("employment_type", EMPLOYMENT);
+      const employment = v.oneOf("employment_type", EMPLOYMENT, { notNull: true });
       const designation = v.str("designation", { max: 100 });
       const phone = v.str("phone", { pattern: STAFF_PHONE });
       const email = v.email("email");
       const deptId = v.uuid("department_id");
-      const joined = v.day("joined_on");
+      const joined = v.day("hire_date");
       const active = v.bool("is_active", { notNull: true });
       v.done();
       if (type && type !== s.staff_type) {
@@ -304,12 +306,13 @@ export const structureStaffHandlers = [
       }
       if (fullName) s.full_name = fullName;
       if (type) s.staff_type = type;
-      if (employment !== undefined) s.employment_type = employment;
+      if (employment) s.employment_type = employment;
       if (designation !== undefined) s.designation = designation;
       if (phone !== undefined) s.phone = phone;
       if (email !== undefined) s.email = email;
       if (deptId !== undefined) s.department_id = deptId;
-      if (joined !== undefined) s.joined_on = joined;
+      if (joined !== undefined) s.hire_date = joined;
+      s.updated_at = nowIso();
       if (typeof active === "boolean") s.is_active = active;
       auditCtx(ctx, { action: "staff.updated", resource_type: "staff", resource_id: s.id, details: { fields: Object.keys(ctx.body) } });
       return staffView(s);

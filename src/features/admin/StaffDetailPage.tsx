@@ -146,7 +146,7 @@ function StaffDetail() {
                 { label: "Type", value: staffTypeLabel[staff.staff_type] },
                 { label: "Employment", value: staff.employment_type ? employmentTypeLabel[staff.employment_type] : null },
                 { label: "Designation", value: staff.designation },
-                { label: "Joined on", value: staff.joined_on ? <DayText day={staff.joined_on} /> : null },
+                { label: "Joined on", value: staff.hire_date ? <DayText day={staff.hire_date} /> : null },
                 { label: "Phone", value: staff.phone },
                 { label: "Email", value: staff.email ? <span className="break-all">{staff.email}</span> : null },
                 { label: "Administrative department", value: staff.department?.name, wide: true },
@@ -192,7 +192,7 @@ function StaffDetail() {
 const detailsSchema = z.object(staffBaseShape);
 type DetailsIn = z.input<typeof detailsSchema>;
 type DetailsOut = z.output<typeof detailsSchema>;
-const DETAIL_FIELDS = ["full_name", "employment_type", "designation", "phone", "email", "department_id", "joined_on"] as const;
+const DETAIL_FIELDS = ["full_name", "employment_type", "designation", "phone", "email", "department_id", "hire_date"] as const;
 
 function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
   const qc = useQueryClient();
@@ -205,7 +205,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
     phone: staff.phone,
     email: staff.email,
     department_id: staff.department?.id ?? null,
-    joined_on: staff.joined_on,
+    hire_date: staff.hire_date,
   };
   const {
     register,
@@ -221,7 +221,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
       phone: staff.phone ?? "",
       email: staff.email ?? "",
       department_id: staff.department?.id ?? "",
-      joined_on: staff.joined_on ?? "",
+      hire_date: staff.hire_date ?? "",
     },
   });
 
@@ -277,8 +277,8 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
         <Field label="Email" htmlFor="sd-email" error={e.email?.message} optional>
           <Input {...fieldAria("sd-email", e.email?.message)} type="email" {...register("email")} />
         </Field>
-        <Field label="Joined on" htmlFor="sd-joined" error={e.joined_on?.message} optional>
-          <DateInput {...fieldAria("sd-joined", e.joined_on?.message)} {...register("joined_on")} />
+        <Field label="Joined on" htmlFor="sd-joined" error={e.hire_date?.message} optional>
+          <DateInput {...fieldAria("sd-joined", e.hire_date?.message)} {...register("hire_date")} />
         </Field>
         <Field
           label="Administrative department"
@@ -327,8 +327,9 @@ function LinkedAccount({ staff }: { staff: Staff }) {
     if (!staff.user_id) return null;
     const fromList = users.data?.find((u) => u.id === staff.user_id);
     if (fromList) return fromList;
-    return { id: staff.user_id, full_name: staff.user?.full_name ?? null, email: staff.user?.email ?? "" };
-  }, [staff.user_id, staff.user, users.data]);
+    // Not in the list (yet, or no users:read): the staff record has only the account's id.
+    return { id: staff.user_id, full_name: null, email: "" };
+  }, [staff.user_id, users.data]);
 
   const isOwn = !!staff.user_id && staff.user_id === me?.id;
   const isDoctor = staff.staff_type === "doctor";

@@ -46,7 +46,6 @@ import {
   paymentRefunded,
   permissionsOf,
   stockOf,
-  userRef,
 } from "./domain";
 import { cents, money } from "./lib/money";
 import { ageOn, daysBetween, HOSPITAL_TZ, today } from "./lib/time";
@@ -111,7 +110,6 @@ export function staffView(s: StaffRow): Staff {
   return {
     ...rest,
     department: department_id ? departmentRef(department_id) : null,
-    user: userRef(s.user_id),
     doctor: doctor
       ? {
           medical_registration_number: doctor.medical_registration_number,
@@ -139,10 +137,9 @@ export function doctorView(s: StaffRow): Doctor {
     full_name: s.full_name,
     employee_number: s.employee_number,
     designation: s.designation,
-    medical_registration_number: s.doctor?.medical_registration_number,
+    qualifications: s.doctor?.qualifications ?? null,
     specializations: v.doctor?.specializations ?? [],
     departments: v.doctor?.departments ?? [],
-    is_active: s.is_active,
   };
 }
 

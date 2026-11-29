@@ -535,8 +535,10 @@ function RescheduleForm({ a }: { a: Appointment }) {
 
   const doctorCard: Doctor = doctor ?? {
     id: a.doctor.id,
+    employee_number: "",
     full_name: a.doctor.full_name,
     designation: null,
+    qualifications: null,
     specializations: [],
     departments,
   };

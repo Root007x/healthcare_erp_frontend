@@ -14,8 +14,10 @@ import { auth, db, replaceStore, type AuthStore, type Store } from "./store";
 // v3: invoices carry `void` (no `void_reason`, `voided_at` or `source`); refunds `number`.
 // v4: appointments carry `cancel_reason`; their events `event` (no `id` or `type`).
 // v5: medical history entries carry `category`; their versions don't.
+// v6: staff carry `hire_date` and timestamps; medicines `created_at`, no `manufacturer`;
+//     services no `description`.
 const DB_PREFIX = "erp.mock.db.";
-const DB_KEY = `${DB_PREFIX}v5`;
+const DB_KEY = `${DB_PREFIX}v6`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

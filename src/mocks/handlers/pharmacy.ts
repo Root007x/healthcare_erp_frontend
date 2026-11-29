@@ -15,7 +15,7 @@ import { getPrescription, patientOfPrescription } from "./prescriptions";
 const FORMS: readonly MedicineForm[] = [
   "tablet", "capsule", "syrup", "suspension", "injection", "infusion", "cream", "ointment", "drops", "inhaler", "suppository", "powder", "other",
 ];
-const CATALOGUE_FIELDS = ["name", "generic_name", "form", "strength", "reorder_level", "manufacturer", "is_active"];
+const CATALOGUE_FIELDS = ["name", "generic_name", "form", "strength", "reorder_level", "is_active"];
 
 const getMedicine = (id: string) => mustFind(db.medicines, id, "Medicine not found");
 const getBatch = (id: string) => mustFind(db.batches, id, "Batch not found");
@@ -50,13 +50,12 @@ export const pharmacyHandlers = [
       const name = v.str("name", { required: true, min: 2, max: 150 });
       const generic = v.str("generic_name", { min: 2, max: 150 });
       const form = v.oneOf("form", FORMS, { required: true });
-      const strength = v.str("strength", { min: 1, max: 50 });
+      const strength = v.str("strength", { required: true, min: 1, max: 50 });
       const price = v.money("unit_price");
       const reorder = v.int("reorder_level", { min: 0, max: 1_000_000 });
-      const maker = v.str("manufacturer", { max: 200 });
       v.done();
       if (price) ctx.require("medicines:price");
-      if (db.medicines.some((m) => sameMedicine({ name: name!, form: form!, strength: strength ?? null }, m))) {
+      if (db.medicines.some((m) => sameMedicine({ name: name!, form: form!, strength: strength! }, m))) {
         throw conflict("This medicine (same name, form and strength) is already in the catalogue");
       }
       const m: MedicineRow = {
@@ -64,11 +63,11 @@ export const pharmacyHandlers = [
         name: name!,
         generic_name: generic ?? null,
         form: form!,
-        strength: strength ?? null,
+        strength: strength!,
         unit_price: price ? money(cents(price)) : null,
         reorder_level: reorder ?? 0,
-        manufacturer: maker ?? null,
         is_active: true,
+        created_at: nowIso(),
       };
       db.medicines.push(m);
       auditCtx(ctx, { action: "medicine.created", resource_type: "medicine", resource_id: m.id, details: { name: m.name } });
@@ -88,16 +87,15 @@ export const pharmacyHandlers = [
     const name = v.str("name", { min: 2, max: 150, notNull: true });
     const generic = v.str("generic_name", { min: 2, max: 150 });
     const form = v.oneOf("form", FORMS, { notNull: true });
-    const strength = v.str("strength", { min: 1, max: 50 });
+    const strength = v.str("strength", { min: 1, max: 50, notNull: true });
     const price = v.money("unit_price", { notNull: m.unit_price !== null });
     const reorder = v.int("reorder_level", { min: 0, max: 1_000_000, notNull: true });
-    const maker = v.str("manufacturer", { max: 200 });
     const active = v.bool("is_active", { notNull: true });
     v.done();
     if (CATALOGUE_FIELDS.some((f) => v.has(f))) ctx.require("medicines:manage");
     const newPrice = price ? money(cents(price)) : price;
     if (newPrice !== undefined && newPrice !== m.unit_price) ctx.require("medicines:price");
-    const next = { name: name ?? m.name, form: form ?? m.form, strength: strength !== undefined ? strength : m.strength };
+    const next = { name: name ?? m.name, form: form ?? m.form, strength: strength ?? m.strength };
     if (db.medicines.some((x) => x.id !== m.id && sameMedicine(next, x))) {
       throw conflict("This medicine (same name, form and strength) is already in the catalogue");
     }
@@ -105,10 +103,9 @@ export const pharmacyHandlers = [
     if (name) m.name = name;
     if (generic !== undefined) m.generic_name = generic;
     if (form) m.form = form;
-    if (strength !== undefined) m.strength = strength;
+    if (strength) m.strength = strength;
     if (newPrice !== undefined) m.unit_price = newPrice;
     if (typeof reorder === "number") m.reorder_level = reorder;
-    if (maker !== undefined) m.manufacturer = maker;
     if (typeof active === "boolean") m.is_active = active;
     auditCtx(ctx, {
       action: before !== m.unit_price ? "medicine.price_changed" : "medicine.updated",

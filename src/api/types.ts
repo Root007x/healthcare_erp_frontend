@@ -113,27 +113,29 @@ export interface Staff {
   employee_number: string;
   full_name: string;
   staff_type: StaffType;
-  employment_type: EmploymentType | null;
+  employment_type: EmploymentType;
   designation: string | null;
   phone: string | null;
   email: string | null;
   department: DepartmentRef | null;
-  joined_on: Day | null;
+  hire_date: Day | null;
   is_active: boolean;
+  /** The linked account, if any (backend `StaffPublic` gives only its id). */
   user_id: Uuid | null;
-  user?: PersonRef | null;
   doctor: DoctorProfile | null;
+  created_at: Instant;
+  updated_at: Instant;
 }
 
+/** The doctor directory, `GET /doctors` (backend `DoctorPublic`): active doctors only. */
 export interface Doctor {
   id: Uuid;
+  employee_number: string;
   full_name: string;
-  employee_number?: string;
   designation: string | null;
-  medical_registration_number?: string;
+  qualifications: string | null;
   specializations: { id: Uuid; name: string }[];
   departments: DepartmentRef[];
-  is_active?: boolean;
 }
 
 export interface DoctorRef {
@@ -466,7 +468,6 @@ export interface Service {
   name: string;
   category: ServiceCategory;
   price: Money;
-  description: string | null;
   doctor: DoctorRef | null;
   department: DepartmentRef | null;
   is_active: boolean;
@@ -527,7 +528,7 @@ export interface Invoice {
   balance: Money;
   status: InvoiceStatus;
   currency: string;
-  issued_by: PersonRef | null;
+  issued_by: PersonRef;
   issued_at: Instant;
   /** Set once the invoice is void. */
   void: InvoiceVoid | null;
@@ -605,11 +606,11 @@ export interface Medicine {
   name: string;
   generic_name: string | null;
   form: MedicineForm;
-  strength: string | null;
+  strength: string;
   unit_price: Money | null;
   reorder_level: number;
-  manufacturer?: string | null;
   is_active: boolean;
+  created_at: Instant;
 }
 
 export interface StockRow {

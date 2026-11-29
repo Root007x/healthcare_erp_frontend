@@ -17,11 +17,8 @@ export function makeMedicineSchema() {
       .refine((v) => v === "" || (v.length >= 2 && v.length <= 150), "2 to 150 characters.")
       .transform((v) => (v === "" ? null : v)),
     form: z.enum(medicineForms as [MedicineForm, ...MedicineForm[]], { message: "Choose a form." }),
-    strength: z
-      .string()
-      .trim()
-      .max(50, "Keep it under 50 characters.")
-      .transform((v) => (v === "" ? null : v)),
+    // Required by the API on create, and it can't be cleared (guide 8: 1 to 50).
+    strength: z.string().trim().min(1, "Enter the strength, like 500 mg.").max(50, "Keep it under 50 characters."),
     reorder_level: z
       .string()
       .trim()
@@ -57,7 +54,7 @@ export function medicineToForm(m: Medicine): MedicineFormInput {
     name: m.name,
     generic_name: m.generic_name ?? "",
     form: m.form,
-    strength: m.strength ?? "",
+    strength: m.strength,
     reorder_level: String(m.reorder_level),
     unit_price: m.unit_price ?? "",
     is_active: m.is_active,
