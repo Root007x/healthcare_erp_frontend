@@ -7,10 +7,12 @@ import type {
   Appointment,
   ClinicalNote,
   Consultation,
+  ConsultationDetail,
   ConsultationContent,
   ConsultationSummary,
   HistoryCategory,
   HistoryEntry,
+  HistoryEntryDetail,
   HistoryStatus,
   Medicine,
   NoteKind,
@@ -66,7 +68,7 @@ export function useClinicalAppointment(appointmentId: string | undefined) {
 /** `null` means "No consultation has been opened for this appointment" (a normal 404). */
 export function fetchConsultationByAppointment(appointmentId: string, signal?: AbortSignal) {
   return api
-    .get<Consultation>(`/appointments/${appointmentId}/consultation`, undefined, signal)
+    .get<ConsultationDetail>(`/appointments/${appointmentId}/consultation`, undefined, signal)
     .catch((e: unknown) => {
       if (isApiError(e) && e.status === 404) return null;
       throw e;
@@ -83,17 +85,17 @@ export function useConsultationByAppointment(appointmentId: string | undefined) 
 }
 
 export function fetchConsultation(consultationId: string, signal?: AbortSignal) {
-  return api.get<Consultation>(`/consultations/${consultationId}`, undefined, signal);
+  return api.get<ConsultationDetail>(`/consultations/${consultationId}`, undefined, signal);
 }
 
-/** The full record with `versions` (oldest first). Seeded from the by-appointment read when it has them. */
-export function useConsultation(consultationId: string | undefined, seed?: Consultation | null) {
+/** The full record with `versions` (oldest first). Seeded from the by-appointment read. */
+export function useConsultation(consultationId: string | undefined, seed?: ConsultationDetail | null) {
   return useQuery({
     queryKey: clinicalKeys.consultation(consultationId ?? ""),
     queryFn: ({ signal }) => fetchConsultation(consultationId!, signal),
     enabled: !!consultationId,
     staleTime: 60_000,
-    initialData: () => (seed && seed.id === consultationId && seed.versions ? seed : undefined),
+    initialData: () => (seed && seed.id === consultationId ? seed : undefined),
   });
 }
 
@@ -157,7 +159,7 @@ export function usePatientHistory(
 }
 
 export function fetchHistoryEntry(patientId: string, entryId: string, signal?: AbortSignal) {
-  return api.get<HistoryEntry>(`/patients/${patientId}/medical-history/${entryId}`, undefined, signal);
+  return api.get<HistoryEntryDetail>(`/patients/${patientId}/medical-history/${entryId}`, undefined, signal);
 }
 
 export function useHistoryEntry(patientId: string, entryId: string | null) {

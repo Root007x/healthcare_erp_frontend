@@ -14,6 +14,7 @@ import type {
   ClinicalNote,
   ConsultationVersion,
   Department,
+  HistoryCategory,
   HistoryVersion,
   Instant,
   InvoiceLine,
@@ -81,6 +82,8 @@ export type PatientRow = Omit<Patient, "age">;
 export interface HistoryEntryRow {
   id: Uuid;
   patient_id: Uuid;
+  /** The entry's, never changed by a revision. */
+  category: HistoryCategory;
   created_at: Instant;
   versions: HistoryVersion[];
 }

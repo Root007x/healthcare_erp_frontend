@@ -8,6 +8,7 @@ import type {
   Batch,
   ClinicalNote,
   Consultation,
+  ConsultationDetail,
   ConsultationSummary,
   CurrentUser,
   Department,
@@ -18,6 +19,7 @@ import type {
   DoctorRef,
   ExpiringBatch,
   HistoryEntry,
+  HistoryEntryDetail,
   Invoice,
   Leave,
   Medicine,
@@ -187,15 +189,20 @@ export function patientRef(id: Uuid): PatientSummary {
     : { id, patient_number: "", full_name: "Unknown patient", sex: "unknown", date_of_birth: null, phone: null };
 }
 
-export function historyView(e: HistoryEntryRow, withVersions: boolean): HistoryEntry {
-  const current = e.versions[e.versions.length - 1];
+/** Lists and writes (backend `HistoryEntryPublic`): the latest version only. */
+export function historyView(e: HistoryEntryRow): HistoryEntry {
   return {
     id: e.id,
-    patient_id: e.patient_id,
+    category: e.category,
     created_at: e.created_at,
-    current,
-    ...(withVersions ? { versions: e.versions } : {}),
+    version_count: e.versions.length,
+    current: e.versions[e.versions.length - 1],
   };
+}
+
+/** `GET .../medical-history/{id}` (backend `HistoryEntryDetail`). */
+export function historyDetailView(e: HistoryEntryRow): HistoryEntryDetail {
+  return { ...historyView(e), versions: e.versions };
 }
 
 /* ------------------------------------------------------- appointments */
@@ -226,6 +233,7 @@ export function appointmentDetailView(a: AppointmentRow): AppointmentDetail {
 
 /* ----------------------------------------------------------- clinical */
 
+/** What writes return (backend `ConsultationPublic`): the latest version only. */
 export function consultationView(c: ConsultationRow): Consultation {
   const appt = byId(db.appointments, c.appointment_id)!;
   return {
@@ -235,23 +243,27 @@ export function consultationView(c: ConsultationRow): Consultation {
     doctor: doctorRef(appt.doctor_id),
     signed_at: c.signed_at,
     created_at: c.created_at,
+    version_count: c.versions.length,
     current: c.versions[c.versions.length - 1],
-    versions: c.versions,
   };
 }
 
+/** What the reads return (backend `ConsultationDetail`): every version, oldest first. */
+export function consultationDetailView(c: ConsultationRow): ConsultationDetail {
+  return { ...consultationView(c), versions: c.versions };
+}
+
+/** Backend `ConsultationSummary`: the primary diagnosis's description, if there is one. */
 export function consultationSummary(c: ConsultationRow): ConsultationSummary {
   const appt = byId(db.appointments, c.appointment_id)!;
   const cur = c.versions[c.versions.length - 1];
   return {
     id: c.id,
-    appointment_id: c.appointment_id,
-    doctor: doctorRef(appt.doctor_id),
     visit_date: appt.queue_date,
+    doctor: doctorRef(appt.doctor_id),
     status: cur.status,
-    chief_complaint: cur.chief_complaint,
-    primary_diagnosis: cur.diagnoses.find((d) => d.kind === "primary") ?? cur.diagnoses[0] ?? null,
-    signed_at: c.signed_at,
+    primary_diagnosis: cur.diagnoses.find((d) => d.kind === "primary")?.description ?? null,
+    created_at: c.created_at,
   };
 }
 
@@ -344,11 +356,11 @@ export function medicineView(m: MedicineRow): Medicine {
 
 export function batchView(b: BatchRow): Batch {
   const { medicine_id, ...rest } = b;
-  return { ...rest, medicine: medicineRef(medicine_id), expired: isExpired(b) };
+  return { ...rest, medicine: medicineRef(medicine_id) };
 }
 
 export function expiringView(b: BatchRow): ExpiringBatch {
-  return { ...batchView(b), days_left: daysBetween(today(), b.expiry_date) };
+  return { batch: batchView(b), expired: isExpired(b), days_left: daysBetween(today(), b.expiry_date) };
 }
 
 export function movementView(m: MovementRow): StockMovement {

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, isApiError } from "@/api/client";
-import type { Consultation, ConsultationContent, ConsultationVersion } from "@/api/types";
+import type { Consultation, ConsultationContent, ConsultationDetail, ConsultationVersion } from "@/api/types";
 import { applyServerErrors } from "@/lib/forms";
 import {
   clinicalKeys,
@@ -120,15 +120,14 @@ export function useConsultationDraft({
   /** Writes return the record: keep it as the base and in the cache without another audited read. */
   const afterWrite = (saved: Consultation) => {
     adopt(saved.current);
-    const withVersions = (old: Consultation | null | undefined): Consultation => {
+    // Writes return ConsultationPublic (no versions): add the new version to the ones cached.
+    const withVersions = (old: ConsultationDetail | null | undefined): ConsultationDetail => {
       const prior = old?.versions ?? [];
-      const versions =
-        saved.versions ??
-        (prior.some((p) => p.version === saved.current.version) ? prior : [...prior, saved.current]);
+      const versions = prior.some((p) => p.version === saved.current.version) ? prior : [...prior, saved.current];
       return { ...saved, versions };
     };
-    qc.setQueryData<Consultation>(clinicalKeys.consultation(saved.id), (old) => withVersions(old));
-    qc.setQueryData<Consultation | null>(clinicalKeys.consultationByAppointment(appointmentId), (old) =>
+    qc.setQueryData<ConsultationDetail>(clinicalKeys.consultation(saved.id), (old) => withVersions(old));
+    qc.setQueryData<ConsultationDetail | null>(clinicalKeys.consultationByAppointment(appointmentId), (old) =>
       withVersions(old),
     );
     void qc.invalidateQueries({ queryKey: clinicalKeys.patientConsultations(saved.patient.id) });

@@ -326,6 +326,7 @@ export interface ConsultationVersion extends ConsultationContent {
   change_reason: string | null;
 }
 
+/** A consultation as it stands now (backend `ConsultationPublic`): what writes return. */
 export interface Consultation {
   id: Uuid;
   appointment_id: Uuid;
@@ -333,19 +334,26 @@ export interface Consultation {
   doctor: DoctorRef;
   signed_at: Instant | null;
   created_at: Instant;
+  version_count: number;
+  /** The latest version. */
   current: ConsultationVersion;
-  versions?: ConsultationVersion[];
 }
 
+/** What the reads return (backend `ConsultationDetail`): every version, oldest first. */
+export interface ConsultationDetail extends Consultation {
+  versions: ConsultationVersion[];
+}
+
+/** A line in a patient's list of consultations (backend `ConsultationSummary`). */
 export interface ConsultationSummary {
   id: Uuid;
-  appointment_id: Uuid;
-  doctor: DoctorRef;
+  /** The appointment's hospital day. */
   visit_date: Day;
+  doctor: DoctorRef;
   status: ConsultationStatus;
-  chief_complaint: string;
-  primary_diagnosis: Diagnosis | null;
-  signed_at: Instant | null;
+  /** The description of the current version's primary diagnosis, if any. */
+  primary_diagnosis: string | null;
+  created_at: Instant;
 }
 
 export type NoteKind = "doctor_note" | "nursing_note" | "progress_note";
@@ -375,7 +383,6 @@ export type Severity = "mild" | "moderate" | "severe" | "life_threatening";
 
 export interface HistoryVersion {
   version: number;
-  category: HistoryCategory;
   title: string;
   details: string | null;
   severity: Severity | null;
@@ -386,12 +393,19 @@ export interface HistoryVersion {
   change_reason: string | null;
 }
 
+/** An entry as it stands now (backend `HistoryEntryPublic`). The category never changes. */
 export interface HistoryEntry {
   id: Uuid;
-  patient_id: Uuid;
+  category: HistoryCategory;
   created_at: Instant;
+  version_count: number;
+  /** The latest version. */
   current: HistoryVersion;
-  versions?: HistoryVersion[];
+}
+
+/** `GET .../medical-history/{id}` (backend `HistoryEntryDetail`): every version, oldest first. */
+export interface HistoryEntryDetail extends HistoryEntry {
+  versions: HistoryVersion[];
 }
 
 /* ---------- Prescriptions ---------- */
@@ -617,10 +631,13 @@ export interface Batch {
   unit_cost: Money | null;
   supplier: string | null;
   received_at: Instant;
-  expired?: boolean;
 }
 
-export interface ExpiringBatch extends Batch {
+/** `GET /pharmacy/expiring` (backend `ExpiringBatch`), soonest first. */
+export interface ExpiringBatch {
+  batch: Batch;
+  expired: boolean;
+  /** Negative once expired. */
   days_left: number;
 }
 
@@ -694,14 +711,8 @@ export interface Dashboard {
   new_patients: number;
   low_stock_medicines: number;
   expiring_batches: number;
-  money: {
-    currency: string;
-    invoiced: Money;
-    collected: Money;
-    refunded: Money;
-    net_collected: Money;
-    outstanding?: Money;
-  } | null;
+  /** Today's revenue figures; null without reports:financial. No currency: use `config.currency`. */
+  money: RevenueFigures | null;
 }
 
 /**

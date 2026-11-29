@@ -25,10 +25,10 @@ function useActiveAllergies(patientId: string) {
   const shown = allowed && !isForbidden(query.error);
   const allergies = query.data
     ? query.data
-        .filter((e) => e.current.category === "allergy" && e.current.status === "active")
+        .filter((e) => e.category === "allergy" && e.current.status === "active")
         .sort((a, b) => rank(a) - rank(b) || a.current.title.localeCompare(b.current.title))
     : null;
-  const noneText = query.data?.some((e) => e.current.category === "allergy")
+  const noneText = query.data?.some((e) => e.category === "allergy")
     ? "No active allergies recorded"
     : "No allergies recorded";
   return { ...query, shown, allergies, noneText };

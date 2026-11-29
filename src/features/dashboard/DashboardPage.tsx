@@ -225,7 +225,8 @@ function LedgerRow({ label, value, href }: { label: string; value: ReactNode; hr
 /* ------------------------------------------------------------------ money */
 
 function MoneyPart({ money }: { money: NonNullable<Dashboard["money"]> }) {
-  const c = money.currency;
+  // The dashboard's figures carry no currency: the hospital's one, from settings.
+  const c = config.currency;
   return (
     <SheetPart title="Money today" note={`In ${c}`}>
       <Ledger>
@@ -233,9 +234,6 @@ function MoneyPart({ money }: { money: NonNullable<Dashboard["money"]> }) {
         <LedgerRow label="Collected" value={<MoneyText amount={money.collected} currency={c} />} />
         <LedgerRow label="Refunded" value={<MoneyText amount={money.refunded} currency={c} />} />
         <LedgerRow label="Net collected" value={<MoneyText amount={money.net_collected} currency={c} strong />} />
-        {money.outstanding !== undefined && (
-          <LedgerRow label="Outstanding" value={<MoneyText amount={money.outstanding} currency={c} />} />
-        )}
       </Ledger>
       <p className="mt-3 text-xs text-ink-3">Net collected is what was collected minus what was refunded.</p>
     </SheetPart>

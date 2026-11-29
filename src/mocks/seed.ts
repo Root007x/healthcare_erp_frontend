@@ -367,7 +367,6 @@ export function seed() {
     entries.forEach((h, k) => {
       const v1: HistoryVersion = {
         version: 1,
-        category: h.category,
         title: h.title,
         details: h.details,
         severity: h.severity,
@@ -377,7 +376,7 @@ export function seed() {
         recorded_at: iso(histAt + k * MIN),
         change_reason: null,
       };
-      const entry = { id: rng.uuid(), patient_id: p.id, created_at: v1.recorded_at, versions: [v1] };
+      const entry = { id: rng.uuid(), patient_id: p.id, category: h.category, created_at: v1.recorded_at, versions: [v1] };
       db.history.push(entry);
       if (h.category === "chronic_condition" && rng.chance(0.4)) {
         entry.versions.push({
@@ -394,7 +393,6 @@ export function seed() {
       // A withdrawn mistake and a resolved condition, with their trails.
       const e1: HistoryVersion = {
         version: 1,
-        category: "allergy",
         title: "Aspirin",
         details: "Recorded against the wrong patient",
         severity: "moderate",
@@ -407,6 +405,7 @@ export function seed() {
       db.history.push({
         id: rng.uuid(),
         patient_id: p.id,
+        category: "allergy",
         created_at: e1.recorded_at,
         versions: [
           e1,
@@ -415,7 +414,6 @@ export function seed() {
       });
       const r1: HistoryVersion = {
         version: 1,
-        category: "other",
         title: "Pulmonary tuberculosis",
         details: "Six-month DOTS course started",
         severity: "moderate",
@@ -428,6 +426,7 @@ export function seed() {
       db.history.push({
         id: rng.uuid(),
         patient_id: p.id,
+        category: "other",
         created_at: r1.recorded_at,
         versions: [r1, { ...r1, version: 2, status: "resolved", details: "Course completed; sputum negative", recorded_at: iso(at(addDays(T, -600), "10:00")), change_reason: "Treatment completed" }],
       });

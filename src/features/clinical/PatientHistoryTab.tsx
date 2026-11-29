@@ -71,7 +71,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
     return CATEGORIES.map((c) => ({
       category: c,
       entries: data
-        .filter((e) => e.current.category === c)
+        .filter((e) => e.category === c)
         .sort(
           (a, b) =>
             statusOrder[a.current.status] - statusOrder[b.current.status] ||
@@ -222,9 +222,10 @@ type FormInput = z.input<ReturnType<typeof makeSchema>>;
 type FormOutput = z.output<ReturnType<typeof makeSchema>>;
 const FIELDS = ["category", "title", "details", "severity", "status", "onset_date", "change_reason"] as const;
 
+/** The category belongs to the entry, not its versions (it never changes). */
 function toForm(v: HistoryVersion | null, category: HistoryCategory | ""): FormInput {
   return {
-    category: (v?.category ?? category) as FormInput["category"],
+    category: category as FormInput["category"],
     title: v?.title ?? "",
     details: v?.details ?? "",
     severity: v?.severity ?? "",
@@ -345,7 +346,7 @@ function AddEntryDialog({
         status: v.status,
         onset_date: v.onset_date,
       });
-      toast.success(`${historyCategoryLabel[created.current.category]} recorded`);
+      toast.success(`${historyCategoryLabel[created.category]} recorded`);
       onClose();
     } catch (err) {
       if (isApiError(err) && err.networkError) {
@@ -389,8 +390,7 @@ function AddEntryDialog({
 
 /* ---------------------------------------------------------------- detail */
 
-const FIELD_LABEL: Record<"title" | "details" | "severity" | "status" | "onset_date" | "category", string> = {
-  category: "Category",
+const FIELD_LABEL: Record<"title" | "details" | "severity" | "status" | "onset_date", string> = {
   title: "Title",
   details: "Details",
   severity: "Severity",
@@ -403,7 +403,6 @@ function show(field: keyof typeof FIELD_LABEL, v: HistoryVersion): string {
   if (raw === null || raw === "") return "not recorded";
   if (field === "severity") return severityLabel[raw as Severity];
   if (field === "status") return historyStatusLabel[v.status];
-  if (field === "category") return historyCategoryLabel[v.category];
   return String(raw);
 }
 
@@ -452,7 +451,7 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
       open
       onOpenChange={(o) => !o && onClose()}
       title={cur ? cur.title : "Medical history entry"}
-      description={cur ? `${historyCategoryLabel[cur.category]}, version ${cur.version}` : undefined}
+      description={entry && cur ? `${historyCategoryLabel[entry.category]}, version ${cur.version}` : undefined}
       size="lg"
       dismissable={!busy}
       footer={
@@ -573,7 +572,7 @@ function ReviseForm({
   const [conflict, setConflict] = useState<string | null>(null);
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: toForm(entry.current, entry.current.category),
+    defaultValues: toForm(entry.current, entry.category),
   });
   const {
     handleSubmit,

@@ -7,7 +7,7 @@ import { uuid } from "../lib/random";
 import { nowIso, today } from "../lib/time";
 import { queryBool, querySearch, Validator } from "../lib/validate";
 import { db, type HistoryEntryRow, type PatientRow } from "../store";
-import { historyView, patientView } from "../views";
+import { historyDetailView, historyView, patientView } from "../views";
 import { auditCtx } from "./guards";
 
 const SEXES: readonly Sex[] = ["male", "female", "other", "unknown"];
@@ -221,10 +221,10 @@ export const patientHandlers = [
       auditCtx(ctx, { action: "medical_history.viewed", resource_type: "patient", resource_id: p.id, patient_id: p.id });
       return db.history
         .filter((e) => e.patient_id === p.id)
-        .filter((e) => !category || e.versions[e.versions.length - 1].category === category)
+        .filter((e) => !category || e.category === category)
         .filter((e) => withErrors || e.versions[e.versions.length - 1].status !== "entered_in_error")
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
-        .map((e) => historyView(e, false));
+        .map(historyView);
     },
     { perms: ["medical_history:read"] },
   ),
@@ -236,7 +236,7 @@ export const patientHandlers = [
       const p = getPatient(ctx.params.patientId);
       const e = getEntry(p.id, ctx.params.entryId);
       auditCtx(ctx, { action: "medical_history.viewed", resource_type: "medical_history", resource_id: e.id, patient_id: p.id });
-      return historyView(e, true);
+      return historyDetailView(e);
     },
     { perms: ["medical_history:read"] },
   ),
@@ -257,7 +257,6 @@ export const patientHandlers = [
       v.done();
       const version: HistoryVersion = {
         version: 1,
-        category: category!,
         title: title!,
         details: details ?? null,
         severity: severity ?? null,
@@ -267,10 +266,10 @@ export const patientHandlers = [
         recorded_at: nowIso(),
         change_reason: null,
       };
-      const e: HistoryEntryRow = { id: uuid(), patient_id: p.id, created_at: version.recorded_at, versions: [version] };
+      const e: HistoryEntryRow = { id: uuid(), patient_id: p.id, category: category!, created_at: version.recorded_at, versions: [version] };
       db.history.push(e);
       auditCtx(ctx, { action: "medical_history.recorded", resource_type: "medical_history", resource_id: e.id, patient_id: p.id, details: { category } });
-      return created(historyView(e, true));
+      return created(historyView(e));
     },
     { perms: ["medical_history:write"] },
   ),
@@ -282,7 +281,6 @@ export const patientHandlers = [
       const p = getPatient(ctx.params.patientId);
       const e = getEntry(p.id, ctx.params.entryId);
       const v = new Validator(ctx.body);
-      const category = v.oneOf("category", CATEGORIES, { notNull: true });
       const title = v.str("title", { min: 2, max: 200, notNull: true });
       const details = v.str("details", { max: 2000 });
       const severity = v.oneOf("severity", SEVERITIES);
@@ -302,7 +300,6 @@ export const patientHandlers = [
       }
       const next: HistoryVersion = {
         ...current,
-        ...(category !== undefined ? { category: category! } : {}),
         ...(title !== undefined ? { title: title! } : {}),
         ...(details !== undefined ? { details } : {}),
         ...(severity !== undefined ? { severity } : {}),
@@ -313,11 +310,11 @@ export const patientHandlers = [
         recorded_at: nowIso(),
         change_reason: reason!,
       };
-      const same = (["category", "title", "details", "severity", "status", "onset_date"] as const).every((k) => next[k] === current[k]);
+      const same = (["title", "details", "severity", "status", "onset_date"] as const).every((k) => next[k] === current[k]);
       if (same) throw badRequest("Nothing to change: the entry already says this");
       e.versions.push(next);
       auditCtx(ctx, { action: "medical_history.revised", resource_type: "medical_history", resource_id: e.id, patient_id: p.id, details: { version: next.version } });
-      return created(historyView(e, true));
+      return created(historyView(e));
     },
     { perms: ["medical_history:write"] },
   ),

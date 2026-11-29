@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  DateTimeText,
   DayText,
   EmptyState,
   ErrorNotice,
@@ -14,9 +13,8 @@ import {
   THead,
   TR,
 } from "@/components/ui";
-import { diagnosisKindLabel } from "@/lib/labels";
 import { usePatientConsultations } from "./api";
-import { ConsultationStatusMark, DiagnosisText } from "./shared";
+import { ConsultationStatusMark } from "./shared";
 
 /** The patient's consultations, newest first (guide 3.5). */
 export function PatientConsultationsTab({ patientId }: { patientId: string }) {
@@ -39,7 +37,6 @@ export function PatientConsultationsTab({ patientId }: { patientId: string }) {
         <tr>
           <TH>Visit</TH>
           <TH>Doctor</TH>
-          <TH>Chief complaint</TH>
           <TH>Primary diagnosis</TH>
           <TH>Status</TH>
         </tr>
@@ -48,36 +45,24 @@ export function PatientConsultationsTab({ patientId }: { patientId: string }) {
         {data.map((c) => (
           <TR key={c.id}>
             <TD>
+              {/* The summary has no appointment id: /consultations/[id] finds it and moves on. */}
               <Link
-                href={`/appointments/${c.appointment_id}/consultation`}
+                href={`/consultations/${c.id}`}
                 className="font-semibold text-scrub underline-offset-2 hover:underline"
               >
                 <DayText day={c.visit_date} />
               </Link>
             </TD>
             <TD>{c.doctor.full_name}</TD>
-            <TD className="max-w-[28ch]">
-              <span className="line-clamp-2 break-words">{c.chief_complaint}</span>
-            </TD>
             <TD>
               {c.primary_diagnosis ? (
-                <>
-                  <DiagnosisText d={c.primary_diagnosis} />
-                  {c.primary_diagnosis.kind !== "primary" && (
-                    <span className="block text-xs text-ink-3">{diagnosisKindLabel[c.primary_diagnosis.kind]}</span>
-                  )}
-                </>
+                <span className="break-words">{c.primary_diagnosis}</span>
               ) : (
                 <span className="text-ink-3">None recorded</span>
               )}
             </TD>
             <TD>
               <ConsultationStatusMark status={c.status} />
-              {c.signed_at && (
-                <span className="block text-xs text-ink-3">
-                  <DateTimeText iso={c.signed_at} />
-                </span>
-              )}
             </TD>
           </TR>
         ))}

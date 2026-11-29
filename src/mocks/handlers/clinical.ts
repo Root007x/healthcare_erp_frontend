@@ -7,7 +7,7 @@ import { uuid } from "../lib/random";
 import { nowIso } from "../lib/time";
 import { Validator } from "../lib/validate";
 import { db, type ConsultationRow, type NoteRow } from "../store";
-import { consultationSummary, consultationView, noteView } from "../views";
+import { consultationDetailView, consultationSummary, consultationView, noteView } from "../views";
 import { getAppointment } from "./appointments-queue";
 import { auditCtx, requireTheDoctor } from "./guards";
 import { getPatient } from "./patients";
@@ -94,7 +94,7 @@ export const clinicalHandlers = [
       const c = db.consultations.find((x) => x.appointment_id === a.id);
       if (!c) throw notFound("No consultation has been opened for this appointment");
       auditCtx(ctx, { action: "consultation.viewed", resource_type: "consultation", resource_id: c.id, patient_id: a.patient_id });
-      return consultationView(c);
+      return consultationDetailView(c);
     },
     { perms: ["consultations:read"] },
   ),
@@ -134,7 +134,7 @@ export const clinicalHandlers = [
       const c = getConsultation(ctx.params.consultationId);
       const a = byId(db.appointments, c.appointment_id)!;
       auditCtx(ctx, { action: "consultation.viewed", resource_type: "consultation", resource_id: c.id, patient_id: a.patient_id });
-      return consultationView(c);
+      return consultationDetailView(c);
     },
     { perms: ["consultations:read"] },
   ),

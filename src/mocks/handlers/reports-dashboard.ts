@@ -13,7 +13,7 @@ import type {
   RevenueDay,
   RevenueReport,
 } from "@/api/types";
-import { byId, CURRENCY, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
+import { byId, CURRENCY, EXPIRY_WARNING_DAYS, isExpired, reportPeriod, stockOf } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { addDays, dayOf, HOSPITAL_TZ, today } from "../lib/time";
@@ -296,17 +296,21 @@ export const reportHandlers = [
 
       let moneyFigures: Dashboard["money"] = null;
       if (ctx.can("reports:financial")) {
-        const invoiced = db.invoices.filter((i) => !i.void && dayOf(i.issued_at) === t).reduce((s, i) => s + cents(i.total), 0);
-        const collected = db.payments.filter((p) => dayOf(p.received_at) === t).reduce((s, p) => s + cents(p.amount), 0);
-        const refunded = db.refunds.filter((r) => dayOf(r.refunded_at) === t).reduce((s, r) => s + cents(r.amount), 0);
-        const outstanding = db.invoices.reduce((s, i) => s + Math.max(0, invoiceFigures(i).balance), 0);
+        // Today's RevenueFigures, as the revenue report counts them (no currency, no outstanding).
+        const invoices = db.invoices.filter((i) => !i.void && dayOf(i.issued_at) === t);
+        const payments = db.payments.filter((p) => dayOf(p.received_at) === t);
+        const refunds = db.refunds.filter((r) => dayOf(r.refunded_at) === t);
+        const collected = payments.reduce((s, p) => s + cents(p.amount), 0);
+        const refunded = refunds.reduce((s, r) => s + cents(r.amount), 0);
         moneyFigures = {
-          currency: CURRENCY,
-          invoiced: money(invoiced),
+          invoices: invoices.length,
+          invoiced: money(invoices.reduce((s, i) => s + cents(i.total), 0)),
+          discounts: money(invoices.reduce((s, i) => s + cents(i.discount_amount), 0)),
+          payments: payments.length,
           collected: money(collected),
+          refunds: refunds.length,
           refunded: money(refunded),
           net_collected: money(collected - refunded),
-          outstanding: money(outstanding),
         };
       }
 

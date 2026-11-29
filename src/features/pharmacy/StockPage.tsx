@@ -34,7 +34,6 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { useDebounced, useHospitalToday, useSearchParamState } from "@/lib/hooks";
-import { daysBetween } from "@/lib/time";
 import { pharmacyKeys, useExpiring, useLowStock, useStock } from "./api";
 import { ExpiryMark, MedicineName, qty } from "./shared";
 
@@ -319,9 +318,8 @@ function Expiring() {
             </THead>
             <TBody>
               {[...data]
-                .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date))
-                .map((b) => {
-                  const left = typeof b.days_left === "number" ? b.days_left : daysBetween(today, b.expiry_date);
+                .sort((x, y) => x.batch.expiry_date.localeCompare(y.batch.expiry_date))
+                .map(({ batch: b, days_left: left }) => {
                   return (
                     <TR key={b.id} onClick={() => router.push(`/pharmacy/batches/${b.id}`)}>
                       <TD>
