@@ -20,7 +20,7 @@ import {
   LoadingBlock,
   PageHeader,
   SearchInput,
-  StatusMark,
+  StockStatusMark,
   Tab,
   TabList,
   TabPanel,
@@ -174,7 +174,7 @@ function AllStock() {
                   </TD>
                   <TD align="right">{qty(r.reorder_level)}</TD>
                   <TD>
-                    <StockStatus row={r} />
+                    <StockStatusMark row={r} />
                   </TD>
                 </TR>
               ))}
@@ -189,15 +189,6 @@ function AllStock() {
       )}
     </>
   );
-}
-
-function StockStatus({ row }: { row: StockRow }) {
-  const marks = [];
-  if (row.usable === 0) marks.push(<StatusMark key="out" tone="alert">Out of stock</StatusMark>);
-  else if (row.low) marks.push(<StatusMark key="low" tone="caution">Low</StatusMark>);
-  if (row.expired > 0) marks.push(<StatusMark key="exp" tone="alert">Expired units on shelf</StatusMark>);
-  if (marks.length === 0) return <StatusMark tone="scrub">In stock</StatusMark>;
-  return <span className="flex flex-col gap-1">{marks}</span>;
 }
 
 /* ------------------------------------------------------------- low stock */
@@ -245,11 +236,7 @@ function LowStock() {
                 <DayText day={r.next_expiry} />
               </TD>
               <TD>
-                {r.usable === 0 ? (
-                  <StatusMark tone="alert">Out of stock</StatusMark>
-                ) : (
-                  <StatusMark tone="caution">Low</StatusMark>
-                )}
+                <StockStatusMark row={r} only={["out", "low"]} />
               </TD>
             </TR>
           ))}

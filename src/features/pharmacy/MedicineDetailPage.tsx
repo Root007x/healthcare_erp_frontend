@@ -32,6 +32,7 @@ import {
   PageHeader,
   Section,
   Select,
+  ActiveStatusMark,
   StatusMark,
   Table,
   TBody,
@@ -85,7 +86,7 @@ function Detail() {
         back={{ href: "/pharmacy/medicines", label: "Medicines" }}
         title={`${medicine.name}${medicine.strength ? ` ${medicine.strength}` : ""}`}
         description={[medicineFormLabel(medicine.form), medicine.generic_name].filter(Boolean).join(", ")}
-        meta={!medicine.is_active && <StatusMark tone="muted">Inactive</StatusMark>}
+        meta={!medicine.is_active && <ActiveStatusMark active={false} />}
         actions={
           canAny("medicines:manage", "medicines:price") && (
             <Button icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(true)}>

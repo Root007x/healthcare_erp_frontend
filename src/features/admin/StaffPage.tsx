@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { useDepartments } from "@/api/lookups";
-import type { Staff, StaffType } from "@/api/types";
+import type { StaffType } from "@/api/types";
 import { Can, useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -19,7 +19,7 @@ import {
   Pagination,
   SearchInput,
   Select,
-  StatusMark,
+  ActiveStatusMark,
   Table,
   TBody,
   TD,
@@ -40,10 +40,6 @@ export function StaffPage() {
       <StaffRegister />
     </Guard>
   );
-}
-
-export function StaffStatusMark({ staff }: { staff: Pick<Staff, "is_active"> }) {
-  return <StatusMark tone={staff.is_active ? "scrub" : "muted"}>{staff.is_active ? "Active" : "Deactivated"}</StatusMark>;
 }
 
 function StaffRegister() {
@@ -162,7 +158,7 @@ function StaffRegister() {
                   <TD>{s.department?.name ?? <span className="text-ink-3">–</span>}</TD>
                   <TD>{s.user_id ? "Linked" : <span className="text-ink-3">None</span>}</TD>
                   <TD>
-                    <StaffStatusMark staff={s} />
+                    <ActiveStatusMark active={s.is_active} />
                   </TD>
                 </TR>
               ))}

@@ -32,7 +32,7 @@ import {
   Pagination,
   SearchInput,
   Select,
-  StatusMark,
+  ActiveStatusMark,
   Table,
   TBody,
   TD,
@@ -196,7 +196,7 @@ function PriceList() {
                   </TD>
                   {includeInactive && (
                     <TD>
-                      {s.is_active ? <StatusMark tone="scrub">Active</StatusMark> : <StatusMark tone="muted">Deactivated</StatusMark>}
+                      <ActiveStatusMark active={s.is_active} />
                     </TD>
                   )}
                   {manage && (

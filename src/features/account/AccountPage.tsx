@@ -23,6 +23,7 @@ import {
   LoadingBlock,
   PageHeader,
   Section,
+  ActiveStatusMark,
   StatusMark,
   fieldAria,
 } from "@/components/ui";
@@ -88,7 +89,7 @@ function Details() {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {!staff.is_active && <StatusMark tone="muted">Inactive</StatusMark>}
+                {!staff.is_active && <ActiveStatusMark active={false} />}
               </span>
             ) : (
               <span className="text-ink-3">No staff record linked</span>

@@ -28,7 +28,7 @@ import {
   Pagination,
   SearchInput,
   Select,
-  StatusMark,
+  ActiveStatusMark,
   Table,
   TBody,
   TD,
@@ -173,7 +173,7 @@ function Catalogue() {
                   </TD>
                   <TD align="right">{qty(m.reorder_level)}</TD>
                   <TD>
-                    {m.is_active ? <StatusMark tone="scrub">Active</StatusMark> : <StatusMark tone="muted">Inactive</StatusMark>}
+                    <ActiveStatusMark active={m.is_active} />
                   </TD>
                 </TR>
               ))}

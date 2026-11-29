@@ -15,6 +15,7 @@ import type { Staff, User } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
+  ActiveStatusMark,
   Button,
   ButtonLink,
   ConfirmDialog,
@@ -56,7 +57,6 @@ import {
   medRegField,
   staffBaseShape,
 } from "./staffForm";
-import { StaffStatusMark } from "./StaffPage";
 import { UserStatusMark } from "./UsersPage";
 
 export function StaffDetailPage() {
@@ -102,7 +102,7 @@ function StaffDetail() {
             <Ident copy>{staff.employee_number}</Ident>
             <span>{staffTypeLabel[staff.staff_type]}</span>
             {staff.designation && <span>{staff.designation}</span>}
-            <StaffStatusMark staff={staff} />
+            <ActiveStatusMark active={staff.is_active} />
           </>
         }
         actions={

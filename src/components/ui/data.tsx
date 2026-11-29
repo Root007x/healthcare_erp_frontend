@@ -5,7 +5,15 @@ import { toast } from "sonner";
 import type { AppointmentStatus, InvoiceStatus, Sex } from "@/api/types";
 import { cn } from "@/lib/cn";
 import { useHospitalToday } from "@/lib/hooks";
-import { activeStatusLabel, appointmentStatusLabel, invoiceStatusLabel, sexLabel } from "@/lib/labels";
+import {
+  activeStatusLabel,
+  appointmentStatusLabel,
+  invoiceStatusLabel,
+  sexLabel,
+  stockStatusesOf,
+  stockStatusLabel,
+  type StockStatus,
+} from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { ageText, formatDateTime, formatDay, formatTime } from "@/lib/time";
 
@@ -83,6 +91,39 @@ export function InvoiceStatusMark({ status }: { status: InvoiceStatus }) {
 /** Departments, specializations, services, medicines, staff: one wording everywhere. */
 export function ActiveStatusMark({ active }: { active: boolean }) {
   return <StatusMark tone={active ? "scrub" : "muted"}>{activeStatusLabel(active)}</StatusMark>;
+}
+
+const stockTone: Record<StockStatus, Tone> = {
+  in_stock: "scrub",
+  low: "caution",
+  out: "alert",
+  expired_on_shelf: "alert",
+};
+
+/**
+ * A medicine's stock state, one wording everywhere (guide 3.10). A row can be low and
+ * carry expired units at once, so this may show two marks, most urgent first.
+ * `only` narrows it to the states a view is about (the low-stock list shows out/low).
+ */
+export function StockStatusMark({
+  row,
+  only,
+}: {
+  row: { usable: number; expired: number; low: boolean };
+  only?: StockStatus[];
+}) {
+  const states = stockStatusesOf(row).filter((s) => !only || only.includes(s));
+  if (states.length === 0) return null;
+  if (states.length === 1) return <StatusMark tone={stockTone[states[0]]}>{stockStatusLabel[states[0]]}</StatusMark>;
+  return (
+    <span className="flex flex-col gap-1">
+      {states.map((s) => (
+        <StatusMark key={s} tone={stockTone[s]}>
+          {stockStatusLabel[s]}
+        </StatusMark>
+      ))}
+    </span>
+  );
 }
 
 export interface PatientIdentityFields {

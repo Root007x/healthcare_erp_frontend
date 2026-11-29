@@ -29,7 +29,7 @@ import {
   PageHeader,
   SearchInput,
   Select,
-  StatusMark,
+  ActiveStatusMark,
   Tab,
   TabList,
   TabPanel,
@@ -154,7 +154,7 @@ function DepartmentsTab() {
                   <TD className="tabular">{d.phone ?? <span className="text-ink-3">–</span>}</TD>
                   <TD>{d.head?.full_name ?? <span className="text-ink-3">–</span>}</TD>
                   <TD>
-                    <StatusMark tone={d.is_active ? "scrub" : "muted"}>{d.is_active ? "Active" : "Deactivated"}</StatusMark>
+                    <ActiveStatusMark active={d.is_active} />
                   </TD>
                   {manage && (
                     <TD>
@@ -440,7 +440,7 @@ function SpecializationsTab() {
                 <TD className="font-semibold">{s.name}</TD>
                 <TD className="text-ink-2">{s.description ?? <span className="text-ink-3">–</span>}</TD>
                 <TD>
-                  <StatusMark tone={s.is_active ? "scrub" : "muted"}>{s.is_active ? "Active" : "Deactivated"}</StatusMark>
+                  <ActiveStatusMark active={s.is_active} />
                 </TD>
                 {manage && (
                   <TD>
