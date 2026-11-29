@@ -56,24 +56,32 @@ export function apiErrorToast(err: unknown, fallback = "Something went wrong.") 
   }
 }
 
-/** Shows an API failure: its sentence, the request reference, and an optional retry. */
+/**
+ * Shows an API failure: its sentence, the request reference, and an optional retry.
+ * `error` may also be the sentence itself (a string the server sent), and `children`
+ * go under it (a link that helps, such as opening the clashing record).
+ */
 export function ErrorNotice({
   error,
   onRetry,
   className,
   compact,
+  children,
 }: {
   error: unknown;
   onRetry?: () => void;
   className?: string;
   compact?: boolean;
+  children?: ReactNode;
 }) {
   if (!error) return null;
   const detail = isApiError(error)
     ? error.detail
-    : error instanceof Error
-      ? error.message
-      : "Something went wrong.";
+    : typeof error === "string"
+      ? error
+      : error instanceof Error
+        ? error.message
+        : "Something went wrong.";
   const requestId = isApiError(error) ? error.requestId : null;
   return (
     <div
@@ -88,6 +96,7 @@ export function ErrorNotice({
       <div className="min-w-0 flex-1">
         <p className="font-medium">{detail}</p>
         <RequestRef id={requestId} />
+        {children}
       </div>
       {onRetry && (
         <button

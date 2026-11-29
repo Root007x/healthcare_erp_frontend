@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, isApiError } from "@/api/client";
-import { Button, Field, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { AuthFrame } from "./AuthFrame";
 
@@ -49,11 +49,7 @@ export function ForgotPasswordPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          {error && (
-            <div role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm font-medium">
-              {error}
-            </div>
-          )}
+          <FormError message={error} />
           {cooldown.left > 0 && (
             <Notice tone="caution" title="Too many requests">
               Try again in {cooldown.left} seconds.

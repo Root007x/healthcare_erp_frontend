@@ -136,17 +136,29 @@ export function fieldAria(id: string, error?: string, hint?: boolean) {
   } as const;
 }
 
-/** The top-of-form error: rules spanning several fields, or a business-rule refusal. */
-export function FormError({ error, message }: { error?: unknown; message?: string | null }) {
-  if (message) {
-    return (
-      <div role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm font-medium text-ink">
-        {message}
-      </div>
-    );
-  }
-  if (!error) return null;
-  return <ErrorNotice error={error} compact />;
+/**
+ * The top-of-form error: rules spanning several fields, or a business-rule refusal.
+ * `message` is a sentence already in hand (the server's, verbatim); `error` an API
+ * failure. Both look the same: ErrorNotice, the alert.
+ */
+export function FormError({
+  error,
+  message,
+  className,
+  children,
+}: {
+  error?: unknown;
+  message?: string | null;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const shown = message || error;
+  if (!shown) return null;
+  return (
+    <ErrorNotice error={shown} compact className={className}>
+      {children}
+    </ErrorNotice>
+  );
 }
 
 export function SearchInput({

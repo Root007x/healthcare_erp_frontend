@@ -10,7 +10,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { STAFF_ME_KEY } from "@/auth/keys";
 import { homeFor } from "@/components/shell/nav";
 import { config } from "@/config";
-import { Button, Field, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { safeNext } from "@/lib/url";
 import { AuthFrame } from "./AuthFrame";
@@ -90,11 +90,7 @@ export function LoginPage() {
             Sign in with your email address and the password you just chose.
           </Notice>
         )}
-        {error && (
-          <div role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm font-medium">
-            {error}
-          </div>
-        )}
+        <FormError message={error} />
         {cooldown.left > 0 && (
           <Notice tone="caution" title="Too many attempts">
             Try again in {cooldown.left} seconds.

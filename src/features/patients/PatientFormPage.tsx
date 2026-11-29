@@ -232,14 +232,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
       />
       <form onSubmit={handleSubmit((v) => onSubmit(v))} noValidate className="max-w-3xl space-y-5">
         <FormError message={topError} />
-        {nationalIdClash && (
-          <div role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm">
-            <p className="font-medium">{nationalIdClash}</p>
-            {clashNumber && (
-              <OpenByNumber number={clashNumber} />
-            )}
-          </div>
-        )}
+        <FormError message={nationalIdClash}>{clashNumber && <OpenByNumber number={clashNumber} />}</FormError>
 
         <Section title="Identity">
           <div className="grid gap-4 sm:grid-cols-2">

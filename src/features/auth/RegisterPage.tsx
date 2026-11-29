@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, isApiError } from "@/api/client";
 import { config } from "@/config";
-import { Button, Field, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { AuthFrame } from "./AuthFrame";
 
@@ -87,11 +87,7 @@ export function RegisterPage() {
 
   return (
     <AuthFrame title={step === "form" ? "Create an account" : "Confirm your email"}>
-      {error && (
-        <div role="alert" className="mb-4 rounded-md border border-alert/30 bg-alert-soft px-3 py-2 text-sm font-medium">
-          {error}
-        </div>
-      )}
+      <FormError message={error} className="mb-4" />
       {cooldown.left > 0 && (
         <Notice tone="caution" title="Too many requests" className="mb-4">
           Try again in {cooldown.left} seconds.
