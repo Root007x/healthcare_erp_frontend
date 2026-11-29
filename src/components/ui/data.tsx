@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { AppointmentStatus, InvoiceStatus, Sex } from "@/api/types";
@@ -139,21 +140,29 @@ export interface PatientIdentityFields {
 
 /**
  * Who the patient is, at the moment of action (booking, check-in, prescribing, taking
- * payment): name, number, sex, age and phone. Missing fields are left out. Renders
- * phrasing content only, so it fits inside a dialog description (a <p>).
+ * payment, dispensing, calling in): name, number, sex, age and phone. Missing fields are
+ * left out, so name and number alone render as one clean line. Renders phrasing content
+ * only (unless `heading` is set), so it fits inside a dialog description (a <p>).
  *
- * `md`: name on its own line, details below. `sm`: one line.
+ * `sm`: one line. `md`: name and number, details below. `lg`: the same with a larger
+ * name, for the one patient a screen is about (the queue's "with the doctor now").
+ * `href` makes the name a link. `heading` (md/lg) sets the name in that heading element
+ * and keeps the number and its copy button outside it.
  */
 export function PatientIdentity({
   patient,
   size = "md",
   copy = true,
+  href,
+  heading,
   className,
 }: {
   patient: PatientIdentityFields;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   /** Copy button on the number (default true). */
   copy?: boolean;
+  href?: string;
+  heading?: "h2" | "h3";
   className?: string;
 }) {
   const today = useHospitalToday();
@@ -163,14 +172,33 @@ export function PatientIdentity({
     patient.phone || null,
   ].filter((d): d is string => !!d);
   const sm = size === "sm";
+  const block = !sm && heading;
+  const Outer = block ? "div" : "span";
+  const Row = block ? "div" : "span";
+  const Name = block ? heading : "span";
   return (
-    <span className={cn(sm ? "inline" : "block", "min-w-0 text-ink", className)}>
-      <span className={cn("inline-flex flex-wrap items-baseline gap-x-2", !sm && "text-base")}>
-        <span className="font-semibold">{patient.full_name}</span>
-        <Ident copy={copy} className="text-sm text-ink-2">
+    <Outer className={cn(sm ? "inline" : "block", "min-w-0 text-ink", className)}>
+      <Row
+        className={cn(
+          block ? "flex" : "inline-flex",
+          "flex-wrap items-baseline gap-x-2",
+          size === "md" && "text-base",
+          size === "lg" && "text-xl",
+        )}
+      >
+        <Name className="font-semibold">
+          {href ? (
+            <Link href={href} className="hover:underline">
+              {patient.full_name}
+            </Link>
+          ) : (
+            patient.full_name
+          )}
+        </Name>
+        <Ident copy={copy} className={cn("text-ink-2", size === "lg" ? "text-base" : "text-sm")}>
           {patient.patient_number}
         </Ident>
-      </span>
+      </Row>
       {details.length > 0 && (
         <span className={cn("tabular text-sm text-ink-2", sm ? "ml-2 inline" : "mt-0.5 block")}>
           {details.map((d, i) => (
@@ -182,7 +210,7 @@ export function PatientIdentity({
           ))}
         </span>
       )}
-    </span>
+    </Outer>
   );
 }
 

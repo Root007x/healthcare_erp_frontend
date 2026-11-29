@@ -82,13 +82,19 @@ const HEADER_CLEARANCE = 72;
  * inside. `status` is announced politely when it changes.
  *
  * Inside a padded Section, pull it to the panel's edges: className="-mx-4 sm:-mx-5".
+ *
+ * `context` is a line above the row that must stay in sight while the form scrolls
+ * (the consultation's patient and allergies). It is not a live region, and it may
+ * wrap; the bar's measured height, and so the scroll padding, follows it.
  */
 export function StickyActionBar({
   status,
+  context,
   children,
   className,
 }: {
   status?: ReactNode;
+  context?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -145,10 +151,11 @@ export function StickyActionBar({
     <div
       ref={ref}
       className={cn(
-        "sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-surface px-4 py-3 sm:px-5",
+        "sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface px-4 py-3 sm:px-5",
         className,
       )}
     >
+      {context && <div className="w-full min-w-0 text-sm">{context}</div>}
       <div className="min-w-0 text-sm" aria-live="polite">
         {status}
       </div>

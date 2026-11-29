@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Consultation } from "@/api/types";
 import {
   Button,
@@ -35,12 +35,15 @@ export function ConsultationEditor({
   visitDay,
   patientName,
   openBlockedReason,
+  barContext,
 }: {
   appointmentId: string;
   consultation: Consultation | null;
   visitDay: string | null;
   patientName: string | null;
   openBlockedReason: string | null;
+  /** Kept in sight in the save bar while the doctor scrolls (patient and allergies). */
+  barContext?: ReactNode;
 }) {
   const d = useConsultationDraft({ appointmentId, consultation, visitDay });
   const { form, dx, base, baseContent, dirty, status, consultationId, busy, saveError } = d;
@@ -120,6 +123,7 @@ export function ConsultationEditor({
 
         <StickyActionBar
           className="-mx-4 sm:-mx-5"
+          context={barContext}
           status={
             dirty ? (
               <StatusMark tone="caution">Unsaved changes</StatusMark>

@@ -17,17 +17,49 @@ const severityRank: Record<Severity, number> = {
 
 const rank = (e: HistoryEntry) => (e.current.severity ? severityRank[e.current.severity] : 4);
 
+/** Active allergies, most severe first, from the query the history tab also uses. */
+function useActiveAllergies(patientId: string) {
+  const { can } = useAuth();
+  const allowed = can("medical_history:read");
+  const query = usePatientHistory(patientId, "allergy", false, allowed);
+  const shown = allowed && !isForbidden(query.error);
+  const allergies = query.data
+    ? query.data
+        .filter((e) => e.current.category === "allergy" && e.current.status === "active")
+        .sort((a, b) => rank(a) - rank(b) || a.current.title.localeCompare(b.current.title))
+    : null;
+  const noneText = query.data?.some((e) => e.current.category === "allergy")
+    ? "No active allergies recorded"
+    : "No allergies recorded";
+  return { ...query, shown, allergies, noneText };
+}
+
+function AllergyList({ allergies }: { allergies: HistoryEntry[] }) {
+  return (
+    <>
+      <span className="font-semibold text-alert">Allergies: </span>
+      {allergies.map((a, i) => (
+        <span key={a.id}>
+          <span className={cn("font-semibold", (a.current.severity === "severe" || a.current.severity === "life_threatening") && "text-alert")}>
+            {a.current.title}
+          </span>
+          {a.current.severity && <span className="text-ink-2"> ({severityLabel[a.current.severity].toLowerCase()})</span>}
+          {i < allergies.length - 1 && ", "}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
  * The patient's active allergies, most severe first. Shares its query with the history
  * tab's allergy filter. Renders nothing while loading or when the user may not read
  * medical history (403).
  */
 export function AllergyBanner({ patientId, className }: { patientId: string; className?: string }) {
-  const { can } = useAuth();
-  const allowed = can("medical_history:read");
-  const { data, error, refetch } = usePatientHistory(patientId, "allergy", false, allowed);
+  const { shown, error, refetch, allergies, noneText } = useActiveAllergies(patientId);
 
-  if (!allowed || isForbidden(error)) return null;
+  if (!shown) return null;
   if (error) {
     return (
       <ErrorNotice
@@ -38,18 +70,10 @@ export function AllergyBanner({ patientId, className }: { patientId: string; cla
       />
     );
   }
-  if (!data) return null;
-
-  const allergies = data
-    .filter((e) => e.current.category === "allergy" && e.current.status === "active")
-    .sort((a, b) => rank(a) - rank(b) || a.current.title.localeCompare(b.current.title));
+  if (!allergies) return null;
 
   if (allergies.length === 0) {
-    return (
-      <p className={cn("text-sm text-ink-3", className ?? "mt-4")}>
-        {data.some((e) => e.current.category === "allergy") ? "No active allergies recorded" : "No allergies recorded"}
-      </p>
-    );
+    return <p className={cn("text-sm text-ink-3", className ?? "mt-4")}>{noneText}</p>;
   }
 
   return (
@@ -63,17 +87,36 @@ export function AllergyBanner({ patientId, className }: { patientId: string; cla
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alert" aria-hidden />
       <p className="min-w-0">
-        <span className="font-semibold text-alert">Allergies: </span>
-        {allergies.map((a, i) => (
-          <span key={a.id}>
-            <span className={cn("font-semibold", (a.current.severity === "severe" || a.current.severity === "life_threatening") && "text-alert")}>
-              {a.current.title}
-            </span>
-            {a.current.severity && <span className="text-ink-2"> ({severityLabel[a.current.severity].toLowerCase()})</span>}
-            {i < allergies.length - 1 && ", "}
-          </span>
-        ))}
+        <AllergyList allergies={allergies} />
       </p>
     </div>
+  );
+}
+
+/**
+ * The same facts on one line, for a bar that stays on screen while the page scrolls
+ * (the consultation's save bar): the patient's name, then the active allergies, most
+ * severe first, or the banner's wording when there are none. Same query, no new fetch.
+ * Without permission to read medical history it shows the name only.
+ */
+export function AllergyLine({ patientId, patientName }: { patientId: string; patientName: string }) {
+  const { shown, error, allergies, noneText } = useActiveAllergies(patientId);
+  return (
+    <span className="text-ink">
+      <span className="font-semibold">{patientName}</span>
+      {shown && (error || allergies) && (
+        <>
+          <span aria-hidden className="text-ink-3"> · </span>
+          <span className="sr-only">, </span>
+          {error ? (
+            <span className="text-alert">Allergies couldn&apos;t be loaded</span>
+          ) : allergies && allergies.length > 0 ? (
+            <AllergyList allergies={allergies} />
+          ) : (
+            <span className="text-ink-3">{noneText}</span>
+          )}
+        </>
+      )}
+    </span>
   );
 }

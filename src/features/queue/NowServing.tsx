@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { FileText } from "lucide-react";
 import type { Appointment } from "@/api/types";
-import { Button, ButtonLink, Ident } from "@/components/ui";
+import { Button, ButtonLink, PatientIdentity } from "@/components/ui";
 import { formatTime } from "@/lib/time";
 import type { AppointmentActions } from "@/features/appointments/useAppointmentAction";
 
@@ -41,15 +40,10 @@ export function NowServing({
             {current.queue_number ?? "–"}
           </p>
           <div className="min-w-0 flex-1 basis-48">
-            <p className="text-xl font-semibold">
-              <Link href={`/appointments/${current.id}`} className="hover:underline">
-                {current.patient.full_name}
-              </Link>
-            </p>
-            <p className="text-sm text-ink-2">
-              <Ident>{current.patient.patient_number}</Ident>
-              {current.called_at && <span className="tabular">, called in at {formatTime(current.called_at)}</span>}
-            </p>
+            <PatientIdentity patient={current.patient} size="lg" href={`/appointments/${current.id}`} copy={false} />
+            {current.called_at && (
+              <p className="tabular text-sm text-ink-2">Called in at {formatTime(current.called_at)}</p>
+            )}
             {current.reason_for_visit && mode === "doctor" && (
               <p className="mt-1 text-sm text-ink-2">{current.reason_for_visit}</p>
             )}

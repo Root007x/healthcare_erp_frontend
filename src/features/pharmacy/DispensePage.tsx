@@ -23,6 +23,7 @@ import {
   MoneyText,
   Notice,
   PageHeader,
+  PatientIdentity,
   Person,
   Section,
   StatusMark,
@@ -184,12 +185,8 @@ function RxHeader({ rx }: { rx: Prescription }) {
   return (
     <PageHeader
       back={{ href: "/pharmacy/dispense", label: "Dispensing" }}
-      title={
-        <span>
-          Dispense for {rx.patient.full_name}{" "}
-          <Ident className="ml-1 text-lg font-normal text-ink-2">{rx.patient.patient_number}</Ident>
-        </span>
-      }
+      title={`Dispense for ${rx.patient.full_name}`}
+      description={<PatientIdentity patient={rx.patient} size="sm" />}
       meta={
         <>
           <span>
@@ -198,8 +195,12 @@ function RxHeader({ rx }: { rx: Prescription }) {
           <span>
             Issued <DateTimeText iso={rx.issued_at} />
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            Prescription <Ident copy>{rx.id}</Ident>
+          {/* The id is 36 characters: let it break on a phone rather than push the page sideways. */}
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+            Prescription{" "}
+            <Ident copy className="min-w-0 [&>.ident]:break-all [&>.ident]:whitespace-normal">
+              {rx.id}
+            </Ident>
           </span>
           {rx.status === "cancelled" ? (
             <StatusMark tone="muted">Cancelled</StatusMark>

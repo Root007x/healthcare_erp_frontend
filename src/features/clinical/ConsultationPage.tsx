@@ -23,7 +23,7 @@ import { useHospitalToday } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
 import { ageText } from "@/lib/time";
 import { usePatient } from "@/features/patients/api";
-import { AllergyBanner } from "./AllergyBanner";
+import { AllergyBanner, AllergyLine } from "./AllergyBanner";
 import { isForbidden, useClinicalAppointment, useConsultation, useConsultationByAppointment } from "./api";
 import { ConsultationEditor } from "./ConsultationEditor";
 import { ConsultationNotes } from "./ConsultationNotes";
@@ -154,6 +154,7 @@ function ConsultationScreen() {
               visitDay={appointment?.queue_date ?? null}
               patientName={patient?.full_name ?? null}
               openBlockedReason={appointment ? (openBlocked[appointment.status] ?? null) : null}
+              barContext={patient ? <AllergyLine patientId={patient.id} patientName={patient.full_name} /> : undefined}
             />
           ) : consultation ? (
             <Section

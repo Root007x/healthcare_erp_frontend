@@ -137,7 +137,7 @@ export function PrescribeDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Prescribe for ${patient.full_name}`}
-      description={<PatientIdentity patient={patient} size="sm" />}
+      description={<PatientIdentity patient={patient} size="sm" copy={false} />}
       size="xl"
       dismissable={!isSubmitting}
       confirmDiscard={isDirty}

@@ -9,9 +9,9 @@ import {
   ButtonLink,
   DayText,
   ErrorNotice,
-  Ident,
   LoadingBlock,
   Notice,
+  PatientIdentity,
   Table,
   TBody,
   TD,
@@ -190,18 +190,12 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                     {a.queue_number ?? "–"}
                   </span>
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-baseline gap-x-2">
-                      <Link href={`/appointments/${a.id}`} className="font-semibold hover:underline">
-                        {a.patient.full_name}
-                      </Link>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <PatientIdentity patient={a.patient} href={`/appointments/${a.id}`} copy={false} />
                       {i === 0 && <span className="text-xs text-ink-3">Next</span>}
-                    </p>
-                    <p className="text-sm text-ink-2">
-                      <Ident>{a.patient.patient_number}</Ident>
-                      <span className="tabular">
-                        {", "}
-                        {a.kind === "walk_in" || !a.start_at ? "walk-in" : `booked for ${formatTime(a.start_at)}`}
-                      </span>
+                    </div>
+                    <p className="tabular text-sm text-ink-2">
+                      {a.kind === "walk_in" || !a.start_at ? "Walk-in" : `Booked for ${formatTime(a.start_at)}`}
                     </p>
                     {waited && <p className="tabular text-sm text-caution">Waiting {waited}</p>}
                   </div>
