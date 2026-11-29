@@ -518,7 +518,7 @@ function DispenseResult({
     <section className="rounded-lg border border-scrub/40 bg-surface px-4 py-4 sm:px-5" aria-labelledby="dispense-result">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="dispense-result" ref={headingRef} tabIndex={-1} className="text-lg font-bold text-ink focus:outline-none">
+          <h2 id="dispense-result" ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
             Dispensed {qty(units)} units
           </h2>
           <p className="mt-0.5 text-sm text-ink-2">

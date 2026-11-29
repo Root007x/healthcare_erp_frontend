@@ -63,7 +63,7 @@ export function AllergyBanner({ patientId, className }: { patientId: string; cla
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alert" aria-hidden />
       <p className="min-w-0">
-        <span className="font-bold text-alert">Allergies: </span>
+        <span className="font-semibold text-alert">Allergies: </span>
         {allergies.map((a, i) => (
           <span key={a.id}>
             <span className={cn("font-semibold", (a.current.severity === "severe" || a.current.severity === "life_threatening") && "text-alert")}>

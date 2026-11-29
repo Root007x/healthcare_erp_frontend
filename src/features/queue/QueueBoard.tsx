@@ -168,7 +168,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
       />
 
       <section aria-labelledby="waiting-heading">
-        <h2 id="waiting-heading" className="mb-2 flex items-baseline gap-2 text-lg font-bold">
+        <h2 id="waiting-heading" className="mb-2 flex items-baseline gap-2 text-lg font-semibold">
           Waiting <span className="tabular text-base font-semibold text-ink-3">{waiting.length}</span>
         </h2>
         {waiting.length === 0 ? (
@@ -223,7 +223,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
 
       {canRead && (
         <section aria-labelledby="arriving-heading">
-          <h2 id="arriving-heading" className="mb-2 flex items-baseline gap-2 text-lg font-bold">
+          <h2 id="arriving-heading" className="mb-2 flex items-baseline gap-2 text-lg font-semibold">
             Booked, not arrived yet{" "}
             {toArrive.data && <span className="tabular text-base font-semibold text-ink-3">{arriving.length}</span>}
           </h2>

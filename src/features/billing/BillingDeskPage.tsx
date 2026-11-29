@@ -70,7 +70,7 @@ function SelectedPatient({ patientId, onChange }: { patientId: string; onChange:
               <Ident copy className="text-ink-2">
                 {patient.patient_number}
               </Ident>
-              <h2 className="text-xl font-bold">
+              <h2 className="text-xl font-semibold">
                 <Link href={`/patients/${patient.id}`} className="hover:underline">
                   {patient.full_name}
                 </Link>

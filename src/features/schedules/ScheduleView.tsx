@@ -147,7 +147,7 @@ function WeekGrid({ blocks }: { blocks: ScheduleBlock[] }) {
             key={d.value}
             className="flex gap-3 border-b border-rule px-3 py-2.5 last:border-b-0 lg:block lg:border-b-0 lg:border-r lg:last:border-r-0"
           >
-            <h3 className="w-12 shrink-0 text-sm font-bold text-ink lg:mb-2 lg:w-auto">
+            <h3 className="w-12 shrink-0 text-sm font-semibold text-ink lg:mb-2 lg:w-auto">
               <span className="lg:hidden">{d.short}</span>
               <span className="hidden lg:inline">{d.label}</span>
             </h3>

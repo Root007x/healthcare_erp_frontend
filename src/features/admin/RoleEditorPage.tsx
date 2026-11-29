@@ -243,7 +243,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
           <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
             {groups.map(([group, list]) => (
               <fieldset key={group} disabled={readOnly}>
-                <legend className="mb-2 border-b border-rule pb-1 text-sm font-bold text-ink w-full">{humanize(group)}</legend>
+                <legend className="mb-2 border-b border-rule pb-1 text-sm font-semibold text-ink w-full">{humanize(group)}</legend>
                 <div className="space-y-2.5">
                   {list.map((p) => {
                     const held = mine.has(p.code);

@@ -27,7 +27,7 @@ export function NowServing({
 }) {
   return (
     <section aria-labelledby="now-heading" className="rounded-lg border border-rule bg-surface px-4 py-5 sm:px-6">
-      <h2 id="now-heading" tabIndex={-1} className="text-sm font-semibold text-ink-2">
+      <h2 id="now-heading" tabIndex={-1} className="text-lg font-semibold text-ink">
         With the doctor now
       </h2>
       {current ? (

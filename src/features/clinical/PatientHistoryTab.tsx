@@ -120,7 +120,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
         <div className="space-y-6" aria-busy={isFetching || undefined}>
           {groups.map((g) => (
             <section key={g.category} aria-labelledby={`hist-${g.category}`}>
-              <h3 id={`hist-${g.category}`} className="mb-1 text-base font-bold">
+              <h3 id={`hist-${g.category}`} className="mb-1 text-base font-semibold">
                 {historyCategoryLabel[g.category]}
               </h3>
               <Table>
@@ -505,7 +505,7 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
             ]}
           />
           <div>
-            <h3 className="mb-1 text-base font-bold">Versions</h3>
+            <h3 className="mb-1 text-base font-semibold">Versions</h3>
             <Table>
               <THead>
                 <tr>
