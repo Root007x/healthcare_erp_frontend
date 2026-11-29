@@ -27,13 +27,13 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10 text-[0.95rem]", className)} {...rest} />;
+  return <input ref={ref} className={cn(control, "h-10 text-base", className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, rows = 3, ...rest }, ref) {
     return (
-      <textarea ref={ref} rows={rows} className={cn(control, "py-2 text-[0.95rem] leading-relaxed", className)} {...rest} />
+      <textarea ref={ref} rows={rows} className={cn(control, "py-2 text-base leading-relaxed", className)} {...rest} />
     );
   },
 );
@@ -47,7 +47,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
       ref={ref}
       className={cn(
         control,
-        "select-chevron h-10 appearance-none pr-8 text-[0.95rem]",
+        "select-chevron h-10 appearance-none pr-8 text-base",
         className,
       )}
       {...rest}
@@ -175,7 +175,7 @@ export function SearchInput({
         placeholder={placeholder}
         autoFocus={autoFocus}
         maxLength={100}
-        className={cn(control, "h-10 pl-9 pr-9 text-[0.95rem] [&::-webkit-search-cancel-button]:hidden")}
+        className={cn(control, "h-10 pl-9 pr-9 text-base [&::-webkit-search-cancel-button]:hidden")}
       />
       {value && (
         <button

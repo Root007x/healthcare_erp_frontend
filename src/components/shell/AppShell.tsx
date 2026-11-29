@@ -23,7 +23,7 @@ function Brand() {
         <rect width="32" height="32" rx="7" fill="var(--color-scrub)" />
         <path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="var(--color-paper)" />
       </svg>
-      <span className="text-[0.95rem] font-semibold leading-tight text-ink">{config.hospitalName}</span>
+      <span className="text-base font-semibold leading-tight text-ink">{config.hospitalName}</span>
     </Link>
   );
 }

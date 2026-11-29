@@ -95,7 +95,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-5">
       <div className="min-w-0">
-        <Ident copy className="text-[1.05rem] text-ink-2">
+        <Ident copy className="text-lg text-ink-2">
           {patient.patient_number}
         </Ident>
         <h1 className="mt-0.5 text-2xl font-semibold tracking-[-0.01em]">{patient.full_name}</h1>

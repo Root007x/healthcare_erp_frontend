@@ -250,7 +250,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                     return (
                       <Checkbox
                         key={p.code}
-                        label={<span className="ident text-[0.85rem]">{p.code}</span>}
+                        label={<span className="ident text-sm">{p.code}</span>}
                         hint={
                           <>
                             {p.description}

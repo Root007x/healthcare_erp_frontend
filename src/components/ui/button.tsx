@@ -21,20 +21,34 @@ import { Spinner } from "./feedback";
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet-danger";
 type Size = "sm" | "md" | "lg";
 
+/**
+ * Two kinds of "can't use it": `disabled` (and `loading`) fades the button, which is
+ * fine for a moment; `aria-disabled` (a disabled-with-reason button, meant to be read
+ * along with its reason) uses tokens instead of opacity, so its label stays legible:
+ * every variant becomes ink-3 on paper-2 (4.75:1), the one look for "not now".
+ */
 const base =
   "inline-flex items-center justify-center gap-1.5 rounded-md font-semibold whitespace-nowrap select-none " +
   "transition-colors duration-150 disabled:opacity-55 disabled:pointer-events-none " +
-  "aria-disabled:opacity-55 aria-disabled:cursor-not-allowed";
+  "aria-disabled:cursor-not-allowed";
+
+/** Filled buttons under aria-disabled: a quiet paper-2 block with a hairline, no hover. */
+const filledReason =
+  "aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:ring-1 aria-disabled:ring-inset " +
+  "aria-disabled:ring-rule-strong aria-disabled:hover:bg-paper-2 aria-disabled:active:bg-paper-2";
 
 /** Hover colours are reset under aria-disabled, so a disabled-with-reason button doesn't react. */
 const variants: Record<Variant, string> = {
-  primary: "bg-scrub text-white hover:bg-scrub-hover active:bg-scrub-ink aria-disabled:hover:bg-scrub",
+  primary: `bg-scrub text-white hover:bg-scrub-hover active:bg-scrub-ink ${filledReason}`,
   secondary:
     "bg-surface text-ink border border-control hover:border-ink-3 hover:bg-paper active:bg-paper-2 " +
-    "aria-disabled:hover:border-control aria-disabled:hover:bg-surface",
-  ghost: "text-ink-2 hover:text-ink hover:bg-paper-2 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-2",
-  danger: "bg-alert text-white hover:bg-alert-hover aria-disabled:hover:bg-alert",
-  "quiet-danger": "text-alert hover:bg-alert-soft aria-disabled:hover:bg-transparent",
+    "aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:border-rule-strong " +
+    "aria-disabled:hover:border-rule-strong aria-disabled:hover:bg-paper-2 aria-disabled:active:bg-paper-2",
+  ghost:
+    "text-ink-2 hover:text-ink hover:bg-paper-2 aria-disabled:bg-paper-2 aria-disabled:text-ink-3 " +
+    "aria-disabled:hover:text-ink-3",
+  danger: `bg-alert text-white hover:bg-alert-hover ${filledReason}`,
+  "quiet-danger": "text-alert hover:bg-alert-soft aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:hover:bg-paper-2",
 };
 
 const sizes: Record<Size, string> = {

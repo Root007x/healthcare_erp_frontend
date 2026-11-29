@@ -142,7 +142,7 @@ function ChartFrame({
   );
 }
 
-const tickText = "fill-ink-3 text-[11px]";
+const tickText = "fill-ink-3 text-xs";
 const tabular = { fontVariantNumeric: "tabular-nums" } as const;
 
 /* ----------------------------------------------------------- column chart */
@@ -246,7 +246,7 @@ export function ColumnChart({
               x={Math.max(left + 20, Math.min(width - right - 20, cx(peak)))}
               y={y(data[peak].value) - 5}
               textAnchor="middle"
-              className="fill-ink-2 text-[11px]"
+              className="fill-ink-2 text-xs"
               style={tabular}
             >
               {data[peak].display}

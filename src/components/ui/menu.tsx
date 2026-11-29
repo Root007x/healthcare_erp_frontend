@@ -40,7 +40,9 @@ export function MenuItem({
       onSelect={onSelect}
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none",
-        "data-[highlighted]:bg-paper-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        // Same as the Combobox's active option: a tint plus a scrub bar, visible at a glance.
+        "data-[highlighted]:bg-scrub-soft data-[highlighted]:shadow-[inset_3px_0_0_var(--color-scrub)]",
+        "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         danger ? "text-alert" : "text-ink",
       )}
     >

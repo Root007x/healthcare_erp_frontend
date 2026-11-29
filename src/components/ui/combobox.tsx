@@ -222,7 +222,7 @@ export function Combobox<T>({
             inputProps?.onBlur?.(e);
           }}
           onKeyDown={onKeyDown}
-          className={cn(controlClass, "h-10 pl-9 pr-9 text-[0.95rem]", inputProps?.className)}
+          className={cn(controlClass, "h-10 pl-9 pr-9 text-base", inputProps?.className)}
         />
         {loading && <Spinner className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />}
       </div>

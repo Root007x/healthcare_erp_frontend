@@ -114,7 +114,7 @@ function PrescriptionView() {
           </div>
           <div className="text-right">
             <p className="text-xs text-ink-3">Prescription ID</p>
-            <Ident copy className="text-[1.05rem] font-medium text-ink">
+            <Ident copy className="text-lg font-medium text-ink">
               {rx.id}
             </Ident>
             <div className="mt-1 flex justify-end">

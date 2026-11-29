@@ -124,7 +124,7 @@ function NoteItem({
       </div>
       <p
         className={cn(
-          "mt-1 whitespace-pre-wrap break-words text-[0.95rem]",
+          "mt-1 whitespace-pre-wrap break-words text-base",
           (struck || note.corrected) && "text-ink-3 line-through decoration-ink-3",
         )}
       >
