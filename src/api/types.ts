@@ -240,14 +240,15 @@ export type AppointmentEventType =
   | "completed"
   | "no_show";
 
+/** One step in an appointment's trail (backend `AppointmentEventPublic`). */
 export interface AppointmentEvent {
-  id?: Uuid;
-  type: AppointmentEventType;
+  event: AppointmentEventType;
   at: Instant;
   actor: PersonRef | null;
   note: string | null;
-  from_start_at?: Instant | null;
-  to_start_at?: Instant | null;
+  /** Set on `rescheduled`. */
+  from_start_at: Instant | null;
+  to_start_at: Instant | null;
 }
 
 export interface Appointment {
@@ -262,12 +263,17 @@ export interface Appointment {
   end_at: Instant | null;
   queue_number: number | null;
   reason_for_visit: string | null;
-  checked_in_at?: Instant | null;
-  called_at?: Instant | null;
-  completed_at?: Instant | null;
-  cancellation_reason?: string | null;
+  cancel_reason: string | null;
   created_at: Instant;
-  events?: AppointmentEvent[];
+}
+
+/**
+ * `GET /appointments/{id}` only (backend `AppointmentDetail`): the appointment with its
+ * trail. Lists, queues and the action endpoints return `Appointment`, without events,
+ * so check-in, call and completion times are known only from here.
+ */
+export interface AppointmentDetail extends Appointment {
+  events: AppointmentEvent[];
 }
 
 export interface Slot {
@@ -277,7 +283,7 @@ export interface Slot {
 }
 
 export interface Availability {
-  doctor_id: Uuid;
+  doctor: DoctorRef;
   date: Day;
   timezone: string;
   slots: Slot[];

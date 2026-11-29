@@ -143,9 +143,16 @@ export function addEvent(
   actor: PersonRef | null,
   atMs: number,
   note: string | null = null,
-  extra: Pick<AppointmentEvent, "from_start_at" | "to_start_at"> = {},
+  extra: Partial<Pick<AppointmentEvent, "from_start_at" | "to_start_at">> = {},
 ) {
-  appt.events.push({ id: uuid(), type, at: iso(atMs), actor, note, ...extra });
+  appt.events.push({
+    event: type,
+    at: iso(atMs),
+    actor,
+    note,
+    from_start_at: extra.from_start_at ?? null,
+    to_start_at: extra.to_start_at ?? null,
+  });
 }
 
 export function nextQueueNumber(doctorId: Uuid, day: string): number {

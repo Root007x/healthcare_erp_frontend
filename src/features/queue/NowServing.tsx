@@ -2,9 +2,23 @@
 
 import { FileText } from "lucide-react";
 import type { Appointment } from "@/api/types";
+import { useAuth } from "@/auth/AuthProvider";
 import { Button, ButtonLink, PatientIdentity } from "@/components/ui";
 import { formatTime } from "@/lib/time";
+import { useAppointment } from "@/features/appointments/api";
 import type { AppointmentActions } from "@/features/appointments/useAppointmentAction";
+
+/**
+ * When the patient with the doctor was called in. Queue entries don't carry it; the
+ * appointment's trail does, so this reads that one appointment (not polled). Without
+ * appointments:read (a doctor viewing their own queue may lack it) it isn't shown.
+ */
+function useCalledAt(appointmentId: string | undefined): string | null {
+  const { can } = useAuth();
+  const detail = useAppointment(can("appointments:read") ? appointmentId : null);
+  const called = detail.data?.events.filter((e) => e.event === "called").at(-1);
+  return called?.at ?? null;
+}
 
 /** The patient with the doctor now: the board's one bold element, with the marker. */
 export function NowServing({
@@ -24,6 +38,7 @@ export function NowServing({
   actions: AppointmentActions;
   onComplete: (a: Appointment, from: HTMLElement) => void;
 }) {
+  const calledAt = useCalledAt(current?.id);
   return (
     <section aria-labelledby="now-heading" className="rounded-lg border border-rule bg-surface px-4 py-5 sm:px-6">
       <h2 id="now-heading" tabIndex={-1} className="text-lg font-semibold text-ink">
@@ -41,9 +56,7 @@ export function NowServing({
           </p>
           <div className="min-w-0 flex-1 basis-48">
             <PatientIdentity patient={current.patient} size="lg" href={`/appointments/${current.id}`} copy={false} />
-            {current.called_at && (
-              <p className="tabular text-sm text-ink-2">Called in at {formatTime(current.called_at)}</p>
-            )}
+            {calledAt && <p className="tabular text-sm text-ink-2">Called in at {formatTime(calledAt)}</p>}
             {current.reason_for_visit && mode === "doctor" && (
               <p className="mt-1 text-sm text-ink-2">{current.reason_for_visit}</p>
             )}

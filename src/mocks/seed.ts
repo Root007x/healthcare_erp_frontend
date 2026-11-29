@@ -571,7 +571,7 @@ export function seed() {
       checked_in_at: null,
       called_at: null,
       completed_at: null,
-      cancellation_reason: null,
+      cancel_reason: null,
       created_at: iso(input.bookedAt),
       events: [],
     };
@@ -614,7 +614,7 @@ export function seed() {
   };
   const cancel = (a: AppointmentRow, ms: number, reason: string) => {
     a.status = "cancelled";
-    a.cancellation_reason = reason;
+    a.cancel_reason = reason;
     addEvent(a, "cancelled", FRONT, ms, reason);
     log(ms, FRONT, "appointment.cancelled", "appointment", a.id, a.patient_id);
   };

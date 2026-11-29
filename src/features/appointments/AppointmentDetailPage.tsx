@@ -104,15 +104,15 @@ function Detail() {
               },
               { label: "Booked", value: <DateTimeText iso={a.created_at} /> },
               { label: "Reason for visit", value: a.reason_for_visit, wide: true },
-              ...(a.cancellation_reason
-                ? [{ label: "Reason for cancelling", value: a.cancellation_reason, wide: true }]
+              ...(a.cancel_reason
+                ? [{ label: "Reason for cancelling", value: a.cancel_reason, wide: true }]
                 : []),
             ]}
           />
         </Section>
 
         <Section title="Trail" description="Oldest first.">
-          <Trail events={a.events ?? []} />
+          <Trail events={a.events} />
         </Section>
       </div>
     </>
@@ -241,15 +241,15 @@ function Trail({ events }: { events: AppointmentEvent[] }) {
   return (
     <ol className="divide-y divide-rule">
       {sorted.map((e, i) => (
-        <li key={e.id ?? `${e.type}-${e.at}-${i}`} className="py-2.5 first:pt-0 last:pb-0">
+        <li key={`${e.event}-${e.at}-${i}`} className="py-2.5 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="font-semibold">{appointmentEventLabel[e.type] ?? e.type}</span>
+            <span className="font-semibold">{appointmentEventLabel[e.event] ?? e.event}</span>
             <DateTimeText iso={e.at} />
           </div>
           <p className="text-sm text-ink-2">
             By <Person person={e.actor} />
           </p>
-          {e.type === "rescheduled" && (e.from_start_at || e.to_start_at) && (
+          {e.event === "rescheduled" && (e.from_start_at || e.to_start_at) && (
             <p className="text-sm text-ink-2">
               {e.from_start_at && <>From {formatDateTime(e.from_start_at)}</>}
               {e.from_start_at && e.to_start_at && " "}

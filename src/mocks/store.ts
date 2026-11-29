@@ -85,12 +85,15 @@ export interface HistoryEntryRow {
   versions: HistoryVersion[];
 }
 
-export interface AppointmentRow
-  extends Omit<Appointment, "patient" | "doctor" | "department" | "events"> {
+export interface AppointmentRow extends Omit<Appointment, "patient" | "doctor" | "department"> {
   patient_id: Uuid;
   doctor_id: Uuid;
   department_id: Uuid;
   events: AppointmentEvent[];
+  /** Mock-only bookkeeping (queue order, seeding). The API doesn't send these. */
+  checked_in_at: Instant | null;
+  called_at: Instant | null;
+  completed_at: Instant | null;
 }
 
 export interface ConsultationRow {

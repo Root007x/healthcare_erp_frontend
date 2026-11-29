@@ -4,6 +4,7 @@
  */
 import type {
   Appointment,
+  AppointmentDetail,
   Batch,
   ClinicalNote,
   Consultation,
@@ -199,15 +200,28 @@ export function historyView(e: HistoryEntryRow, withVersions: boolean): HistoryE
 
 /* ------------------------------------------------------- appointments */
 
-export function appointmentView(a: AppointmentRow, withEvents = false): Appointment {
-  const { patient_id, doctor_id, department_id, events, ...rest } = a;
+/** Lists, queues and every action's response (backend `AppointmentPublic`): no trail. */
+export function appointmentView(a: AppointmentRow): Appointment {
   return {
-    ...rest,
-    patient: patientRef(patient_id),
-    doctor: doctorRef(doctor_id),
-    department: departmentRef(department_id),
-    ...(withEvents ? { events } : {}),
+    id: a.id,
+    patient: patientRef(a.patient_id),
+    doctor: doctorRef(a.doctor_id),
+    department: departmentRef(a.department_id),
+    kind: a.kind,
+    status: a.status,
+    start_at: a.start_at,
+    end_at: a.end_at,
+    queue_date: a.queue_date,
+    queue_number: a.queue_number,
+    reason_for_visit: a.reason_for_visit,
+    cancel_reason: a.cancel_reason,
+    created_at: a.created_at,
   };
+}
+
+/** `GET /appointments/{id}` only (backend `AppointmentDetail`): with the trail. */
+export function appointmentDetailView(a: AppointmentRow): AppointmentDetail {
+  return { ...appointmentView(a), events: a.events };
 }
 
 /* ----------------------------------------------------------- clinical */

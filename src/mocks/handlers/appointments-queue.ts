@@ -7,7 +7,7 @@ import { uuid } from "../lib/random";
 import { dayOf, iso, nowIso, parseInstant, today } from "../lib/time";
 import { queryDay, Validator } from "../lib/validate";
 import { db, type AppointmentRow } from "../store";
-import { appointmentView, doctorRef } from "../views";
+import { appointmentDetailView, appointmentView, doctorRef } from "../views";
 import { aStatus, auditCtx, getDoctor, requireDoctorOr } from "./guards";
 
 const STATUSES: readonly AppointmentStatus[] = ["scheduled", "checked_in", "in_consultation", "completed", "cancelled", "no_show"];
@@ -43,7 +43,7 @@ function callIn(ctx: Ctx, a: AppointmentRow) {
   a.called_at = nowIso();
   addEvent(a, "called", ctx.actor, Date.now());
   auditCtx(ctx, { action: "appointment.called", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id, details: { queue_number: a.queue_number } });
-  return appointmentView(a, true);
+  return appointmentView(a);
 }
 
 export const appointmentHandlers = [
@@ -109,14 +109,14 @@ export const appointmentHandlers = [
         checked_in_at: null,
         called_at: null,
         completed_at: null,
-        cancellation_reason: null,
+        cancel_reason: null,
         created_at: iso(now),
         events: [],
       };
       addEvent(a, "booked", ctx.actor, now);
       db.appointments.push(a);
       auditCtx(ctx, { action: "appointment.booked", resource_type: "appointment", resource_id: a.id, patient_id: patient.id, details: { start_at: a.start_at } });
-      return created(appointmentView(a, true));
+      return created(appointmentView(a));
     },
     { perms: ["appointments:manage"] },
   ),
@@ -154,19 +154,19 @@ export const appointmentHandlers = [
         checked_in_at: iso(now),
         called_at: null,
         completed_at: null,
-        cancellation_reason: null,
+        cancel_reason: null,
         created_at: iso(now),
         events: [],
       };
       addEvent(a, "walked_in", ctx.actor, now);
       db.appointments.push(a);
       auditCtx(ctx, { action: "appointment.walk_in", resource_type: "appointment", resource_id: a.id, patient_id: patient.id, details: { queue_number: a.queue_number } });
-      return created(appointmentView(a, true));
+      return created(appointmentView(a));
     },
     { perms: ["appointments:manage"] },
   ),
 
-  route("get", "/appointments/:appointmentId", (ctx: Ctx) => appointmentView(getAppointment(ctx.params.appointmentId), true), {
+  route("get", "/appointments/:appointmentId", (ctx: Ctx) => appointmentDetailView(getAppointment(ctx.params.appointmentId)), {
     perms: ["appointments:read"],
   }),
 
@@ -190,7 +190,7 @@ export const appointmentHandlers = [
       a.department_id = slot.department_id;
       addEvent(a, "rescheduled", ctx.actor, Date.now(), note ?? null, { from_start_at: from, to_start_at: a.start_at });
       auditCtx(ctx, { action: "appointment.rescheduled", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id, details: { from_start_at: from, to_start_at: a.start_at } });
-      return appointmentView(a, true);
+      return appointmentView(a);
     },
     { perms: ["appointments:manage"] },
   ),
@@ -206,10 +206,10 @@ export const appointmentHandlers = [
       if (a.status !== "scheduled" && a.status !== "checked_in") throw badRequest(`${aStatus(a.status)} can't be cancelled`);
       if (a.queue_date < today()) throw badRequest("Past appointments can't be cancelled");
       a.status = "cancelled";
-      a.cancellation_reason = reason!;
+      a.cancel_reason = reason!;
       addEvent(a, "cancelled", ctx.actor, Date.now(), reason!);
       auditCtx(ctx, { action: "appointment.cancelled", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
-      return appointmentView(a, true);
+      return appointmentView(a);
     },
     { perms: ["appointments:manage"] },
   ),
@@ -226,7 +226,7 @@ export const appointmentHandlers = [
       a.checked_in_at = nowIso();
       addEvent(a, "checked_in", ctx.actor, Date.now());
       auditCtx(ctx, { action: "appointment.checked_in", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id, details: { queue_number: a.queue_number } });
-      return appointmentView(a, true);
+      return appointmentView(a);
     },
     { perms: ["appointments:manage"] },
   ),
@@ -248,7 +248,7 @@ export const appointmentHandlers = [
     a.completed_at = nowIso();
     addEvent(a, "completed", ctx.actor, Date.now());
     auditCtx(ctx, { action: "appointment.completed", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
-    return appointmentView(a, true);
+    return appointmentView(a);
   }),
 
   route("post", "/appointments/:appointmentId/no-show", (ctx: Ctx) => {
@@ -266,7 +266,7 @@ export const appointmentHandlers = [
     a.status = "no_show";
     addEvent(a, "no_show", ctx.actor, Date.now(), note ?? (wasWaiting ? "Left without being seen" : "Didn't arrive"));
     auditCtx(ctx, { action: "appointment.no_show", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
-    return appointmentView(a, true);
+    return appointmentView(a);
   }),
 
   /* -------------------------------------------------------------- queue */

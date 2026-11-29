@@ -28,7 +28,7 @@ import { appointmentPermits, type ActionContext } from "@/features/appointments/
 import { useAppointmentAction } from "@/features/appointments/useAppointmentAction";
 import { useQueue } from "./api";
 import { NowServing } from "./NowServing";
-import { byNumber, waitedSince } from "./order";
+import { byNumber } from "./order";
 import { useQueueAnnouncer } from "./useQueueAnnouncer";
 
 const TO_ARRIVE_POLL_MS = 45_000;
@@ -178,7 +178,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
         ) : (
           <ol className="divide-y divide-rule rounded-lg border border-rule bg-surface">
             {waiting.map((a, i) => {
-              const waited = waitedSince(a.checked_in_at, now);
+              // No wait time: the queue's appointments don't say when they checked in
+              // (only GET /appointments/{id} does, one appointment per request).
               return (
                 <li
                   key={a.id}
@@ -197,7 +198,6 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                     <p className="tabular text-sm text-ink-2">
                       {a.kind === "walk_in" || !a.start_at ? "Walk-in" : `Booked for ${formatTime(a.start_at)}`}
                     </p>
-                    {waited && <p className="tabular text-sm text-caution">Waiting {waited}</p>}
                   </div>
                   <div className="col-start-2 sm:col-start-auto">
                     <RowActions
@@ -279,7 +279,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
             {done.map((a) => (
               <li
                 key={a.id}
-                className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_auto_auto] sm:px-5"
+                className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:px-5"
               >
                 <span className="text-xl font-bold tabular-nums text-ink-3">
                   <span className="sr-only">Queue number </span>
@@ -290,9 +290,6 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                 </Link>
                 <span className="col-start-2 sm:col-start-auto">
                   <AppointmentStatusMark status={a.status} />
-                </span>
-                <span className="col-start-2 tabular text-sm text-ink-3 sm:col-start-auto">
-                  {a.completed_at ? formatTime(a.completed_at) : ""}
                 </span>
               </li>
             ))}

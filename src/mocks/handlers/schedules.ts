@@ -7,7 +7,7 @@ import { uuid } from "../lib/random";
 import { addDays, daysBetween, HOSPITAL_TZ, iso, minutesOf, nowIso, today } from "../lib/time";
 import { queryBool, queryDay, Validator } from "../lib/validate";
 import { db, type LeaveRow, type ScheduleBlockRow } from "../store";
-import { departmentRef, leaveView, scheduleView } from "../views";
+import { departmentRef, doctorRef, leaveView, scheduleView } from "../views";
 import { auditCtx, getDoctor, requireDoctorOr } from "./guards";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -156,7 +156,7 @@ export const scheduleHandlers = [
         throw badRequest(`Appointments can be booked at most ${BOOKING_DAYS_AHEAD} days ahead`);
       }
       return {
-        doctor_id: doctor.id,
+        doctor: doctorRef(doctor.id),
         date,
         timezone: HOSPITAL_TZ,
         slots: freeSlots(doctor.id, date, deptId).map((s) => ({

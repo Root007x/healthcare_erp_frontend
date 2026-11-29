@@ -2,7 +2,7 @@
 
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { Appointment, AppointmentStatus, Availability, Page, Patient } from "@/api/types";
+import type { Appointment, AppointmentDetail, AppointmentStatus, Availability, Page, Patient } from "@/api/types";
 import { setHospitalZone } from "@/lib/time";
 
 /** Query parameters of GET /appointments (guide 3.4, 6.7). */
@@ -46,10 +46,11 @@ export function useAppointments(
   });
 }
 
+/** `GET /appointments/{id}`: the only read that carries the trail (`events`). */
 export function useAppointment(id: string | null | undefined) {
   return useQuery({
     queryKey: appointmentKeys.detail(id ?? ""),
-    queryFn: ({ signal }) => api.get<Appointment>(`/appointments/${id}`, undefined, signal),
+    queryFn: ({ signal }) => api.get<AppointmentDetail>(`/appointments/${id}`, undefined, signal),
     enabled: !!id,
   });
 }

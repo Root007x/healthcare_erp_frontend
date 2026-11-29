@@ -12,8 +12,9 @@ import { auth, db, replaceStore, type AuthStore, type Store } from "./store";
 // Bump when row shapes change, so a tab holding data in the old shape seeds afresh.
 // v2: invoice lines carry `position` and `medicine_id` (no `id` or `code`).
 // v3: invoices carry `void` (no `void_reason`, `voided_at` or `source`); refunds `number`.
+// v4: appointments carry `cancel_reason`; their events `event` (no `id` or `type`).
 const DB_PREFIX = "erp.mock.db.";
-const DB_KEY = `${DB_PREFIX}v3`;
+const DB_KEY = `${DB_PREFIX}v4`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**
