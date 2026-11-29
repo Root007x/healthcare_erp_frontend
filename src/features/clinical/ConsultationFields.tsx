@@ -206,16 +206,16 @@ function DiagnosisRows({
                   }
                   htmlFor={`dx-${i}-icd`}
                   error={de?.icd10_code?.message}
+                  hint="Like J45.909"
                   optional
                 >
                   <Input
-                    {...fieldAria(`dx-${i}-icd`, de?.icd10_code?.message)}
+                    {...fieldAria(`dx-${i}-icd`, de?.icd10_code?.message, true)}
                     {...register(`diagnoses.${i}.icd10_code`)}
                     className="font-mono uppercase"
                     maxLength={8}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="J45.909"
                   />
                 </Field>
                 <IconButton

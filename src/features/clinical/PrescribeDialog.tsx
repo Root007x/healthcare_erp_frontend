@@ -270,11 +270,17 @@ function PrescribeItem({
             )}
           />
         </div>
-        <Field label={<>Dose{sr}</>} htmlFor={`rx-${i}-dose`} error={ie?.dose?.message} required className="sm:col-span-2">
+        <Field
+          label={<>Dose{sr}</>}
+          htmlFor={`rx-${i}-dose`}
+          error={ie?.dose?.message}
+          hint="Like 1 tablet or 5 ml"
+          required
+          className="sm:col-span-2"
+        >
           <Input
-            {...fieldAria(`rx-${i}-dose`, ie?.dose?.message)}
+            {...fieldAria(`rx-${i}-dose`, ie?.dose?.message, true)}
             {...register(`items.${i}.dose`)}
-            placeholder="1 tablet"
             maxLength={50}
             autoComplete="off"
           />
@@ -295,13 +301,13 @@ function PrescribeItem({
           label={<>Frequency{sr}</>}
           htmlFor={`rx-${i}-frequency`}
           error={ie?.frequency?.message}
+          hint="Like 1+0+1: morning, noon, night"
           required
           className="sm:col-span-2"
         >
           <Input
-            {...fieldAria(`rx-${i}-frequency`, ie?.frequency?.message)}
+            {...fieldAria(`rx-${i}-frequency`, ie?.frequency?.message, true)}
             {...register(`items.${i}.frequency`)}
-            placeholder="1+0+1"
             maxLength={50}
             autoComplete="off"
             className="tabular"
@@ -327,13 +333,13 @@ function PrescribeItem({
           label={<>Instructions{sr}</>}
           htmlFor={`rx-${i}-instructions`}
           error={ie?.instructions?.message}
+          hint="Like After meals"
           optional
           className="sm:col-span-6"
         >
           <Input
-            {...fieldAria(`rx-${i}-instructions`, ie?.instructions?.message)}
+            {...fieldAria(`rx-${i}-instructions`, ie?.instructions?.message, true)}
             {...register(`items.${i}.instructions`)}
-            placeholder="After meals"
             maxLength={300}
             autoComplete="off"
           />

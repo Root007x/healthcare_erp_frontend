@@ -18,6 +18,7 @@ import {
   EmptyState,
   ErrorNotice,
   Ident,
+  Input,
   LoadingBlock,
   MoneyText,
   Notice,
@@ -429,18 +430,14 @@ function DispenseForm({
                           <label htmlFor={inputId} className="sr-only">
                             Units of {label} to hand over now, up to {s.remaining}
                           </label>
-                          <input
+                          <Input
                             {...fieldAria(inputId, err)}
                             inputMode="numeric"
                             autoComplete="off"
                             value={values[item.id] ?? ""}
                             onChange={(e) => setValues((v) => ({ ...v, [item.id]: e.target.value }))}
                             disabled={busy}
-                            className={cn(
-                              "h-10 w-full rounded-md border border-rule-strong bg-surface px-3 text-right tabular text-[0.95rem]",
-                              "hover:border-ink-3 focus:border-scrub focus:outline-none focus:ring-2 focus:ring-scrub/20",
-                              "aria-[invalid=true]:border-alert disabled:bg-paper disabled:text-ink-3",
-                            )}
+                            className="text-right tabular"
                           />
                           {err && (
                             <p id={`${inputId}-error`} role="alert" className="mt-1 text-left text-xs text-alert">

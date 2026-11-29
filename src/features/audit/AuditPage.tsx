@@ -235,14 +235,13 @@ function AuditLog() {
             </Field>
           )}
 
-          <Field label="Resource type" htmlFor="f-rtype" error={errors.resource_type} optional>
+          <Field label="Resource type" htmlFor="f-rtype" error={errors.resource_type} hint="Like invoice, patient or batch" optional>
             <Input
-              {...fieldAria("f-rtype", errors.resource_type)}
+              {...fieldAria("f-rtype", errors.resource_type, true)}
               value={draft.resource_type}
               onChange={(e) => set("resource_type", e.target.value)}
               maxLength={60}
               spellCheck={false}
-              placeholder="invoice, patient, batch"
             />
           </Field>
           <Field label="Resource id" htmlFor="f-rid" error={errors.resource_id} optional>

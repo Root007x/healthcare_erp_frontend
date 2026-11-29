@@ -91,9 +91,19 @@ function ByPrescriptionId() {
         noValidate
         className="flex flex-wrap items-start gap-3"
       >
-        <Field label="Prescription id" htmlFor="rx-id" error={error} className="min-w-0 flex-1 basis-80">
+        <Field
+          label="Prescription id"
+          htmlFor="rx-id"
+          error={error}
+          hint={
+            <>
+              Like <Ident>3f6c1a52-8a6e-4f0e-9b7c-1d2e3f4a5b6c</Ident>
+            </>
+          }
+          className="min-w-0 flex-1 basis-80"
+        >
           <Input
-            {...fieldAria("rx-id", error)}
+            {...fieldAria("rx-id", error, true)}
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -103,7 +113,6 @@ function ByPrescriptionId() {
             spellCheck={false}
             autoFocus
             className="font-mono"
-            placeholder="3f6c1a52-8a6e-4f0e-9b7c-1d2e3f4a5b6c"
           />
         </Field>
         <Button type="submit" variant="primary" className="mt-7">
