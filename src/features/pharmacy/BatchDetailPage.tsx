@@ -458,7 +458,7 @@ function AdjustDialog({
 
         <div className="flex justify-end gap-2 border-t border-rule pt-3">
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            Go back
           </Button>
           <Button type="submit" variant={kind === "write_off" ? "danger" : "primary"} loading={isSubmitting}>
             {title}

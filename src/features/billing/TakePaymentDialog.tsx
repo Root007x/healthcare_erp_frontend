@@ -348,7 +348,7 @@ function PaymentForm({
           </div>
           <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
             <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-              Cancel
+              Go back
             </Button>
             <Button type="submit" variant="primary" loading={isSubmitting}>
               {amount ? `Take ${formatMoney(amount, invoice.currency)}` : "Take payment"}

@@ -273,7 +273,7 @@ export function RefundDialog({
         </p>
         <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            Go back
           </Button>
           <Button type="submit" variant="danger" loading={isSubmitting}>
             {amount ? `Refund ${formatMoney(amount, currency)}` : "Refund payment"}

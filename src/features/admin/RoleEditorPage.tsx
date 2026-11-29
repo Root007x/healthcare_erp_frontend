@@ -250,10 +250,11 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                     return (
                       <Checkbox
                         key={p.code}
-                        label={<span className="ident text-sm">{p.code}</span>}
+                        // What it lets a person do comes first; the code is the detail under it.
+                        label={p.description || <span className="ident">{p.code}</span>}
                         hint={
                           <>
-                            {p.description}
+                            {p.description && <span className="ident">{p.code}</span>}
                             {!held && !readOnly && (
                               <span className="block text-caution">You don&apos;t have this permission, so you can&apos;t grant or remove it.</span>
                             )}

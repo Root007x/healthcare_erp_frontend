@@ -587,7 +587,7 @@ function ReceiveDeliveryDialog({
         </div>
         <div className="flex justify-end gap-2 border-t border-rule pt-3">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
+            Go back
           </Button>
           <Button type="submit" variant="primary" loading={isSubmitting}>
             Receive delivery
