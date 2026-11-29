@@ -143,10 +143,16 @@ export function Notice({
   const role = live === "assertive" ? "alert" : live === "polite" ? "status" : undefined;
   // A live Notice with nothing to say yet keeps its (invisible) region in the page.
   if (live && !title && !children) return <div role={role} className="sr-only" />;
+  // control (#858F8A) is under 3:1 on the soft fills (2.85 to 2.99): a secondary button or
+  // field inside a Notice takes the ink-3 boundary instead (4.79 or more).
   return (
     <div
       role={role}
-      className={cn("flex items-start gap-2.5 rounded-md border px-4 py-3 text-sm", tones[tone], className)}
+      className={cn(
+        "flex items-start gap-2.5 rounded-md border px-4 py-3 text-sm [&_.border-control]:border-ink-3",
+        tones[tone],
+        className,
+      )}
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", iconTone)} aria-hidden />
       <div className="min-w-0 flex-1">

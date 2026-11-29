@@ -408,7 +408,7 @@ function DispenseForm({
               const label = `${item.medicine.name}${item.medicine.strength ? ` ${item.medicine.strength}` : ""}`;
               return (
                 <TR key={item.id} muted={!!s && s.remaining === 0}>
-                  <TD>
+                  <TD className="min-w-56">
                     <MedicineName medicine={item.medicine} generic={false} />
                     <p className="mt-0.5 text-sm text-ink-2">
                       {[

@@ -138,7 +138,8 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                     const withdrawn = e.current.status === "entered_in_error";
                     return (
                       <TR key={e.id} muted={withdrawn}>
-                        <TD>
+                        {/* Prose: keep it readable when the table scrolls on a phone. */}
+                        <TD className="min-w-56">
                           <button
                             type="button"
                             onClick={() => setSelected(e.id)}

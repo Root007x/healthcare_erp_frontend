@@ -198,6 +198,7 @@ function AppointmentsList() {
                     data-appt-row={a.id}
                     onClick={() => router.push(`/appointments/${a.id}`)}
                     muted={a.status === "cancelled"}
+                    className={a.status === "in_consultation" ? "bg-marker-soft hover:bg-marker-soft [&_.border-control]:border-ink-3" : undefined}
                   >
                     <TD className="tabular whitespace-nowrap">
                       {a.start_at ? formatTime(a.start_at) : <span className="text-ink-2">Walk-in</span>}

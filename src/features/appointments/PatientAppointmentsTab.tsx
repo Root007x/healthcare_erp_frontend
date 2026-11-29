@@ -79,6 +79,7 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
               data-appt-row={a.id}
               onClick={() => router.push(`/appointments/${a.id}`)}
               muted={a.status === "cancelled"}
+              className={a.status === "in_consultation" ? "bg-marker-soft hover:bg-marker-soft [&_.border-control]:border-ink-3" : undefined}
             >
               <TD>
                 <DayText day={a.queue_date} />
