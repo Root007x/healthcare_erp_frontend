@@ -37,7 +37,6 @@ import type {
 } from "@/api/types";
 import {
   byId,
-  CURRENCY,
   dispensedSoFar,
   invoiceFigures,
   isExpired,
@@ -361,33 +360,36 @@ export function dispensationView(d: DispensationRow): Dispensation {
   return {
     id: d.id,
     prescription_id: d.prescription_id,
-    dispensed_by: d.dispensed_by,
-    dispensed_at: d.dispensed_at,
-    lines: d.lines.map((l) => {
+    invoice: { id: d.invoice_id, number: inv?.number ?? "", total: inv?.total ?? "0.00" },
+    items: d.lines.map((l) => {
       const b = byId(db.batches, l.batch_id);
       return {
         prescription_item_id: l.prescription_item_id,
         medicine: medicineRef(l.medicine_id),
-        batch: { id: l.batch_id, batch_number: b?.batch_number ?? "", expiry_date: b?.expiry_date ?? "" },
+        batch_number: b?.batch_number ?? "",
+        expiry_date: b?.expiry_date ?? "",
         quantity: l.quantity,
       };
     }),
-    invoice: { id: d.invoice_id, number: inv?.number ?? "", total: inv?.total ?? "0.00", currency: CURRENCY },
+    dispensed_by: d.dispensed_by,
+    dispensed_at: d.dispensed_at,
   };
 }
 
+/** As the backend: remaining is prescribed minus dispensed, even after a cancellation. */
 export function dispensingStatusView(rx: PrescriptionRow): DispensingStatus {
   return {
     prescription_id: rx.id,
-    status: rx.status,
-    items: rx.items.map((i) => {
+    prescription_status: rx.status,
+    lines: rx.items.map((i, position) => {
       const dispensed = dispensedSoFar(i.id);
       return {
         prescription_item_id: i.id,
+        position,
         medicine: medicineRef(i.medicine_id),
         prescribed: i.quantity,
         dispensed,
-        remaining: rx.status === "cancelled" ? 0 : Math.max(0, i.quantity - dispensed),
+        remaining: i.quantity - dispensed,
       };
     }),
     dispensations: db.dispensations

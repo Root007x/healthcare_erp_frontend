@@ -609,31 +609,50 @@ export interface StockMovement {
   recorded_at: Instant;
 }
 
+/** One prescription line at the counter (backend `DispensingLineStatus`). */
+export interface DispensingLineStatus {
+  prescription_item_id: Uuid;
+  /** Order on the prescription, from 0. */
+  position: number;
+  medicine: MedicineRef;
+  prescribed: number;
+  dispensed: number;
+  remaining: number;
+}
+
+/** What one handover took from one batch (backend `DispensedFromBatch`). No batch id. */
+export interface DispensedFromBatch {
+  prescription_item_id: Uuid;
+  medicine: MedicineRef;
+  batch_number: string;
+  expiry_date: Day;
+  quantity: number;
+}
+
+/** The invoice raised for a handover. It carries no currency: use `config.currency`. */
+export interface InvoiceReference {
+  id: Uuid;
+  number: string;
+  total: Money;
+}
+
+/** `GET /prescriptions/{id}/dispensing` (backend `DispensingStatus`). */
 export interface DispensingStatus {
   prescription_id: Uuid;
-  status: PrescriptionStatus;
-  items: {
-    prescription_item_id: Uuid;
-    medicine: MedicineRef;
-    prescribed: number;
-    dispensed: number;
-    remaining: number;
-  }[];
+  prescription_status: PrescriptionStatus;
+  lines: DispensingLineStatus[];
   dispensations: Dispensation[];
 }
 
+/** One handover (backend `DispensationPublic`), also the 201 of `POST .../dispense`. */
 export interface Dispensation {
   id: Uuid;
   prescription_id: Uuid;
+  /** Raised for exactly what was handed over. */
+  invoice: InvoiceReference;
+  items: DispensedFromBatch[];
   dispensed_by: PersonRef;
   dispensed_at: Instant;
-  lines: {
-    prescription_item_id: Uuid;
-    medicine: MedicineRef;
-    batch: { id: Uuid; batch_number: string; expiry_date: Day };
-    quantity: number;
-  }[];
-  invoice: { id: Uuid; number: string; total: Money; currency?: string };
 }
 
 /* ---------- Reports, dashboard, audit ---------- */

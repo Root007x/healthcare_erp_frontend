@@ -198,11 +198,11 @@ function PrescriptionView() {
                           </TD>
                           <TD>
                             <ul>
-                              {d.lines.map((l, i) => (
+                              {d.items.map((l, i) => (
                                 <li key={i}>
                                   {l.medicine.name} <span className="tabular">x {l.quantity}</span>{" "}
                                   <span className="text-ink-3">
-                                    batch <Ident>{l.batch.batch_number}</Ident>
+                                    batch <Ident>{l.batch_number}</Ident>
                                   </span>
                                 </li>
                               ))}

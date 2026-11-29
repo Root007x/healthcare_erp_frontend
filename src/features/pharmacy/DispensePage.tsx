@@ -35,6 +35,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { config } from "@/config";
 import { cn } from "@/lib/cn";
 import { routeLabel } from "@/lib/labels";
 import { dispense, invalidateAfterDispense, pharmacyKeys, type DispenseLine } from "./api";
@@ -99,7 +100,7 @@ function Dispense() {
   const status = statusQuery.data;
   if (!rx || !status) return <LoadingBlock label="Opening the prescription" />;
 
-  const cancelled = rx.status === "cancelled" || status.status === "cancelled";
+  const cancelled = rx.status === "cancelled" || status.prescription_status === "cancelled";
 
   /** The handover may or may not have happened: reload what's recorded, never resend (guide 9.3). */
   const checkAfterNetworkError = async (known: Set<string>) => {
@@ -159,7 +160,7 @@ function Dispense() {
 
         <DispenseForm
           // Remount with fresh defaults whenever what remains changes (after a handover or reload).
-          key={status.items.map((i) => `${i.prescription_item_id}:${i.remaining}`).join("|") + (cancelled ? ":x" : "")}
+          key={status.lines.map((i) => `${i.prescription_item_id}:${i.remaining}`).join("|") + (cancelled ? ":x" : "")}
           prescriptionId={id}
           rx={rx}
           status={status}
@@ -304,9 +305,9 @@ function DispenseForm({
   onNetworkError: (known: Set<string>) => void;
 }) {
   const qc = useQueryClient();
-  const byItem = new Map(status.items.map((i) => [i.prescription_item_id, i]));
+  const byItem = new Map(status.lines.map((i) => [i.prescription_item_id, i]));
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(status.items.map((i) => [i.prescription_item_id, String(i.remaining)])),
+    Object.fromEntries(status.lines.map((i) => [i.prescription_item_id, String(i.remaining)])),
   );
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -324,12 +325,12 @@ function DispenseForm({
     return undefined;
   };
 
-  const lines: DispenseLine[] = status.items
+  const lines: DispenseLine[] = status.lines
     .map((s) => ({ prescription_item_id: s.prescription_item_id, quantity: Number((values[s.prescription_item_id] ?? "").trim() || 0) }))
     .filter((l) => Number.isFinite(l.quantity) && l.quantity > 0);
-  const invalid = status.items.some((s) => lineError(s.prescription_item_id));
+  const invalid = status.lines.some((s) => lineError(s.prescription_item_id));
   const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
-  const allDone = status.items.every((s) => s.remaining === 0);
+  const allDone = status.lines.every((s) => s.remaining === 0);
 
   const submit = async () => {
     if (busyRef.current || readOnly) return;
@@ -366,7 +367,7 @@ function DispenseForm({
   };
 
   const setAll = (fn: (remaining: number) => number) =>
-    setValues(Object.fromEntries(status.items.map((i) => [i.prescription_item_id, String(fn(i.remaining))])));
+    setValues(Object.fromEntries(status.lines.map((i) => [i.prescription_item_id, String(fn(i.remaining))])));
 
   return (
     <Section
@@ -514,7 +515,7 @@ function DispenseResult({
   onDone: () => void;
 }) {
   const { can } = useAuth();
-  const units = result.lines.reduce((s, l) => s + l.quantity, 0);
+  const units = result.items.reduce((s, l) => s + l.quantity, 0);
   return (
     <section className="rounded-lg border border-scrub/40 bg-surface px-4 py-4 sm:px-5" aria-labelledby="dispense-result">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -544,7 +545,7 @@ function DispenseResult({
         }
       >
         Invoice <Ident copy>{result.invoice.number}</Ident> for{" "}
-        <MoneyText amount={result.invoice.total} currency={result.invoice.currency} strong className="text-ink" /> was
+        <MoneyText amount={result.invoice.total} currency={config.currency} strong className="text-ink" /> was
         issued for exactly what was handed over.
       </Notice>
 
@@ -566,18 +567,17 @@ function HandoverLines({ dispensation }: { dispensation: Dispensation }) {
           </tr>
         </THead>
         <TBody>
-          {dispensation.lines.map((l, i) => (
-            <TR key={`${l.batch.id}-${l.prescription_item_id}-${i}`}>
+          {dispensation.items.map((l, i) => (
+            <TR key={`${l.batch_number}-${l.prescription_item_id}-${i}`}>
               <TD>
                 <MedicineName medicine={l.medicine} generic={false} />
               </TD>
               <TD>
-                <Link href={`/pharmacy/batches/${l.batch.id}`} className="hover:underline">
-                  <Ident>{l.batch.batch_number}</Ident>
-                </Link>
+                {/* The handover names the batch but not its id, so there is nothing to link to. */}
+                <Ident>{l.batch_number}</Ident>
               </TD>
               <TD>
-                <DayText day={l.batch.expiry_date} />
+                <DayText day={l.expiry_date} />
               </TD>
               <TD align="right">{qty(l.quantity)}</TD>
             </TR>
@@ -595,7 +595,7 @@ function HandoverLines({ dispensation }: { dispensation: Dispensation }) {
 
 function hasSplit(d: Dispensation) {
   const seen = new Set<string>();
-  for (const l of d.lines) {
+  for (const l of d.items) {
     if (seen.has(l.prescription_item_id)) return true;
     seen.add(l.prescription_item_id);
   }
@@ -632,7 +632,7 @@ function EarlierHandovers({ status, excludeId }: { status: DispensingStatus; exc
                 ) : (
                   <Ident>{d.invoice.number}</Ident>
                 )}
-                <MoneyText amount={d.invoice.total} currency={d.invoice.currency} />
+                <MoneyText amount={d.invoice.total} currency={config.currency} />
               </p>
             </div>
             <HandoverLines dispensation={d} />

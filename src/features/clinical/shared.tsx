@@ -196,7 +196,7 @@ export function DispensingTable({ status }: { status: DispensingStatus }) {
         </tr>
       </THead>
       <TBody>
-        {status.items.map((it) => (
+        {status.lines.map((it) => (
           <TR key={it.prescription_item_id}>
             <TD>{medicineLabel(it.medicine)}</TD>
             <TD align="right">{it.prescribed}</TD>
@@ -216,7 +216,7 @@ function DispensingInline({ prescriptionId }: { prescriptionId: string }) {
   if (isForbidden(error)) return null;
   if (error) return <ErrorNotice compact error={error} />;
   if (!data) return <LoadingBlock label="Checking what was dispensed" className="py-4" />;
-  const any = data.items.some((i) => i.dispensed > 0);
+  const any = data.lines.some((i) => i.dispensed > 0);
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-ink">
