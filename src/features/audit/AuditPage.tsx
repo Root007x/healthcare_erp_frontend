@@ -428,7 +428,7 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
                         onChange(p.id);
                         setText("");
                       }}
-                      className="flex w-full items-baseline gap-2 rounded px-2.5 py-1.5 text-left text-sm hover:bg-paper-2 focus-visible:bg-paper-2"
+                      className="flex w-full items-baseline gap-2 rounded px-2.5 py-1.5 text-left text-sm hover:bg-scrub-soft focus-visible:bg-scrub-soft focus-visible:shadow-[inset_3px_0_0_var(--color-scrub)] focus-visible:outline-none"
                     >
                       <Ident>{p.patient_number}</Ident>
                       <span className="min-w-0 truncate">{p.full_name}</span>

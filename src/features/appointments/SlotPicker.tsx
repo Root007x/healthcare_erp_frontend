@@ -32,7 +32,7 @@ export function DayPicker({
               "h-10 rounded-md border px-3 text-sm font-semibold tabular transition-colors",
               value === d
                 ? "border-scrub bg-scrub text-white"
-                : "border-rule-strong bg-surface text-ink hover:border-ink-3",
+                : "border-control bg-surface text-ink hover:border-ink-3",
             )}
           >
             {i === 0 ? "Today" : i === 1 ? "Tomorrow" : formatWeekdayDay(d)}
@@ -122,7 +122,7 @@ export function SlotPicker({
                       "h-10 min-w-[4.5rem] rounded-md border px-3 text-sm font-semibold tabular transition-colors",
                       same(s)
                         ? "border-scrub bg-scrub text-white"
-                        : "border-rule-strong bg-surface text-ink hover:border-ink-3",
+                        : "border-control bg-surface text-ink hover:border-ink-3",
                     )}
                   >
                     {formatTime(s.start_at)}
