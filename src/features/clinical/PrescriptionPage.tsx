@@ -24,7 +24,8 @@ import {
   TR,
 } from "@/components/ui";
 import { config } from "@/config";
-import { isForbidden, useDispensingStatus, usePrescription } from "./api";
+import { useDispensingStatus, usePrescription } from "@/api/prescriptions";
+import { isForbidden } from "./api";
 import {
   CancelPrescriptionDialog,
   DispensingTable,

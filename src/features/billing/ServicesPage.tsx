@@ -48,7 +48,7 @@ import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { options, serviceCategoryLabel } from "@/lib/labels";
 import { normaliseAmount } from "@/lib/money";
 import { billingKeys, useServices } from "./api";
-import { moneyField } from "./components";
+import { moneyField } from "./moneyFields";
 
 const LIMIT = 50;
 const CATEGORIES = options(serviceCategoryLabel);

@@ -22,7 +22,8 @@ import {
 import { useOffset, useSearchParamState } from "@/lib/hooks";
 import { isValidDay } from "@/lib/time";
 import { useBillingPatient, useInvoices } from "./api";
-import { InvoiceTable, PatientPicker } from "./components";
+import { BillingPatientPicker } from "./BillingPatientPicker";
+import { InvoiceTable } from "./InvoiceTable";
 
 const LIMIT = 50;
 const validDay = (v: string) => (isValidDay(v) ? v : undefined);
@@ -141,7 +142,7 @@ function Invoices() {
 
       {picking && !patientId && (
         <div className="mb-5">
-          <PatientPicker
+          <BillingPatientPicker
             autoFocus
             label="Find a patient to filter by"
             onPick={(p) => {

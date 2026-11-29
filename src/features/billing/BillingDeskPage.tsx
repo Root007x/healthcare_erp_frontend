@@ -18,7 +18,9 @@ import {
 } from "@/components/ui";
 import { useHospitalToday, useOffset, useSearchParamState } from "@/lib/hooks";
 import { useBillingPatient, useInvoices } from "./api";
-import { BalanceSummary, InvoiceTable, PatientPicker } from "./components";
+import { BalanceSummary } from "./BalanceSummary";
+import { BillingPatientPicker } from "./BillingPatientPicker";
+import { InvoiceTable } from "./InvoiceTable";
 
 const LIMIT = 25;
 
@@ -44,7 +46,7 @@ function Desk() {
         {patientId ? (
           <SelectedPatient patientId={patientId} onChange={() => setPatientId(null)} />
         ) : (
-          <PatientPicker autoFocus onPick={(p) => setPatientId(p.id)} />
+          <BillingPatientPicker autoFocus onPick={(p) => setPatientId(p.id)} />
         )}
       </Section>
 

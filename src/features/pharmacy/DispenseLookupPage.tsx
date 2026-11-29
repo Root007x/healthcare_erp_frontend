@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { usePatientPrescriptionList } from "@/api/prescriptions";
 import type { Patient, Prescription } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -27,7 +28,6 @@ import {
 } from "@/components/ui";
 import { useDebounced } from "@/lib/hooks";
 import { usePatientSearch } from "@/features/patients/api";
-import { usePatientPrescriptions } from "./api";
 import { parsePrescriptionId } from "./shared";
 
 export function DispenseLookupPage() {
@@ -208,8 +208,11 @@ function PatientPrescriptions({
   onBack: () => void;
   onOpen: (rx: Prescription) => void;
 }) {
-  const { data, error, isPending, refetch } = usePatientPrescriptions(patient.id);
-  const active = (data ?? [])
+  const { data, error, isPending, isPlaceholderData, refetch } = usePatientPrescriptionList(patient.id);
+  // The shared list keeps the previous patient's rows while the next loads: never show
+  // them under this patient's name.
+  const loading = isPending || isPlaceholderData;
+  const active = (loading ? [] : (data ?? []))
     .filter((rx) => rx.status === "active")
     .sort((a, b) => b.issued_at.localeCompare(a.issued_at));
 
@@ -225,7 +228,7 @@ function PatientPrescriptions({
       </div>
       {error ? (
         <ErrorNotice error={error} onRetry={() => refetch()} />
-      ) : isPending ? (
+      ) : loading ? (
         <LoadingBlock label="Loading prescriptions" />
       ) : active.length === 0 ? (
         <EmptyState title="No active prescriptions">Cancelled prescriptions can&apos;t be dispensed.</EmptyState>

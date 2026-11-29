@@ -1,12 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, FileText, UserPlus } from "lucide-react";
-import { toast } from "sonner";
-import { api, isApiError } from "@/api/client";
-import type { Appointment, Queue } from "@/api/types";
+import { ChevronDown, UserPlus } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   AppointmentStatusMark,
@@ -27,69 +22,20 @@ import {
 } from "@/components/ui";
 import { useHospitalToday, useNow } from "@/lib/hooks";
 import { formatTime } from "@/lib/time";
-import { invalidateFrontDesk, useAppointments } from "@/features/appointments/api";
-import {
-  apiErrorToast,
-  appointmentPermits,
-  CancelAppointmentDialog,
-  PatientCell,
-  RowActions,
-  useAppointmentAction,
-  type ActionContext,
-} from "@/features/appointments/actions";
+import { useAppointments } from "@/features/appointments/api";
+import { PatientCell, RowActions, useAppointmentDialogs } from "@/features/appointments/actions";
+import { appointmentPermits, type ActionContext } from "@/features/appointments/permits";
+import { useAppointmentAction } from "@/features/appointments/useAppointmentAction";
 import { useQueue } from "./api";
+import { NowServing } from "./NowServing";
+import { byNumber, waitedSince } from "./order";
+import { useQueueAnnouncer } from "./useQueueAnnouncer";
 
 const TO_ARRIVE_POLL_MS = 45_000;
 
 type Mode = "desk" | "doctor";
 
-/** "12 min", "1 h 05 min" since an instant. */
-function waitedSince(iso: string | null | undefined, now: Date): string | null {
-  if (!iso) return null;
-  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000));
-  if (minutes < 1) return "under a minute";
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  return `${h} h ${String(minutes % 60).padStart(2, "0")} min`;
-}
-
-function byNumber(a: Appointment, b: Appointment) {
-  return (a.queue_number ?? Number.MAX_SAFE_INTEGER) - (b.queue_number ?? Number.MAX_SAFE_INTEGER);
-}
-
-/**
- * Polite announcements for screen reader users when the queue changes under them:
- * who was called in, who joined. Written straight into the live region.
- */
-function useQueueAnnouncer(data: Queue | undefined) {
-  const liveRef = useRef<HTMLDivElement>(null);
-  const prev = useRef<Queue | null>(null);
-  useEffect(() => {
-    if (!data) return;
-    const before = prev.current;
-    prev.current = data;
-    if (!before || before.doctor.id !== data.doctor.id || before.date !== data.date) return;
-    const parts: string[] = [];
-    const cur = data.in_consultation;
-    if (cur && cur.id !== before.in_consultation?.id) {
-      parts.push(`Queue number ${cur.queue_number}, ${cur.patient.full_name}, is now with the doctor.`);
-    } else if (!cur && before.in_consultation) {
-      parts.push("Nobody is with the doctor now.");
-    }
-    const had = new Set(before.waiting.map((w) => w.id));
-    const joined = data.waiting.filter((w) => !had.has(w.id)).sort(byNumber);
-    if (joined.length === 1) parts.push(`Queue number ${joined[0].queue_number} joined the queue.`);
-    else if (joined.length > 1) parts.push(`${joined.length} patients joined the queue.`);
-    if (parts.length && liveRef.current) {
-      parts.push(`${data.waiting.length} waiting.`);
-      liveRef.current.textContent = parts.join(" ");
-    }
-  }, [data]);
-  return liveRef;
-}
-
 export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode }) {
-  const qc = useQueryClient();
   const { can, canAny, doctorId: myDoctorId } = useAuth();
   const queue = useQueue(doctorId);
   const today = useHospitalToday(queue.data?.date);
@@ -100,8 +46,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
   const ctx: ActionContext = { today, now, canManage, doctorId: myDoctorId };
 
   const actions = useAppointmentAction();
-  const [cancelling, setCancelling] = useState<Appointment | null>(null);
-  const [nextBusy, setNextBusy] = useState(false);
+  const { ask, dialogs } = useAppointmentDialogs(actions);
   const liveRef = useQueueAnnouncer(queue.data);
 
   const queueDate = queue.data?.date;
@@ -128,23 +73,6 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
     ? `Queue number ${current.queue_number} is still with the doctor. Complete that visit first.`
     : null;
   const nextReason = callBlocked ?? (waiting.length === 0 ? "Nobody is waiting." : null);
-
-  const callNext = async () => {
-    setNextBusy(true);
-    try {
-      const a = await api.post<Appointment>(`/doctors/${doctorId}/queue/next`);
-      toast.success(
-        a.queue_number != null ? `Called in number ${a.queue_number}, ${a.patient.full_name}` : `Called in ${a.patient.full_name}`,
-      );
-    } catch (err) {
-      if (isApiError(err) && err.status === 404) toast(err.detail);
-      else apiErrorToast(err);
-    } finally {
-      setNextBusy(false);
-      // After every queue action, and after any 409, refetch (guide 3.4).
-      void invalidateFrontDesk(qc);
-    }
-  };
 
   const counts = [
     `${waiting.length} waiting`,
@@ -218,8 +146,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                 variant={mode === "doctor" && !current ? "primary" : "secondary"}
                 size={mode === "doctor" ? "lg" : "md"}
                 disabled={!!nextReason}
-                loading={nextBusy}
-                onClick={callNext}
+                loading={actions.isBusy(doctorId, "next")}
+                onClick={() => void actions.callNext(doctorId)}
               >
                 Call next patient
               </Button>
@@ -235,6 +163,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
         canComplete={current ? appointmentPermits(current, ctx).complete.show : false}
         canOpenConsultation={canAny("consultations:read", "consultations:write")}
         actions={actions}
+        // One step, as before the extraction: no confirmation, focus stays put.
+        onComplete={(a) => actions.fire(a, "complete")}
       />
 
       <section aria-labelledby="waiting-heading">
@@ -252,6 +182,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
               return (
                 <li
                   key={a.id}
+                  data-appt-row={a.id}
                   className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:px-5"
                 >
                   <span className="text-4xl font-extrabold leading-none tabular-nums text-ink sm:text-5xl">
@@ -279,7 +210,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                       appointment={a}
                       permits={appointmentPermits(a, ctx)}
                       actions={actions}
-                      onCancel={setCancelling}
+                      ask={ask}
                       callBlockedReason={callBlocked}
                     />
                   </div>
@@ -318,7 +249,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                 {[...arriving]
                   .sort((x, y) => Date.parse(x.start_at ?? "") - Date.parse(y.start_at ?? ""))
                   .map((a) => (
-                    <TR key={a.id}>
+                    <TR key={a.id} data-appt-row={a.id}>
                       <TD className="tabular whitespace-nowrap">{formatTime(a.start_at)}</TD>
                       <TD>
                         <PatientCell a={a} />
@@ -329,7 +260,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                           appointment={a}
                           permits={appointmentPermits(a, ctx)}
                           actions={actions}
-                          onCancel={setCancelling}
+                          ask={ask}
                         />
                       </TD>
                     </TR>
@@ -375,82 +306,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
         )}
       </details>
 
-      <CancelAppointmentDialog appointment={cancelling} onClose={() => setCancelling(null)} run={actions.run} />
+      {dialogs}
     </div>
   );
 }
 
-function NowServing({
-  current,
-  mode,
-  waitingCount,
-  canComplete,
-  canOpenConsultation,
-  actions,
-}: {
-  current: Appointment | null;
-  mode: Mode;
-  waitingCount: number;
-  canComplete: boolean;
-  canOpenConsultation: boolean;
-  actions: ReturnType<typeof useAppointmentAction>;
-}) {
-  return (
-    <section aria-labelledby="now-heading" className="rounded-lg border border-rule bg-surface px-4 py-5 sm:px-6">
-      <h2 id="now-heading" className="text-sm font-semibold text-ink-2">
-        With the doctor now
-      </h2>
-      {current ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-4">
-          {/* Keyed by appointment so the highlighter sweeps once per newly called patient. */}
-          <p
-            key={current.id}
-            className="marker-sweep inline-block rounded-sm px-3 py-1.5 text-6xl font-extrabold leading-none tabular-nums text-ink sm:text-7xl"
-          >
-            <span className="sr-only">Queue number </span>
-            {current.queue_number ?? "–"}
-          </p>
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="text-xl font-bold">
-              <Link href={`/appointments/${current.id}`} className="hover:underline">
-                {current.patient.full_name}
-              </Link>
-            </p>
-            <p className="text-sm text-ink-2">
-              <Ident>{current.patient.patient_number}</Ident>
-              {current.called_at && <span className="tabular">, called in at {formatTime(current.called_at)}</span>}
-            </p>
-            {current.reason_for_visit && mode === "doctor" && (
-              <p className="mt-1 text-sm text-ink-2">{current.reason_for_visit}</p>
-            )}
-          </div>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            {mode === "doctor" && canOpenConsultation && (
-              <ButtonLink
-                href={`/appointments/${current.id}/consultation`}
-                variant="primary"
-                icon={<FileText className="size-4" aria-hidden />}
-              >
-                Open consultation
-              </ButtonLink>
-            )}
-            {canComplete && (
-              <Button
-                disabled={actions.isBusy(current.id)}
-                loading={actions.isBusy(current.id, "complete")}
-                onClick={() => actions.fire(current, "complete")}
-              >
-                Complete visit
-              </Button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <p className="mt-2 text-ink-2">
-          Nobody is with the doctor.
-          {waitingCount > 0 ? " Call the next patient when ready." : ""}
-        </p>
-      )}
-    </section>
-  );
-}

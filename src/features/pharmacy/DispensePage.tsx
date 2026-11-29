@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RotateCw } from "lucide-react";
 import { isApiError } from "@/api/client";
+import { fetchDispensingStatus, prescriptionKeys, useDispensingStatus, usePrescription } from "@/api/prescriptions";
 import type { Dispensation, DispensingStatus, Prescription } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -34,15 +35,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { routeLabel } from "@/lib/labels";
-import {
-  dispense,
-  fetchDispensing,
-  invalidateAfterDispense,
-  pharmacyKeys,
-  useDispensing,
-  usePrescription,
-  type DispenseLine,
-} from "./api";
+import { dispense, invalidateAfterDispense, pharmacyKeys, type DispenseLine } from "./api";
 import { MedicineName, parsePrescriptionId, qty } from "./shared";
 
 const MAX_LINES = 30;
@@ -63,7 +56,7 @@ function Dispense() {
   const id = parsePrescriptionId(params.prescriptionId ?? "");
   const qc = useQueryClient();
   const rxQuery = usePrescription(id ?? undefined);
-  const statusQuery = useDispensing(id ?? undefined);
+  const statusQuery = useDispensingStatus(id ?? undefined);
   const [result, setResult] = useState<Dispensation | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<Unconfirmed | null>(null);
   // Kept here, not in the form: the form remounts when a reload changes what remains.
@@ -113,8 +106,8 @@ function Dispense() {
     setFormError(null);
     try {
       const fresh = await qc.fetchQuery({
-        queryKey: pharmacyKeys.dispensing(id),
-        queryFn: ({ signal }) => fetchDispensing(id, signal),
+        queryKey: prescriptionKeys.dispensing(id),
+        queryFn: ({ signal }) => fetchDispensingStatus(id, signal),
         staleTime: 0,
       });
       const added = (fresh.dispensations ?? [])
@@ -129,7 +122,7 @@ function Dispense() {
     } catch {
       setUnconfirmed("failed");
     } finally {
-      invalidateAfterDispense(qc);
+      invalidateAfterDispense(qc, { id, patientId: rx.patient.id });
     }
   };
 
@@ -351,7 +344,7 @@ function DispenseForm({
     try {
       const result = await dispense(prescriptionId, lines);
       setError(null);
-      invalidateAfterDispense(qc);
+      invalidateAfterDispense(qc, { id: prescriptionId, patientId: rx.patient.id });
       onDispensed(result);
     } catch (err) {
       if (isApiError(err) && err.networkError) {
@@ -361,7 +354,7 @@ function DispenseForm({
       // 400 (cancelled, no price, too many) and 409 (stock): nothing was dispensed or billed.
       setError(err);
       if (isApiError(err) && (err.status === 409 || err.status === 400)) {
-        void qc.invalidateQueries({ queryKey: pharmacyKeys.dispensing(prescriptionId) });
+        void qc.invalidateQueries({ queryKey: prescriptionKeys.dispensing(prescriptionId) });
         void qc.invalidateQueries({ queryKey: pharmacyKeys.stock() });
       }
     } finally {
