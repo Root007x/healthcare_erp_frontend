@@ -13,7 +13,7 @@ import { config } from "@/config";
 import { cn } from "@/lib/cn";
 import { useHospitalZone, useMounted, useNow } from "@/lib/hooks";
 import { hospitalClock, zoneShortName } from "@/lib/time";
-import { LoadingBlock, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner } from "@/components/ui";
+import { LoadingBlock, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner, controlClass } from "@/components/ui";
 import { visibleNav } from "./nav";
 
 function Brand() {
@@ -133,13 +133,10 @@ function PatientJump() {
         spellCheck={false}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "patient-jump-error" : undefined}
-        className={cn(
-          "h-9 w-full rounded-md border bg-surface px-3 pr-8 font-mono text-sm placeholder:font-sans placeholder:text-ink-3",
-          "hover:border-ink-3 focus:outline-none focus:ring-1",
-          error ? "border-alert focus:border-alert focus:ring-alert" : "border-control focus:border-scrub focus:ring-scrub",
-        )}
+        // The shared control look (boundary, focus, invalid), at the controls' 40px height.
+        className={cn(controlClass, "h-10 pr-8 font-mono text-sm placeholder:font-sans")}
       />
-      {busy && <Spinner className="absolute right-2.5 top-2.5 size-4 text-ink-3" />}
+      {busy && <Spinner className="absolute right-2.5 top-3 size-4 text-ink-3" />}
       {error && (
         <p
           id="patient-jump-error"

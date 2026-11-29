@@ -103,7 +103,7 @@ export function MedicinePicker({
         renderItem={(m) => (
           <span className="block text-sm">
             <span className="font-semibold">{medicineLabel(m)}</span>
-            {m.generic_name && <span className="block text-xs text-ink-2">{m.generic_name}</span>}
+            {m.generic_name && <span className="block text-sm text-ink-2">{m.generic_name}</span>}
           </span>
         )}
         inputRef={(el) => {

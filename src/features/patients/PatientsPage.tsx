@@ -99,7 +99,7 @@ function PatientSearch() {
                 <TH>Number</TH>
                 <TH>Name</TH>
                 <TH>Sex</TH>
-                <TH>Age</TH>
+                <TH align="right">Age</TH>
                 <TH>Born</TH>
                 <TH>Phone</TH>
               </tr>
@@ -116,7 +116,7 @@ function PatientSearch() {
                     </Link>
                   </TD>
                   <TD>{sexLabel[p.sex]}</TD>
-                  <TD className="tabular">{p.age ?? "–"}</TD>
+                  <TD align="right">{p.age ?? "–"}</TD>
                   <TD>
                     <DayText day={p.date_of_birth} />
                     {p.dob_is_estimated && <span className="ml-1 text-xs text-ink-3">est.</span>}

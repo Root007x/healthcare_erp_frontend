@@ -94,12 +94,14 @@ function ReasonField({
   value,
   onChange,
   hint,
+  hideLabel,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   hint?: string;
+  hideLabel?: boolean;
 }) {
   const length = value.trim().length;
   const error = length > TEXT_MAX ? `Keep it under ${TEXT_MAX} characters.` : undefined;
@@ -108,6 +110,7 @@ function ReasonField({
       label={label}
       htmlFor={id}
       optional
+      hideLabel={hideLabel}
       error={error}
       hint={`${hint ? `${hint} ` : ""}${length} of ${TEXT_MAX} characters.`}
     >
@@ -298,8 +301,8 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
           </Section>
         )}
 
-        <Section title="Reason for visit">
-          <ReasonField id="reason_for_visit" label="Reason for visit" value={reason} onChange={setReason} />
+        <Section title="Reason for visit" description="Optional.">
+          <ReasonField id="reason_for_visit" label="Reason for visit" value={reason} onChange={setReason} hideLabel />
         </Section>
 
         <SubmitError
@@ -434,8 +437,8 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
           )}
         </Section>
 
-        <Section title="Reason for visit">
-          <ReasonField id="walkin_reason" label="Reason for visit" value={reason} onChange={setReason} />
+        <Section title="Reason for visit" description="Optional.">
+          <ReasonField id="walkin_reason" label="Reason for visit" value={reason} onChange={setReason} hideLabel />
         </Section>
 
         <SubmitError

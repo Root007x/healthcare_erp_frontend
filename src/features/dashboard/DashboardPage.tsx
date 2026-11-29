@@ -57,7 +57,7 @@ function DaySheet() {
   const showAppointments = can("appointments:read");
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.01em] text-ink">
@@ -158,7 +158,7 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
         <div
           role="img"
           aria-label={`Appointments today by status: ${summary}.`}
-          className="flex h-7 w-full gap-[2px]"
+          className="flex h-7 w-full gap-0.5"
         >
           {present.map((p) => {
             // Usable width after the 2px gaps between blocks.
@@ -169,7 +169,7 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
             return (
               <div
                 key={p.status}
-                className={cn("flex min-w-[3px] items-center rounded-[4px]", fits && "px-1.5", tone.fill, tone.text)}
+                className={cn("flex min-w-[3px] items-center rounded-sm", fits && "px-1.5", tone.fill, tone.text)}
                 style={{ flexGrow: p.count, flexBasis: 0 }}
                 title={`${appointmentStatusLabel[p.status]}: ${text} (${share(p.count)}%)`}
               >

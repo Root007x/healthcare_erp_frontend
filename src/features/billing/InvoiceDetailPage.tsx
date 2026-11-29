@@ -450,7 +450,7 @@ function PrintableInvoice({ inv }: { inv: Invoice }) {
         </thead>
         <tbody>
           {inv.items.map((l) => (
-            <tr key={l.position} className="border-b border-[#bbb] align-top">
+            <tr key={l.position} className="border-b border-rule-strong align-top">
               <td className="py-1 pr-2">{l.description}</td>
               <td className="py-1 pl-2 text-right">
                 <MoneyText amount={l.unit_price} currency={inv.currency} />
@@ -513,7 +513,7 @@ function PrintableInvoice({ inv }: { inv: Invoice }) {
         </div>
       )}
 
-      <p className="mt-6 border-t border-[#bbb] pt-1 text-[8pt]">
+      <p className="mt-6 border-t border-rule-strong pt-1 text-[8pt]">
         Issued by {inv.issued_by?.full_name || "the billing desk"}. Printed {formatDateTime(new Date().toISOString())}.
       </p>
     </div>

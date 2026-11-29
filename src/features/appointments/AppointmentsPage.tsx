@@ -203,7 +203,7 @@ function AppointmentsList() {
                     <TD className="tabular whitespace-nowrap">
                       {a.start_at ? formatTime(a.start_at) : <span className="text-ink-2">Walk-in</span>}
                     </TD>
-                    <TD className="tabular font-semibold">{a.queue_number ?? <span className="text-ink-3">–</span>}</TD>
+                    <TD className="tabular font-bold">{a.queue_number ?? <span className="text-ink-3">–</span>}</TD>
                     <TD>
                       <PatientCell a={a} />
                     </TD>

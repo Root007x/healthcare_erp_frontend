@@ -191,11 +191,10 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                     {a.queue_number ?? "–"}
                   </span>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <PatientIdentity patient={a.patient} href={`/appointments/${a.id}`} copy={false} />
-                      {i === 0 && <span className="text-xs text-ink-3">Next</span>}
-                    </div>
+                    <PatientIdentity patient={a.patient} href={`/appointments/${a.id}`} copy={false} />
                     <p className="tabular text-sm text-ink-2">
+                      {/* "Next" leads the booking line: beside a two-line identity it floated free. */}
+                      {i === 0 && <span className="font-semibold text-ink">Next · </span>}
                       {a.kind === "walk_in" || !a.start_at ? "Walk-in" : `Booked for ${formatTime(a.start_at)}`}
                     </p>
                   </div>
@@ -285,7 +284,7 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                   <span className="sr-only">Queue number </span>
                   {a.queue_number ?? "–"}
                 </span>
-                <Link href={`/appointments/${a.id}`} className="min-w-0 truncate hover:underline">
+                <Link href={`/appointments/${a.id}`} className="min-w-0 break-words hover:underline">
                   {a.patient.full_name}
                 </Link>
                 <span className="col-start-2 sm:col-start-auto">

@@ -165,7 +165,7 @@ function AuditLog() {
           {can("users:read") ? (
             <ActorPicker value={draft.actor_id} onChange={(v) => set("actor_id", v)} error={errors.actor_id} />
           ) : (
-            <Field label="Who (account id)" htmlFor="f-actor" error={errors.actor_id} optional>
+            <Field label="Who (account id)" htmlFor="f-actor" error={errors.actor_id}>
               <Input
                 {...fieldAria("f-actor", errors.actor_id)}
                 value={draft.actor_id}
@@ -180,7 +180,7 @@ function AuditLog() {
           {can("patients:read") ? (
             <PatientPicker value={draft.patient_id} onChange={(v) => set("patient_id", v)} error={errors.patient_id} />
           ) : (
-            <Field label="Patient id" htmlFor="f-patient" error={errors.patient_id} optional>
+            <Field label="Patient id" htmlFor="f-patient" error={errors.patient_id}>
               <Input
                 {...fieldAria("f-patient", errors.patient_id)}
                 value={draft.patient_id}
@@ -192,7 +192,7 @@ function AuditLog() {
             </Field>
           )}
 
-          <Field label="Action" htmlFor="f-action" error={exactAction ? undefined : errors.action} optional>
+          <Field label="Action" htmlFor="f-action" error={exactAction ? undefined : errors.action}>
             <Select
               id="f-action"
               value={selectValue}
@@ -235,7 +235,7 @@ function AuditLog() {
             </Field>
           )}
 
-          <Field label="Resource type" htmlFor="f-rtype" error={errors.resource_type} hint="Like invoice, patient or batch" optional>
+          <Field label="Resource type" htmlFor="f-rtype" error={errors.resource_type} hint="Like invoice, patient or batch">
             <Input
               {...fieldAria("f-rtype", errors.resource_type, true)}
               value={draft.resource_type}
@@ -244,7 +244,7 @@ function AuditLog() {
               spellCheck={false}
             />
           </Field>
-          <Field label="Resource id" htmlFor="f-rid" error={errors.resource_id} optional>
+          <Field label="Resource id" htmlFor="f-rid" error={errors.resource_id}>
             <Input
               {...fieldAria("f-rid", errors.resource_id)}
               value={draft.resource_id}
@@ -254,7 +254,7 @@ function AuditLog() {
               className="font-mono text-sm"
             />
           </Field>
-          <Field label="From" htmlFor="f-from" error={errors.occurred_from} optional>
+          <Field label="From" htmlFor="f-from" error={errors.occurred_from}>
             <DateInput
               {...fieldAria("f-from", errors.occurred_from)}
               value={draft.occurred_from}
@@ -263,7 +263,7 @@ function AuditLog() {
               onChange={(e) => set("occurred_from", e.target.value)}
             />
           </Field>
-          <Field label="To" htmlFor="f-to" error={errors.occurred_to} optional>
+          <Field label="To" htmlFor="f-to" error={errors.occurred_to}>
             <DateInput
               {...fieldAria("f-to", errors.occurred_to)}
               value={draft.occurred_to}
@@ -290,7 +290,7 @@ function AuditLog() {
               Clear filters
             </Button>
           )}
-          <p className="text-xs text-ink-3">Days are hospital days, both ends included.</p>
+          <p className="text-xs text-ink-3">Every filter is optional. Days are hospital days, both ends included.</p>
         </div>
       </form>
 
@@ -324,7 +324,7 @@ function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: 
   const { data: users, isPending, error: loadError } = useAllUsers();
   if (loadError) {
     return (
-      <Field label="Who (account id)" htmlFor="f-actor" error={error} hint="The account list couldn't be loaded." optional>
+      <Field label="Who (account id)" htmlFor="f-actor" error={error} hint="The account list couldn't be loaded.">
         <Input
           {...fieldAria("f-actor", error, true)}
           value={value}
@@ -338,7 +338,7 @@ function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: 
   }
   const known = users?.some((u) => u.id === value);
   return (
-    <Field label="Who" htmlFor="f-actor" error={error} optional>
+    <Field label="Who" htmlFor="f-actor" error={error}>
       <Select
         {...fieldAria("f-actor", error)}
         value={value}
@@ -366,7 +366,7 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
 
   if (value) {
     return (
-      <Field label="Patient" htmlFor="f-patient" error={error} optional>
+      <Field label="Patient" htmlFor="f-patient" error={error}>
         <div className="flex h-10 items-center justify-between gap-2 rounded-md border border-rule-strong bg-surface px-3">
           <span className="min-w-0 truncate text-sm">
             {chosen.data ? (
@@ -394,7 +394,7 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
 
   const results = search.length >= 2 ? matches.data?.items ?? [] : [];
   return (
-    <Field label="Patient" htmlFor="f-patient" error={error} hint="Name, patient number or phone" optional>
+    <Field label="Patient" htmlFor="f-patient" error={error} hint="Name, patient number or phone">
       <div className="relative">
         <Input
           {...fieldAria("f-patient", error, true)}

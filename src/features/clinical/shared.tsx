@@ -174,7 +174,7 @@ export function PrescriptionItemsTable({ items }: { items: PrescriptionItem[] })
           <TR key={it.id}>
             <TD>
               <span className="font-semibold">{medicineLabel(it.medicine)}</span>
-              {it.medicine.generic_name && <span className="block text-xs text-ink-3">{it.medicine.generic_name}</span>}
+              {it.medicine.generic_name && <span className="block text-sm text-ink-2">{it.medicine.generic_name}</span>}
               {it.instructions && <span className="block text-sm text-ink-2">{it.instructions}</span>}
             </TD>
             <TD>{it.dose}</TD>

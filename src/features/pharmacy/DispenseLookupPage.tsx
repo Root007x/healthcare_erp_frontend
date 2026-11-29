@@ -80,7 +80,7 @@ function ByPrescriptionId() {
 
   return (
     <Section
-      title="Prescription id"
+      title="Open a prescription"
       description="The id is printed on the prescription, with a barcode or QR code. Scan it, type it, or paste the link."
     >
       <form

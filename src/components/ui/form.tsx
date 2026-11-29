@@ -147,6 +147,7 @@ export function Field({
   error,
   required,
   optional,
+  hideLabel,
   className,
   children,
 }: {
@@ -156,12 +157,17 @@ export function Field({
   error?: string;
   required?: boolean;
   optional?: boolean;
+  /** The label is still the field's name, but not shown: when a heading right above says the same. */
+  hideLabel?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline gap-1.5 text-sm font-semibold text-ink">
+      <label
+        htmlFor={htmlFor}
+        className={hideLabel ? "sr-only" : "mb-1.5 flex items-baseline gap-1.5 text-sm font-semibold text-ink"}
+      >
         {label}
         {required && <span className="sr-only"> (required)</span>}
         {optional && <span className="text-xs font-normal text-ink-3"> (optional)</span>}

@@ -265,7 +265,7 @@ function Expiring() {
   return (
     <>
       <form
-        className="mb-5 flex flex-wrap items-end gap-3"
+        className="mb-5 flex flex-wrap items-start gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           apply();
@@ -287,7 +287,8 @@ function Expiring() {
             onBlur={apply}
           />
         </Field>
-        <Button type="submit" className="mb-[1.375rem]">
+        {/* Top-aligned: level with the box under the label, whatever the hint wraps to. */}
+        <Button type="submit" className="mt-6.5">
           Show
         </Button>
       </form>
