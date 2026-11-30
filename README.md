@@ -5,7 +5,7 @@ pharmacy, administration, reports and audit. Built from `frontend-guide.md`, whi
 the API contract; `DESIGN.md` holds the design system and code conventions.
 
 Next.js 16 (App Router), React 19, TypeScript, TanStack Query, react-hook-form + zod,
-Radix primitives, Tailwind CSS 4.
+MUI (Material UI) with a Material 3-leaning theme (`src/theme/`).
 
 ## Running it
 
