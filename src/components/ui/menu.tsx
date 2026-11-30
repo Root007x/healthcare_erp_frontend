@@ -107,6 +107,8 @@ export function MenuItem({
           outline: "none",
         },
         "& svg": { flexShrink: 0 },
+        // "Not now" stays readable (DESIGN.md): muted text, no 38% fade.
+        "&.Mui-disabled": { opacity: 1, color: "text.muted" },
       }}
     >
       {icon}

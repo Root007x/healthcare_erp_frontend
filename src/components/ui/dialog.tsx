@@ -58,24 +58,36 @@ export function Dialog({
   const openRef = useRef(open);
   const returnRef = useRef(returnFocusTo);
 
-  // Remember who opened it. A layout effect runs before MUI's focus trap moves focus in.
+  // Remember who opened it, once, as it opens: a layout effect runs before MUI's focus
+  // trap moves focus in. Later renders while open (a button turning to "loading", focus
+  // briefly on the page body) must not replace the opener.
+  const wasOpen = useRef(false);
   useLayoutEffect(() => {
     openRef.current = open;
-    returnRef.current = returnFocusTo;
-    if (!open) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && !active.closest(".MuiDialog-root")) openerRef.current = active;
+    // Keep the caller's last `returnFocusTo` from while it was open: callers often clear
+    // the state it reads as they close the dialog.
+    if (open) returnRef.current = returnFocusTo;
+    if (open && !wasOpen.current) {
+      const active = document.activeElement;
+      openerRef.current =
+        active instanceof HTMLElement && active !== document.body && !active.closest(".MuiDialog-root") ? active : null;
+    }
   });
 
-  // Focus goes back by hand once the dialog has gone: to the opener while it's still on
+  // Focus goes back by hand as the dialog closes (not after its fade, so callers that move
+  // focus on after a confirmed action aren't overtaken): to the opener while it's still on
   // the page, else to `returnFocusTo`, else the browser keeps it.
   const restoreFocus = () => {
     const opener = openerRef.current;
     const target = opener && opener.isConnected ? opener : (returnRef.current?.() ?? null);
     target?.focus();
   };
-  // Many callers unmount the dialog instead of closing it ({open && <XDialog />}): no exit
-  // transition runs then, so restore on unmount too.
+  useEffect(() => {
+    if (wasOpen.current && !open) restoreFocus();
+    wasOpen.current = open;
+  }, [open]);
+  // Many callers unmount the dialog instead of closing it ({open && <XDialog />}): restore
+  // on unmount too.
   useEffect(() => {
     return () => {
       if (openRef.current) setTimeout(restoreFocus, 0);
@@ -108,7 +120,6 @@ export function Dialog({
         fullWidth
         maxWidth={false}
         disableRestoreFocus
-        onTransitionExited={restoreFocus}
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         slotProps={{ paper: { sx: { maxWidth: phone ? undefined : widths[size], m: phone ? 0 : 2 } } }}

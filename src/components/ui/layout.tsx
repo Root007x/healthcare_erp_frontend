@@ -352,7 +352,7 @@ export function TabPanel({ value, children, className, sx }: { value: string; ch
       aria-labelledby={`${ctx.baseId}-tab-${slug(value)}`}
       tabIndex={0}
       className={className}
-      sx={[{ "&:focus-visible": { outline: "none" } }, ...list(sx)]}
+      sx={[{ borderRadius: "4px", "&:focus-visible": { outline: (t) => `2px solid ${t.palette.primary.main}`, outlineOffset: 2 } }, ...list(sx)]}
     >
       {children}
     </Box>

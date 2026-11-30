@@ -79,8 +79,8 @@ export function useAppointmentDialogs(actions: AppointmentActions) {
     if (asking || !restore.current) return;
     const go = restore.current;
     restore.current = null;
-    // The dialog returns focus to its opener on a timer of its own; move it on after that,
-    // once the lists show the change.
+    // The dialog returns focus to its opener as it closes; move it on after that, once the
+    // lists show the change.
     setTimeout(() => void afterRefresh().then(go), 0);
   }, [asking, afterRefresh]);
 

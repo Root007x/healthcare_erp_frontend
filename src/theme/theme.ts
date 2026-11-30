@@ -172,7 +172,8 @@ export const theme = createTheme({
       defaultProps: { size: "small" },
       styleOverrides: {
         root: { fontSize: "0.95rem" },
-        input: { "&::placeholder": { color: t.onSurfaceMuted, opacity: 1 } },
+        // Classes and sx land on the root: let alignment and case reach the typed text.
+        input: { textAlign: "inherit", textTransform: "inherit", "&::placeholder": { color: t.onSurfaceMuted, opacity: 1 } },
       },
     },
     MuiOutlinedInput: {

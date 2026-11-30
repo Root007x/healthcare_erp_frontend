@@ -180,16 +180,16 @@ export function Notice({
   live?: "polite" | "assertive";
 } & Sx) {
   const role = live === "assertive" ? "alert" : live === "polite" ? "status" : undefined;
-  // A live Notice with nothing to say yet keeps its (invisible) region in the page.
-  if (live && !title && !children) return <Box role={role} sx={visuallyHidden} />;
   const Icon = tone === "info" || tone === "calm" ? InfoOutlined : WarningAmberRounded;
-  return (
+  const empty = !title && !children;
+  const alert = empty ? null : (
     <Alert
-      // MUI's Alert is role="alert" by default; a quiet notice is a note.
-      role={role ?? "note"}
+      // MUI's Alert is role="alert" by default: a quiet notice is a note, and inside a live
+      // region the region speaks, not the Alert.
+      role={live ? "none" : "note"}
       icon={<Icon fontSize="small" />}
-      className={className}
-      sx={[noticeSx(tone), ...list(sx)]}
+      className={live ? undefined : className}
+      sx={live ? noticeSx(tone) : [noticeSx(tone), ...list(sx)]}
       action={action}
     >
       {title && (
@@ -199,6 +199,14 @@ export function Notice({
       )}
       {children && <Box sx={{ mt: title ? 0.25 : 0, color: "text.secondary" }}>{children}</Box>}
     </Alert>
+  );
+  if (!live) return alert;
+  // A live Notice is one region that stays in the page while its message comes and goes:
+  // the same element in both states, so the change is announced.
+  return (
+    <Box role={role} className={empty ? undefined : className} sx={empty ? visuallyHidden : list(sx)}>
+      {alert}
+    </Box>
   );
 }
 
