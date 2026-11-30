@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import NextLink from "next/link";
 import {
   Children,
   cloneElement,
@@ -14,54 +14,65 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Tooltip } from "radix-ui";
-import { cn } from "@/lib/cn";
-import { Spinner } from "./feedback";
+import MuiButton, { type ButtonProps as MuiButtonProps } from "@mui/material/Button";
+import MuiIconButton from "@mui/material/IconButton";
+import MuiLink from "@mui/material/Link";
+import Tooltip from "@mui/material/Tooltip";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet-danger";
 type Size = "sm" | "md" | "lg";
 
+/** Our variants as Material buttons: filled, outlined and text. */
+const look: Record<Variant, Pick<MuiButtonProps, "variant" | "color">> = {
+  primary: { variant: "contained", color: "primary" },
+  secondary: { variant: "outlined", color: "primary" },
+  ghost: { variant: "text", color: "inherit" },
+  danger: { variant: "contained", color: "error" },
+  "quiet-danger": { variant: "text", color: "error" },
+};
+
+/** Compact density: 32 / 36 / 40px. */
+const sizes: Record<Size, SxProps<Theme>> = {
+  sm: { height: 32, px: 1.5, fontSize: "0.875rem" },
+  md: { height: 36, px: 2, fontSize: "0.875rem" },
+  lg: { height: 40, px: 3, fontSize: "0.95rem" },
+};
+
+const ghostSx: SxProps<Theme> = { color: "text.secondary", "&:hover": { color: "text.primary" } };
+const outlinedSx: SxProps<Theme> = { borderColor: "outline.main", "&:hover": { borderColor: "primary.main" } };
+
 /**
  * Two kinds of "can't use it": `disabled` (and `loading`) fades the button, which is
  * fine for a moment; `aria-disabled` (a disabled-with-reason button, meant to be read
- * along with its reason) uses tokens instead of opacity, so its label stays legible:
- * every variant becomes ink-3 on paper-2 (4.75:1), the one look for "not now".
+ * along with its reason) keeps AA contrast instead of Material's 38% fade: muted text on
+ * the high surface with a strong inset hairline, the one look for "not now", no hover.
  */
-const base =
-  "inline-flex items-center justify-center gap-1.5 rounded-md font-semibold whitespace-nowrap select-none " +
-  "transition-colors duration-150 disabled:opacity-55 disabled:pointer-events-none " +
-  "aria-disabled:cursor-not-allowed";
-
-/** Filled buttons under aria-disabled: a quiet paper-2 block with a hairline, no hover. */
-const filledReason =
-  "aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:ring-1 aria-disabled:ring-inset " +
-  "aria-disabled:ring-rule-strong aria-disabled:hover:bg-paper-2 aria-disabled:active:bg-paper-2";
-
-/** Hover colours are reset under aria-disabled, so a disabled-with-reason button doesn't react. */
-const variants: Record<Variant, string> = {
-  primary: `bg-scrub text-white hover:bg-scrub-hover active:bg-scrub-ink ${filledReason}`,
-  secondary:
-    "bg-surface text-ink border border-control hover:border-ink-3 hover:bg-paper active:bg-paper-2 " +
-    "aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:border-rule-strong " +
-    "aria-disabled:hover:border-rule-strong aria-disabled:hover:bg-paper-2 aria-disabled:active:bg-paper-2",
-  ghost:
-    "text-ink-2 hover:text-ink hover:bg-paper-2 aria-disabled:bg-paper-2 aria-disabled:text-ink-3 " +
-    "aria-disabled:hover:text-ink-3",
-  danger: `bg-alert text-white hover:bg-alert-hover ${filledReason}`,
-  "quiet-danger": "text-alert hover:bg-alert-soft aria-disabled:bg-paper-2 aria-disabled:text-ink-3 aria-disabled:hover:bg-paper-2",
+const reasonSx: SxProps<Theme> = {
+  '&[aria-disabled="true"], &[aria-disabled="true"]:hover': {
+    bgcolor: "surfaces.high",
+    color: "text.muted",
+    borderColor: "transparent",
+    boxShadow: (theme) => `inset 0 0 0 1px ${theme.palette.outline.strong}`,
+    cursor: "not-allowed",
+  },
 };
 
-const sizes: Record<Size, string> = {
-  sm: "h-8 px-2.5 text-sm",
-  md: "h-10 px-3.5 text-sm",
-  lg: "h-12 px-5 text-base",
-};
-
-export function buttonClass(variant: Variant = "secondary", size: Size = "md", className?: string) {
-  return cn(base, variants[variant], sizes[size], className);
+function sxList(...parts: (SxProps<Theme> | false | undefined)[]): SxProps<Theme> {
+  return parts.flatMap((p) => (!p ? [] : Array.isArray(p) ? p : [p])) as SxProps<Theme>;
 }
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+function buttonSx(variant: Variant, size: Size, sx?: SxProps<Theme>) {
+  return sxList(
+    sizes[size],
+    variant === "ghost" && ghostSx,
+    variant === "secondary" && outlinedSx,
+    reasonSx,
+    sx,
+  );
+}
+
+export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
@@ -73,45 +84,42 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * Takes precedence over `disabled`; `loading` still wins.
    */
   disabledReason?: string | null;
+  sx?: SxProps<Theme>;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "secondary", size = "md", loading, icon, className, children, disabled, disabledReason, type = "button", ...rest },
+  { variant = "secondary", size = "md", loading, icon, children, disabled, disabledReason, type = "button", sx, ...rest },
   ref,
 ) {
   if (disabledReason && !loading) {
     return (
-      <ReasonButton
-        ref={ref}
-        reason={disabledReason}
-        type={type}
-        className={buttonClass(variant, size, className)}
-        {...rest}
-      >
-        {icon}
+      <ReasonButton ref={ref} reason={disabledReason} type={type} variant={variant} size={size} icon={icon} sx={sx} {...rest}>
         {children}
       </ReasonButton>
     );
   }
   return (
-    <button
+    <MuiButton
       ref={ref}
       type={type}
-      className={buttonClass(variant, size, className)}
-      disabled={disabled || loading}
+      {...look[variant]}
+      disabled={disabled}
+      loading={loading}
+      loadingPosition={loading ? "start" : undefined}
+      startIcon={icon}
       aria-busy={loading || undefined}
+      sx={buttonSx(variant, size, sx)}
       {...rest}
     >
-      {loading ? <Spinner className="size-4" /> : icon}
       {children}
-    </button>
+    </MuiButton>
   );
 });
 
 const ReasonButton = forwardRef<
   HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement> & { reason: string }
->(function ReasonButton({ reason, children, ...rest }, ref) {
+  Omit<ButtonProps, "disabledReason" | "loading"> & { reason: string; variant: Variant; size: Size }
+>(function ReasonButton({ reason, children, variant, size, icon, sx, disabled: _disabled, ...rest }, ref) {
   const reasonId = useId();
   const [open, setOpen] = useState(false);
   // Swallow the click (and with it a form submit), and show the reason: on touch there
@@ -121,36 +129,35 @@ const ReasonButton = forwardRef<
     setOpen(true);
   };
   return (
-    <Tooltip.Provider delayDuration={150}>
-      <Tooltip.Root open={open} onOpenChange={setOpen}>
-        <Tooltip.Trigger asChild>
-          <button
-            ref={ref}
-            {...rest}
-            aria-disabled="true"
-            aria-describedby={[rest["aria-describedby"], reasonId].filter(Boolean).join(" ")}
-            onClick={onClick}
-          >
-            {children}
-          </button>
-        </Tooltip.Trigger>
-        {/* Hidden but still read as the description (aria-describedby reads hidden nodes). */}
-        <span id={reasonId} hidden>
-          {reason}
-        </span>
-        <Tooltip.Portal>
-          <Tooltip.Content
-            side="top"
-            sideOffset={6}
-            aria-hidden
-            className="z-50 max-w-72 rounded-md bg-ink px-2.5 py-1.5 text-xs text-white shadow-pop"
-          >
-            {reason}
-            <Tooltip.Arrow className="fill-ink" />
-          </Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
+    <>
+      <Tooltip
+        title={reason}
+        describeChild
+        open={open}
+        onOpen={() => setOpen(true)}
+        onClose={() => setOpen(false)}
+        enterDelay={150}
+        placement="top"
+      >
+        <MuiButton
+          ref={ref}
+          {...look[variant]}
+          startIcon={icon}
+          disableRipple
+          sx={buttonSx(variant, size, sx)}
+          {...rest}
+          aria-disabled="true"
+          aria-describedby={[rest["aria-describedby"], reasonId].filter(Boolean).join(" ")}
+          onClick={onClick}
+        >
+          {children}
+        </MuiButton>
+      </Tooltip>
+      {/* Hidden but still read as the description (aria-describedby reads hidden nodes). */}
+      <span id={reasonId} hidden>
+        {reason}
+      </span>
+    </>
   );
 });
 
@@ -159,62 +166,69 @@ export function ButtonLink({
   variant = "secondary",
   size = "md",
   icon,
-  className,
   children,
+  sx,
   ...rest
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: Variant; size?: Size; icon?: ReactNode }) {
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "color"> & {
+  href: string;
+  variant?: Variant;
+  size?: Size;
+  icon?: ReactNode;
+  sx?: SxProps<Theme>;
+}) {
   return (
-    <Link href={href} className={buttonClass(variant, size, className)} {...rest}>
-      {icon}
+    <MuiButton component={NextLink} href={href} {...look[variant]} startIcon={icon} sx={buttonSx(variant, size, sx)} {...rest}>
       {children}
-    </Link>
+    </MuiButton>
   );
 }
 
 /**
  * A link inside text or a meta line ("Open the visit", the patient's name above an
- * invoice): scrub with an underline, so it reads as a link without hovering. Record
- * names in table rows stay plain ink (the row is the link's context).
+ * invoice): primary with an underline, so it reads as a link without hovering. Record
+ * names in table rows stay plain text (the row is the link's context).
  */
 export function TextLink({
   href,
-  className,
   children,
+  sx,
   ...rest
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "color"> & { href: string; sx?: SxProps<Theme> }) {
   return (
-    <Link
+    <MuiLink
+      component={NextLink}
       href={href}
-      className={cn(
-        "text-scrub underline decoration-scrub/40 underline-offset-4 hover:decoration-scrub",
-        className,
-      )}
+      underline="always"
+      sx={sxList({ textUnderlineOffset: "4px" }, sx)}
       {...rest}
     >
       {children}
-    </Link>
+    </MuiLink>
   );
 }
 
 export function IconButton({
   label,
-  className,
   children,
+  sx,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return (
-    <button
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "color"> & { label: string; sx?: SxProps<Theme> }) {
+  const button = (
+    <MuiIconButton
       type="button"
       aria-label={label}
-      title={label}
-      className={cn(
-        "inline-flex size-9 items-center justify-center rounded-md text-ink-2 hover:bg-paper-2 hover:text-ink transition-colors",
-        className,
-      )}
+      sx={sxList({ width: 36, height: 36, color: "text.secondary", "&:hover": { color: "text.primary" } }, sx)}
       {...rest}
     >
       {children}
-    </button>
+    </MuiIconButton>
+  );
+  // MUI can't attach a tooltip to a disabled button (it gets no pointer events).
+  if (rest.disabled) return button;
+  return (
+    <Tooltip title={label} enterDelay={400}>
+      {button}
+    </Tooltip>
   );
 }
 
@@ -236,28 +250,13 @@ export function WithReason({ reason, children }: { reason?: string | null; child
 function ReasonWrapper({ reason, children }: { reason: string; children: ReactNode }) {
   const reasonId = useId();
   return (
-    <Tooltip.Provider delayDuration={150}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <span tabIndex={0} role="group" aria-describedby={reasonId} className="inline-flex rounded-md">
-            {children}
-            <span id={reasonId} hidden>
-              {reason}
-            </span>
-          </span>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content
-            side="top"
-            sideOffset={6}
-            aria-hidden
-            className="z-50 max-w-72 rounded-md bg-ink px-2.5 py-1.5 text-xs text-white shadow-pop"
-          >
-            {reason}
-            <Tooltip.Arrow className="fill-ink" />
-          </Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
+    <Tooltip title={reason} describeChild enterDelay={150} placement="top">
+      <span tabIndex={0} role="group" aria-describedby={reasonId} style={{ display: "inline-flex", borderRadius: 999 }}>
+        {children}
+        <span id={reasonId} hidden>
+          {reason}
+        </span>
+      </span>
+    </Tooltip>
   );
 }
