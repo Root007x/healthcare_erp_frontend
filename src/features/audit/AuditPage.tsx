@@ -185,7 +185,7 @@ function AuditLog() {
                 placeholder="Paste an account id"
                 spellCheck={false}
                 sx={{
-                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace",
                   fontSize: "0.875rem",
                   lineHeight: "1.3rem",
                 }}
@@ -204,7 +204,7 @@ function AuditLog() {
                 placeholder="Paste a patient id"
                 spellCheck={false}
                 sx={{
-                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace",
                   fontSize: "0.875rem",
                   lineHeight: "1.3rem",
                 }}
@@ -251,7 +251,7 @@ function AuditLog() {
                 maxLength={60}
                 spellCheck={false}
                 sx={{
-                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace",
                   fontSize: "0.875rem",
                   lineHeight: "1.3rem",
                 }}
@@ -281,7 +281,7 @@ function AuditLog() {
               maxLength={64}
               spellCheck={false}
               sx={{
-                fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace",
                 fontSize: "0.875rem",
                 lineHeight: "1.3rem",
               }}
@@ -366,7 +366,7 @@ function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: 
           placeholder="Paste an account id"
           spellCheck={false}
           sx={{
-            fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+            fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace",
             fontSize: "0.875rem",
             lineHeight: "1.3rem",
           }}

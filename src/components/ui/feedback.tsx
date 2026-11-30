@@ -22,7 +22,7 @@ const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : sx ? [sx] : []);
 
 /**
  * A small indeterminate spinner in the current text colour, 20px unless the caller sizes
- * it (`className="size-4"`, or `sx={{ width: 16, height: 16 }}`).
+ * it (`sx={{ width: 16, height: 16 }}`).
  */
 export function Spinner({ className, sx }: { className?: string } & Sx) {
   return (

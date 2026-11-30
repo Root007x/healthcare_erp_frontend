@@ -120,7 +120,7 @@ const HEADER_CLEARANCE = 72;
  * field the bar overlaps fully into view. Keep it to one row: put errors above it, not
  * inside. `status` is announced politely when it changes.
  *
- * Inside a padded Section, pull it to the panel's edges: className="-mx-4 sm:-mx-5".
+ * Inside a padded Section, pull it to the panel's edges: sx={{ mx: { xs: -2, sm: -2.5 } }}.
  *
  * `context` is a line above the row that must stay in sight while the form scrolls
  * (the consultation's patient and allergies). It is not a live region, and it may

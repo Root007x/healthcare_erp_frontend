@@ -418,7 +418,7 @@ function DepartmentDialog({
           <Field label="Code" htmlFor="dept-code" error={errors.code?.message} hint="Like CARD or ENT2." required>
             <Input
               {...fieldAria("dept-code", errors.code?.message, true)}
-              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+              sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
               maxLength={10}
               autoComplete="off"
               {...register("code")}

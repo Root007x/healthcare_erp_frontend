@@ -21,7 +21,7 @@ export function proxy(request: NextRequest) {
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    // Radix positions popovers with inline style attributes, which nonces can't cover.
+    // MUI (Emotion, Popper, Tooltip) and the charts set inline style attributes, which nonces can't cover.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",

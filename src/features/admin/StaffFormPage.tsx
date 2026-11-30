@@ -266,7 +266,7 @@ function NewStaff() {
               >
                 <Input
                   {...fieldAria("mrn", e.doctor?.medical_registration_number?.message, true)}
-                  sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+                  sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
                   maxLength={50}
                   autoComplete="off"
                   {...register("doctor.medical_registration_number")}

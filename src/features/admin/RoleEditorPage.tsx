@@ -218,7 +218,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
             >
               <Input
                 {...fieldAria("role-name", errors.name?.message, true)}
-                sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
+                sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace" }}
                 maxLength={50}
                 autoComplete="off"
                 disabled={readOnly}

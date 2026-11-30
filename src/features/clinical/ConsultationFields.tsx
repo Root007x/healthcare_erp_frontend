@@ -298,7 +298,7 @@ function DiagnosisRows({
                   <Input
                     {...fieldAria(`dx-${i}-icd`, de?.icd10_code?.message, true)}
                     {...register(`diagnoses.${i}.icd10_code`)}
-                    sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+                    sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
                     maxLength={8}
                     autoComplete="off"
                     spellCheck={false}

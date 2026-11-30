@@ -417,7 +417,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
           >
             <Input
               {...fieldAria("svc-code", errors.code?.message, true)}
-              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+              sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
               autoComplete="off"
               maxLength={30}
               autoFocus

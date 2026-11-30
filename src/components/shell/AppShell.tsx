@@ -26,6 +26,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { config } from "@/config";
 import { useHospitalZone, useMounted, useNow } from "@/lib/hooks";
 import { hospitalClock, zoneShortName } from "@/lib/time";
+import { fontMono, fontSans } from "@/theme/theme";
 import { visuallyHidden } from "@/theme/visuallyHidden";
 import { LoadingBlock, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner } from "@/components/ui";
 import { visibleNav } from "./nav";
@@ -172,7 +173,7 @@ function PatientJump() {
             </InputAdornment>
           ) : null
         }
-        sx={{ "& input": { fontFamily: "var(--font-mono, 'Roboto Mono', monospace)", fontSize: "0.875rem" }, "& input::placeholder": { fontFamily: "Roboto, sans-serif" } }}
+        sx={{ "& input": { fontFamily: fontMono, fontSize: "0.875rem" }, "& input::placeholder": { fontFamily: fontSans } }}
         slotProps={{
           input: {
             id: "patient-jump",

@@ -835,7 +835,7 @@ function ProfileForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
       >
         <Input
           {...fieldAria("dp-mrn", e.medical_registration_number?.message, true)}
-          sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+          sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
           maxLength={50}
           autoComplete="off"
           {...register("medical_registration_number")}

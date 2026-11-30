@@ -114,7 +114,7 @@ function ByPrescriptionId() {
             autoComplete="off"
             spellCheck={false}
             autoFocus
-            sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
+            sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace" }}
           />
         </Field>
         <Button type="submit" variant="primary" sx={{ mt: 3.5 }}>

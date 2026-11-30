@@ -130,6 +130,8 @@ export const theme = createTheme({
         "img, video": { maxWidth: "100%", height: "auto" },
         "button, input, select, textarea": { font: "inherit", color: "inherit" },
         "::selection": { background: t.marker, color: t.onSurface },
+        // A visible focus ring for every focusable element; MUI controls draw their own.
+        ":focus-visible": { outline: `2px solid ${t.primary}`, outlineOffset: 2 },
         "h1, h2, h3": { textWrap: "balance" },
         p: { textWrap: "pretty" },
         table: tabular,

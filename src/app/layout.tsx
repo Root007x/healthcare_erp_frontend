@@ -25,8 +25,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" nonce={nonce}>
       <body>
-        {/* MUI's styles go in `@layer mui` (see globals.css) and carry the CSP nonce. */}
-        <AppRouterCacheProvider options={{ enableCssLayer: true, nonce }}>
+        {/* MUI's styles carry the CSP nonce. */}
+        <AppRouterCacheProvider options={{ nonce }}>
           <Providers>{children}</Providers>
         </AppRouterCacheProvider>
       </body>

@@ -299,7 +299,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
               <Input
                 {...fieldAria("national_id", errors.national_id?.message)}
                 {...register("national_id")}
-                sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+                sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace", textTransform: "uppercase" }}
                 autoComplete="off"
               />
             </Field>

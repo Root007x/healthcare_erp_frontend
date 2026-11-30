@@ -645,7 +645,7 @@ function ReceiveDeliveryDialog({
               {...fieldAria("rcv-batch", errors.batch_number?.message, true)}
               maxLength={50}
               autoComplete="off"
-              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
+              sx={{ fontFamily: "'Roboto Mono', ui-monospace, SFMono-Regular, monospace" }}
               autoFocus
               {...register("batch_number")}
             />
