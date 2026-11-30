@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Button, ErrorNotice, LoadingBlock, Notice } from "@/components/ui";
+import Box from "@mui/material/Box";
 
 /**
  * After a money write whose response was lost (guide 9.3): it may or may not have been
@@ -36,7 +37,7 @@ export function UnconfirmedWrite({
   actions?: ReactNode;
 }) {
   return (
-    <div className="space-y-4">
+    <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
       <Notice
         tone="caution"
         live="assertive"
@@ -52,11 +53,26 @@ export function UnconfirmedWrite({
       {reloadError ? (
         <ErrorNotice error={reloadError} onRetry={onReload} compact />
       ) : checking ? (
-        <LoadingBlock label={checkingLabel} className="py-4" />
+        <LoadingBlock label={checkingLabel} sx={{ py: 2 }} />
       ) : (
         record
       )}
-      {actions && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule pt-3">{actions}</div>}
-    </div>
+      {actions && (
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 1,
+            borderTop: 1,
+            borderColor: "divider",
+            pt: 1.5,
+          }}
+        >
+          {actions}
+        </Box>
+      )}
+    </Box>
   );
 }

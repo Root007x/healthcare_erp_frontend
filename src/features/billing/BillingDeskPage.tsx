@@ -1,6 +1,5 @@
 "use client";
 
-import { ReceiptText } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -19,7 +18,9 @@ import { useHospitalToday, useOffset, useSearchParamState } from "@/lib/hooks";
 import { useBillingPatient, useInvoices } from "./api";
 import { BalanceSummary } from "./BalanceSummary";
 import { BillingPatientPicker } from "./BillingPatientPicker";
+import Box from "@mui/material/Box";
 import { InvoiceTable } from "./InvoiceTable";
+import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 
 const LIMIT = 25;
 
@@ -41,7 +42,7 @@ function Desk() {
         description="Find the patient, see what they owe, take payment or issue a new invoice."
       />
 
-      <Section title={patientId ? undefined : "Find a patient"} className="mb-6">
+      <Section title={patientId ? undefined : "Find a patient"} sx={{ mb: 3 }}>
         {patientId ? (
           <SelectedPatient patientId={patientId} onChange={() => setPatientId(null)} />
         ) : (
@@ -60,32 +61,46 @@ function SelectedPatient({ patientId, onChange }: { patientId: string; onChange:
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
-        <div className="min-w-0">
+      <Box
+        sx={{
+          mb: 2,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          gap: 1.5,
+          borderBottom: 1,
+          borderColor: "divider",
+          pb: 2,
+        }}
+      >
+        <Box sx={{ minWidth: "0px" }}>
           {error ? (
             <ErrorNotice error={error} onRetry={() => refetch()} compact />
           ) : patient ? (
             <PatientIdentity patient={patient} size="lg" heading="h2" href={`/patients/${patient.id}`} />
           ) : can("patients:read") ? (
-            <LoadingBlock label="Loading the patient" className="py-2" />
+            <LoadingBlock label="Loading the patient" sx={{ py: 1 }} />
           ) : (
-            <p className="font-semibold">Selected patient</p>
+            <Box component="p" sx={{ fontWeight: 500 }}>
+              Selected patient
+            </Box>
           )}
-        </div>
-        <div className="flex flex-wrap gap-2">
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           <Button onClick={onChange}>Change patient</Button>
           <ButtonLink href={`/billing/invoices?patient=${patientId}`}>All their invoices</ButtonLink>
           {can("billing:collect") && (
             <ButtonLink
               href={`/billing/invoices/new?patient=${patientId}`}
               variant="primary"
-              icon={<ReceiptText className="size-4" />}
+              icon={<ReceiptLongRounded sx={{ fontSize: 16 }} />}
             >
               New invoice
             </ButtonLink>
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
       <BalanceSummary patientId={patientId} />
     </div>
   );
@@ -116,12 +131,12 @@ function TodaysInvoices() {
       ) : isPending ? (
         <LoadingBlock label="Loading today's invoices" />
       ) : data.items.length === 0 ? (
-        <EmptyState title="No invoices issued today yet" className="py-8" />
+        <EmptyState title="No invoices issued today yet" sx={{ py: 4 }} />
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <InvoiceTable rows={data.items} dense />
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="invoices" />
-        </div>
+        </Box>
       )}
     </Section>
   );

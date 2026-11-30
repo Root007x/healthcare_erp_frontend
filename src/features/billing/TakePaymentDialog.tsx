@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Printer } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import type { Invoice, PaymentReceipt } from "@/api/types";
 import {
@@ -35,14 +34,13 @@ import { METHOD_VALUES, PAYMENT_METHODS, changeDue, moneyField, positiveAmount }
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { PaymentReceiptDocument, personName, receiptData } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
+import Box from "@mui/material/Box";
+import PrintRounded from "@mui/icons-material/PrintRounded";
 
 const paymentSchema = z.object({
   amount: moneyField({ positive: true, required: true }),
   method: z.enum(METHOD_VALUES, { message: "Choose how they paid." }),
-  reference: z
-    .string()
-    .trim()
-    .max(100, "Keep the reference under 100 characters."),
+  reference: z.string().trim().max(100, "Keep the reference under 100 characters."),
 });
 type PaymentInput = z.input<typeof paymentSchema>;
 type PaymentOutput = z.output<typeof paymentSchema>;
@@ -74,7 +72,11 @@ function TakePaymentFlow({ invoiceId, onClose }: { invoiceId: string; onClose: (
   };
 
   const title =
-    stage.kind === "receipt" ? "Payment taken" : stage.kind === "unconfirmed" ? "Check before taking it again" : "Take payment";
+    stage.kind === "receipt"
+      ? "Payment taken"
+      : stage.kind === "unconfirmed"
+        ? "Check before taking it again"
+        : "Take payment";
 
   return (
     <>
@@ -229,7 +231,8 @@ function PaymentForm({
   const [openedBalance] = useState(invoice.balance);
   const balanceMoved = invoice.balance !== openedBalance;
   useEffect(() => {
-    if (balanceMoved) setValue("amount", toCents(invoice.balance) > 0n ? invoice.balance : "", { shouldValidate: true });
+    if (balanceMoved)
+      setValue("amount", toCents(invoice.balance) > 0n ? invoice.balance : "", { shouldValidate: true });
   }, [balanceMoved, invoice.balance, setValue]);
 
   useEffect(() => setBusy(isSubmitting), [isSubmitting, setBusy]);
@@ -255,11 +258,36 @@ function PaymentForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(submit)} onKeyDown={preventEnterSubmit} noValidate className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-paper px-3 py-2">
-        <span className="text-sm text-ink-2">Still owed</span>
-        <MoneyText amount={invoice.balance} currency={invoice.currency} strong className="text-lg" />
-      </div>
+    <Box
+      component="form"
+      onSubmit={handleSubmit(submit)}
+      onKeyDown={preventEnterSubmit}
+      noValidate
+      sx={{ "& > :not(:last-child)": { mb: 2 } }}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 1,
+          borderRadius: "4px",
+          bgcolor: "background.default",
+          px: 1.5,
+          py: 1,
+        }}
+      >
+        <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          Still owed
+        </Box>
+        <MoneyText
+          amount={invoice.balance}
+          currency={invoice.currency}
+          strong
+          sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+        />
+      </Box>
       <Notice tone="caution" live="polite">
         {balanceMoved
           ? `The balance changed since you opened this; it's now ${formatMoney(invoice.balance, invoice.currency)}.`
@@ -271,13 +299,13 @@ function PaymentForm({
           <Notice tone="info" title={blocked}>
             Nothing more can be taken on it.
           </Notice>
-          <div className="flex justify-end">
+          <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
             <Button onClick={onCancel}>Close</Button>
-          </div>
+          </Box>
         </>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
             <Field
               label={`Amount (${invoice.currency})`}
               htmlFor="pay-amount"
@@ -289,7 +317,7 @@ function PaymentForm({
                 {...fieldAria("pay-amount", errors.amount?.message, true)}
                 inputMode="decimal"
                 autoComplete="off"
-                className="tabular"
+                sx={{ fontVariantNumeric: "tabular-nums" }}
                 autoFocus
                 {...register("amount")}
               />
@@ -309,25 +337,29 @@ function PaymentForm({
                 htmlFor="pay-handed"
                 hint="Not saved. Works out the change."
                 optional
-                className="sm:col-span-2"
+                sx={{ gridColumn: { sm: "span 2 / span 2" } }}
               >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 1 }}>
                   <Input
                     {...fieldAria("pay-handed", undefined, true)}
                     inputMode="decimal"
                     autoComplete="off"
-                    className="w-40 tabular"
+                    sx={{ width: "160px", fontVariantNumeric: "tabular-nums" }}
                     value={handedOver}
                     onChange={(e) => setHandedOver(e.target.value)}
                   />
-                  <p role="status" className="text-sm text-ink">
+                  <Box
+                    component="p"
+                    role="status"
+                    sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.primary" }}
+                  >
                     {change !== null && (
                       <>
                         Change to give: <MoneyText amount={change} currency={invoice.currency} strong />
                       </>
                     )}
-                  </p>
-                </div>
+                  </Box>
+                </Box>
               </Field>
             )}
             <Field
@@ -336,7 +368,7 @@ function PaymentForm({
               error={errors.reference?.message}
               hint="Card slip or transaction number."
               optional
-              className="sm:col-span-2"
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
             >
               <Input
                 {...fieldAria("pay-reference", errors.reference?.message, true)}
@@ -345,18 +377,28 @@ function PaymentForm({
                 {...register("reference")}
               />
             </Field>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
+          </Box>
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              gap: 1,
+              borderTop: 1,
+              borderColor: "divider",
+              pt: 1.5,
+            }}
+          >
             <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
               Go back
             </Button>
             <Button type="submit" variant="primary" loading={isSubmitting}>
               {amount ? `Take ${formatMoney(amount, invoice.currency)}` : "Take payment"}
             </Button>
-          </div>
+          </Box>
         </>
       )}
-    </form>
+    </Box>
   );
 }
 
@@ -390,34 +432,78 @@ function UnconfirmedStage({
       reloading={reloading}
       record={
         <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-paper px-3 py-2">
-            <span className="text-sm text-ink-2">Still owed now</span>
-            <MoneyText amount={invoice.balance} currency={invoice.currency} strong className="text-lg" />
-          </div>
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 1,
+              borderRadius: "4px",
+              bgcolor: "background.default",
+              px: 1.5,
+              py: 1,
+            }}
+          >
+            <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              Still owed now
+            </Box>
+            <MoneyText
+              amount={invoice.balance}
+              currency={invoice.currency}
+              strong
+              sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+            />
+          </Box>
           {recent.length > 0 ? (
             <div>
-              <p className="mb-1 text-sm font-semibold">New on the invoice since you pressed Take payment</p>
-              <ul className="divide-y divide-rule text-sm">
+              <Box component="p" sx={{ mb: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}>
+                New on the invoice since you pressed Take payment
+              </Box>
+              <Box
+                component="ul"
+                sx={{
+                  "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                }}
+              >
                 {recent.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
-                    <Link href={`/billing/payments/${p.id}`} className="hover:underline">
+                  <Box
+                    component="li"
+                    key={p.id}
+                    sx={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                      gap: 1,
+                      py: 0.75,
+                    }}
+                  >
+                    <Box
+                      component={Link}
+                      href={`/billing/payments/${p.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       <Ident>{p.receipt_number}</Ident>
-                    </Link>
-                    <span className="text-ink-2">
-                      {paymentMethodLabel[p.method]} · <DateTimeText iso={p.received_at} mode="time" /> · {personName(p.received_by)}
-                    </span>
+                    </Box>
+                    <Box component="span" sx={{ color: "text.secondary" }}>
+                      {paymentMethodLabel[p.method]} · <DateTimeText iso={p.received_at} mode="time" /> ·{" "}
+                      {personName(p.received_by)}
+                    </Box>
                     <MoneyText amount={p.amount} currency={invoice.currency} strong />
-                  </li>
+                  </Box>
                 ))}
-              </ul>
-              <p className="mt-2 text-sm text-ink-2">
+              </Box>
+              <Box component="p" sx={{ mt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
                 If one of these is the payment you just took, it was recorded. Open it to print the receipt.
-              </p>
+              </Box>
             </div>
           ) : (
-            <p className="text-sm text-ink-2">
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
               No new payment is recorded on this invoice. If the money is still owed, you can take the payment again.
-            </p>
+            </Box>
           )}
         </>
       }
@@ -438,23 +524,44 @@ function UnconfirmedStage({
   );
 }
 
-function ReceiptStage({ receipt, invoice, onClose }: { receipt: PaymentReceipt; invoice: Invoice; onClose: () => void }) {
+function ReceiptStage({
+  receipt,
+  invoice,
+  onClose,
+}: {
+  receipt: PaymentReceipt;
+  invoice: Invoice;
+  onClose: () => void;
+}) {
   return (
-    <div className="space-y-4">
-      <div className="rounded-md border border-rule px-4 py-3">
+    <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box sx={{ borderRadius: "4px", border: 1, borderColor: "divider", px: 2, py: 1.5 }}>
         <PaymentReceiptDocument data={receiptData(receipt)} patient={invoice.patient} />
-      </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
-        <TextLink href={`/billing/payments/${receipt.payment.id}`} className="mr-auto self-center text-sm">
+      </Box>
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 1,
+          borderTop: 1,
+          borderColor: "divider",
+          pt: 1.5,
+        }}
+      >
+        <TextLink
+          href={`/billing/payments/${receipt.payment.id}`}
+          sx={{ mr: "auto", alignSelf: "center", fontSize: "0.875rem", lineHeight: "1.3rem" }}
+        >
           Open the payment
         </TextLink>
-        <Button icon={<Printer className="size-4" />} onClick={printNow}>
+        <Button icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={printNow}>
           Print receipt
         </Button>
         <Button variant="primary" onClick={onClose} autoFocus>
           Done
         </Button>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }

@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreHorizontal, Plus } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import type { Service, ServiceCategory } from "@/api/types";
 import { useDepartments, useDoctors } from "@/api/lookups";
@@ -47,7 +46,10 @@ import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { options, serviceCategoryLabel } from "@/lib/labels";
 import { normaliseAmount } from "@/lib/money";
 import { billingKeys, useServices } from "./api";
+import Box from "@mui/material/Box";
 import { moneyField } from "./moneyFields";
+import AddRounded from "@mui/icons-material/AddRounded";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 
 const LIMIT = 50;
 const CATEGORIES = options(serviceCategoryLabel);
@@ -103,7 +105,7 @@ function PriceList() {
         description="Services and their current prices. Invoices take the price at the moment they're issued, so changing a price doesn't touch earlier invoices."
         actions={
           manage && (
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+            <Button variant="primary" icon={<AddRounded sx={{ fontSize: 16 }} />} onClick={() => setEditing("new")}>
               Add service
             </Button>
           )
@@ -111,16 +113,36 @@ function PriceList() {
       />
 
       <Toolbar>
-        <SearchInput label="Search services" value={draft} onChange={setDraft} placeholder="Name or code" className="w-full max-w-sm" />
+        <SearchInput
+          label="Search services"
+          value={draft}
+          onChange={setDraft}
+          placeholder="Name or code"
+          sx={{ width: "100%", maxWidth: "384px" }}
+        />
         <div>
-          <label htmlFor="category-filter" className="sr-only">
+          <Box
+            component="label"
+            htmlFor="category-filter"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
             Category
-          </label>
+          </Box>
           <Select
             id="category-filter"
             value={category}
             onChange={(e) => setCategory(e.target.value || null, { offset: null })}
-            className="w-48"
+            sx={{ width: "192px" }}
           >
             <option value="">Every category</option>
             {CATEGORIES.map((c) => (
@@ -131,13 +153,13 @@ function PriceList() {
           </Select>
         </div>
         {manage && (
-          <div className="pb-2.5">
+          <Box sx={{ pb: 1.25 }}>
             <Checkbox
               label="Show deactivated services"
               checked={includeInactive}
               onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
             />
-          </div>
+          </Box>
         )}
       </Toolbar>
 
@@ -159,7 +181,7 @@ function PriceList() {
           {q || category ? "Try another name or code, or another category." : undefined}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -171,7 +193,22 @@ function PriceList() {
                 {includeInactive && <TH>Status</TH>}
                 {manage && (
                   <TH>
-                    <span className="sr-only">Actions</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
                   </TH>
                 )}
               </tr>
@@ -183,11 +220,17 @@ function PriceList() {
                     <Ident>{s.code}</Ident>
                   </TD>
                   <TD>
-                    <span className={s.is_active ? "font-semibold" : undefined}>{s.name}</span>
+                    <Box component="span" sx={{ fontWeight: s.is_active ? 500 : undefined }}>
+                      {s.name}
+                    </Box>
                   </TD>
                   <TD>{serviceCategoryLabel[s.category]}</TD>
                   <TD>
-                    {[s.doctor?.full_name, s.department?.name].filter(Boolean).join(" · ") || <span className="text-ink-3">–</span>}
+                    {[s.doctor?.full_name, s.department?.name].filter(Boolean).join(" · ") || (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
                   </TD>
                   <TD align="right">
                     <MoneyText amount={s.price} />
@@ -198,11 +241,11 @@ function PriceList() {
                     </TD>
                   )}
                   {manage && (
-                    <TD align="right" className="py-1">
+                    <TD align="right" sx={{ py: 0.5 }}>
                       <Menu
                         trigger={
                           <IconButton label={`Actions for ${s.name}`}>
-                            <MoreHorizontal className="size-4" />
+                            <MoreHorizRounded sx={{ fontSize: 16 }} />
                           </IconButton>
                         }
                       >
@@ -218,7 +261,7 @@ function PriceList() {
             </TBody>
           </Table>
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="services" />
-        </div>
+        </Box>
       )}
 
       {editing && <ServiceDialog service={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
@@ -327,7 +370,15 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
   // Keep the current link selectable even if that doctor or department is no longer active.
   const doctorOptions = [...(doctors.data ?? [])];
   if (service?.doctor && !doctorOptions.some((d) => d.id === service.doctor!.id)) {
-    doctorOptions.unshift({ id: service.doctor.id, employee_number: "", full_name: service.doctor.full_name, designation: null, qualifications: null, specializations: [], departments: [] });
+    doctorOptions.unshift({
+      id: service.doctor.id,
+      employee_number: "",
+      full_name: service.doctor.full_name,
+      designation: null,
+      qualifications: null,
+      specializations: [],
+      departments: [],
+    });
   }
   const departmentOptions = (departments.data ?? []).filter((d) => d.is_active || d.id === service?.department?.id);
   if (service?.department && !departmentOptions.some((d) => d.id === service.department!.id)) {
@@ -348,17 +399,25 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
       open
       onOpenChange={(o) => !o && !isSubmitting && onClose()}
       title={service ? `Edit ${service.name}` : "Add service"}
-      description={service ? "Only what you change is saved. A new price applies to invoices issued from now on." : undefined}
+      description={
+        service ? "Only what you change is saved. A new price applies to invoices issued from now on." : undefined
+      }
       size="lg"
       dismissable={!isSubmitting}
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
         <FormError message={topError} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Code" htmlFor="svc-code" error={errors.code?.message} hint="For example CONS-GEN or XRAY-CHEST." required>
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
+          <Field
+            label="Code"
+            htmlFor="svc-code"
+            error={errors.code?.message}
+            hint="For example CONS-GEN or XRAY-CHEST."
+            required
+          >
             <Input
               {...fieldAria("svc-code", errors.code?.message, true)}
-              className="font-mono uppercase"
+              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
               autoComplete="off"
               maxLength={30}
               autoFocus
@@ -377,15 +436,27 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
               ))}
             </Select>
           </Field>
-          <Field label="Name" htmlFor="svc-name" error={errors.name?.message} required className="sm:col-span-2">
+          <Field
+            label="Name"
+            htmlFor="svc-name"
+            error={errors.name?.message}
+            required
+            sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+          >
             <Input {...fieldAria("svc-name", errors.name?.message)} maxLength={200} {...register("name")} />
           </Field>
-          <Field label="Price" htmlFor="svc-price" error={errors.price?.message} hint="0 or more, at most 2 decimals." required>
+          <Field
+            label="Price"
+            htmlFor="svc-price"
+            error={errors.price?.message}
+            hint="0 or more, at most 2 decimals."
+            required
+          >
             <Input
               {...fieldAria("svc-price", errors.price?.message, true)}
               inputMode="decimal"
               autoComplete="off"
-              className="tabular"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
               {...register("price")}
             />
           </Field>
@@ -420,16 +491,26 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
               </Select>
             </Field>
           )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 1,
+            borderTop: 1,
+            borderColor: "divider",
+            pt: 1.5,
+          }}
+        >
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" loading={isSubmitting}>
             {service ? "Save changes" : "Add service"}
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }

@@ -1,20 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ReceiptText } from "lucide-react";
 import { Can } from "@/auth/AuthProvider";
-import {
-  ButtonLink,
-  Checkbox,
-  EmptyState,
-  ErrorNotice,
-  LoadingBlock,
-  Pagination,
-  Section,
-} from "@/components/ui";
+import { ButtonLink, Checkbox, EmptyState, ErrorNotice, LoadingBlock, Pagination, Section } from "@/components/ui";
 import { useInvoices } from "./api";
 import { BalanceSummary } from "./BalanceSummary";
+import Box from "@mui/material/Box";
 import { InvoiceTable } from "./InvoiceTable";
+import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 
 const LIMIT = 20;
 
@@ -29,7 +22,7 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
   });
 
   return (
-    <div className="space-y-5">
+    <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
       <Section
         title="Balance"
         actions={
@@ -38,7 +31,7 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
               href={`/billing/invoices/new?patient=${patientId}`}
               variant="primary"
               size="sm"
-              icon={<ReceiptText className="size-4" />}
+              icon={<ReceiptLongRounded sx={{ fontSize: 16 }} />}
             >
               New invoice
             </ButtonLink>
@@ -66,14 +59,14 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
         ) : isPending ? (
           <LoadingBlock label="Loading invoices" />
         ) : data.items.length === 0 ? (
-          <EmptyState title="No invoices for this patient" className="py-8" />
+          <EmptyState title="No invoices for this patient" sx={{ py: 4 }} />
         ) : (
-          <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+          <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
             <InvoiceTable rows={data.items} showPatient={false} dense />
             <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="invoices" />
-          </div>
+          </Box>
         )}
       </Section>
-    </div>
+    </Box>
   );
 }

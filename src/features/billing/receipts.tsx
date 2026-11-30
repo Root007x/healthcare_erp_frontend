@@ -6,6 +6,7 @@ import { config } from "@/config";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatDateTime } from "@/lib/time";
 import { PrintRow } from "./print";
+import Box from "@mui/material/Box";
 
 export { ReceiptPaper } from "./print";
 
@@ -46,16 +47,20 @@ export function personName(person: PersonRef | null | undefined) {
 /** The receipt itself: same markup on screen and on paper. */
 export function PaymentReceiptDocument({ data, patient }: { data: ReceiptData; patient: PatientRef | null }) {
   return (
-    <div className="text-sm">
-      <div className="border-b border-dashed border-rule-strong pb-2 text-center">
-        <p className="font-semibold">{config.hospitalName}</p>
+    <Box sx={{ fontSize: "0.875rem", lineHeight: "1.3rem" }}>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", pb: 1, textAlign: "center" }}>
+        <Box component="p" sx={{ fontWeight: 500 }}>
+          {config.hospitalName}
+        </Box>
         <p>Payment receipt{data.copy ? " (copy)" : ""}</p>
-        <p className="mt-1 text-base font-semibold">
+        <Box component="p" sx={{ mt: 0.5, fontSize: "0.95rem", lineHeight: "1.45rem", fontWeight: 500 }}>
           <Ident>{data.receipt_number}</Ident>
-        </p>
-        <p className="tabular">{formatDateTime(data.received_at)}</p>
-      </div>
-      <div className="border-b border-dashed border-rule-strong py-2">
+        </Box>
+        <Box component="p" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {formatDateTime(data.received_at)}
+        </Box>
+      </Box>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         {patient && (
           <PrintRow label="Patient">
             {patient.full_name} <Ident>{patient.patient_number}</Ident>
@@ -67,8 +72,8 @@ export function PaymentReceiptDocument({ data, patient }: { data: ReceiptData; p
         <PrintRow label="Invoice total">
           <MoneyText amount={data.invoice_total} currency={data.currency} />
         </PrintRow>
-      </div>
-      <div className="border-b border-dashed border-rule-strong py-2">
+      </Box>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         <PrintRow label="Amount paid" strong>
           <MoneyText amount={data.amount} currency={data.currency} />
         </PrintRow>
@@ -83,27 +88,31 @@ export function PaymentReceiptDocument({ data, patient }: { data: ReceiptData; p
             <MoneyText amount={data.balance_after} currency={data.currency} />
           </PrintRow>
         )}
-      </div>
-      <div className="pt-2">
+      </Box>
+      <Box sx={{ pt: 1 }}>
         <PrintRow label="Received by">{personName(data.received_by)}</PrintRow>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
 export function RefundReceiptDocument({ receipt, patient }: { receipt: RefundReceipt; patient: PatientRef | null }) {
   const r = receipt.refund;
   return (
-    <div className="text-sm">
-      <div className="border-b border-dashed border-rule-strong pb-2 text-center">
-        <p className="font-semibold">{config.hospitalName}</p>
+    <Box sx={{ fontSize: "0.875rem", lineHeight: "1.3rem" }}>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", pb: 1, textAlign: "center" }}>
+        <Box component="p" sx={{ fontWeight: 500 }}>
+          {config.hospitalName}
+        </Box>
         <p>Refund receipt</p>
-        <p className="mt-1 text-base font-semibold">
+        <Box component="p" sx={{ mt: 0.5, fontSize: "0.95rem", lineHeight: "1.45rem", fontWeight: 500 }}>
           <Ident>{r.number}</Ident>
-        </p>
-        <p className="tabular">{formatDateTime(r.refunded_at)}</p>
-      </div>
-      <div className="border-b border-dashed border-rule-strong py-2">
+        </Box>
+        <Box component="p" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {formatDateTime(r.refunded_at)}
+        </Box>
+      </Box>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         {patient && (
           <PrintRow label="Patient">
             {patient.full_name} <Ident>{patient.patient_number}</Ident>
@@ -115,8 +124,8 @@ export function RefundReceiptDocument({ receipt, patient }: { receipt: RefundRec
         <PrintRow label="Original payment">
           <Ident>{receipt.payment_receipt_number}</Ident>
         </PrintRow>
-      </div>
-      <div className="border-b border-dashed border-rule-strong py-2">
+      </Box>
+      <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         <PrintRow label="Amount refunded" strong>
           <MoneyText amount={r.amount} currency={receipt.currency} />
         </PrintRow>
@@ -124,11 +133,13 @@ export function RefundReceiptDocument({ receipt, patient }: { receipt: RefundRec
         <PrintRow label="Invoice balance after" strong>
           <MoneyText amount={receipt.balance_after} currency={receipt.currency} />
         </PrintRow>
-      </div>
-      <div className="pt-2">
-        <p className="py-0.5">Reason: {r.reason}</p>
+      </Box>
+      <Box sx={{ pt: 1 }}>
+        <Box component="p" sx={{ py: 0.25 }}>
+          Reason: {r.reason}
+        </Box>
         <PrintRow label="Refunded by">{personName(r.refunded_by)}</PrintRow>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }

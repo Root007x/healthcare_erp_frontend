@@ -22,6 +22,7 @@ import {
 import { toCents } from "@/lib/money";
 import { usePatientBalance } from "./api";
 import { TakePaymentDialog } from "./TakePaymentDialog";
+import Box from "@mui/material/Box";
 
 function openStatus(total: Money, balance: Money): InvoiceStatus {
   return toCents(balance) < toCents(total) ? "partially_paid" : "unpaid";
@@ -38,18 +39,24 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-sm text-ink-2">Balance due</span>
-        <MoneyText amount={data.outstanding} currency={data.currency} className="text-xl font-semibold" />
-        <span className="text-sm text-ink-3">
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1.5, rowGap: 0.5 }}>
+        <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          Balance due
+        </Box>
+        <MoneyText
+          amount={data.outstanding}
+          currency={data.currency}
+          sx={{ fontSize: "1.35rem", lineHeight: "1.8rem", fontWeight: 500 }}
+        />
+        <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
           {data.open_invoices.length === 0
             ? "Nothing owed"
             : `on ${data.open_invoices.length} open invoice${data.open_invoices.length === 1 ? "" : "s"}`}
-        </span>
-      </div>
+        </Box>
+      </Box>
 
       {data.open_invoices.length > 0 && (
-        <div className="mt-3">
+        <Box sx={{ mt: 1.5 }}>
           <Table label="Open invoices">
             <THead>
               <tr>
@@ -60,7 +67,22 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
                 <TH>Status</TH>
                 {can("billing:collect") && (
                   <TH>
-                    <span className="sr-only">Actions</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
                   </TH>
                 )}
               </tr>
@@ -69,9 +91,13 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
               {data.open_invoices.map((inv) => (
                 <TR key={inv.id}>
                   <TD>
-                    <Link href={`/billing/invoices/${inv.id}`} className="hover:underline">
+                    <Box
+                      component={Link}
+                      href={`/billing/invoices/${inv.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       <Ident>{inv.number}</Ident>
-                    </Link>
+                    </Box>
                   </TD>
                   <TD>
                     <DateTimeText iso={inv.issued_at} />
@@ -86,9 +112,26 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
                     <InvoiceStatusMark status={openStatus(inv.total, inv.balance)} />
                   </TD>
                   {can("billing:collect") && (
-                    <TD align="right" className="py-1.5">
+                    <TD align="right" sx={{ py: 0.75 }}>
                       <Button size="sm" onClick={() => setPaying(inv.id)}>
-                        Take payment<span className="sr-only"> on {inv.number}</span>
+                        Take payment
+                        <Box
+                          component="span"
+                          sx={{
+                            position: "absolute",
+                            width: "1px",
+                            height: "1px",
+                            p: 0,
+                            m: "-1px",
+                            overflow: "hidden",
+                            clip: "rect(0, 0, 0, 0)",
+                            whiteSpace: "nowrap",
+                            border: 0,
+                          }}
+                        >
+                          {" "}
+                          on {inv.number}
+                        </Box>
                       </Button>
                     </TD>
                   )}
@@ -96,7 +139,7 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
               ))}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
 
       <TakePaymentDialog invoiceId={paying} onClose={() => setPaying(null)} />

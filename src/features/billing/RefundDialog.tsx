@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Printer } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import type { PatientSummary, Payment, RefundReceipt } from "@/api/types";
 import {
@@ -31,15 +30,13 @@ import { METHOD_VALUES, PAYMENT_METHODS, moneyField, positiveAmount } from "./mo
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { RefundReceiptDocument } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
+import Box from "@mui/material/Box";
+import PrintRounded from "@mui/icons-material/PrintRounded";
 
 const refundSchema = z.object({
   amount: moneyField({ positive: true, required: true }),
   method: z.enum(METHOD_VALUES, { message: "Choose how the money goes back." }),
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Give a reason of at least 3 characters.")
-    .max(500, "Keep it under 500 characters."),
+  reason: z.string().trim().min(3, "Give a reason of at least 3 characters.").max(500, "Keep it under 500 characters."),
 });
 type RefundInput = z.input<typeof refundSchema>;
 type RefundOutput = z.output<typeof refundSchema>;
@@ -131,7 +128,11 @@ export function RefundDialog({
   };
 
   const title =
-    stage.kind === "receipt" ? "Payment refunded" : stage.kind === "unconfirmed" ? "Check before refunding again" : "Refund payment";
+    stage.kind === "receipt"
+      ? "Payment refunded"
+      : stage.kind === "unconfirmed"
+        ? "Check before refunding again"
+        : "Refund payment";
   const recent = stage.kind === "unconfirmed" ? payment.refunds.filter((r) => !stage.known.includes(r.number)) : [];
   const reloaded = stage.kind === "unconfirmed" && stage.reloaded;
   const reloadError = reloaded ? null : live.error;
@@ -139,19 +140,29 @@ export function RefundDialog({
   let body: ReactNode;
   if (stage.kind === "receipt") {
     body = (
-      <div className="space-y-4">
-        <div className="rounded-md border border-rule px-4 py-3">
+      <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+        <Box sx={{ borderRadius: "4px", border: 1, borderColor: "divider", px: 2, py: 1.5 }}>
           <RefundReceiptDocument receipt={stage.receipt} patient={patient} />
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
-          <Button icon={<Printer className="size-4" />} onClick={printNow}>
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 1,
+            borderTop: 1,
+            borderColor: "divider",
+            pt: 1.5,
+          }}
+        >
+          <Button icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={printNow}>
             Print refund receipt
           </Button>
           <Button variant="primary" onClick={onClose} autoFocus>
             Done
           </Button>
-        </div>
-      </div>
+        </Box>
+      </Box>
     );
   } else if (stage.kind === "unconfirmed") {
     body = (
@@ -164,28 +175,71 @@ export function RefundDialog({
         reloading={live.isFetching}
         record={
           <>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-paper px-3 py-2">
-              <span className="text-sm text-ink-2">Can still be refunded</span>
-              <MoneyText amount={payment.refundable} currency={currency} strong className="text-lg" />
-            </div>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                gap: 1,
+                borderRadius: "4px",
+                bgcolor: "background.default",
+                px: 1.5,
+                py: 1,
+              }}
+            >
+              <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                Can still be refunded
+              </Box>
+              <MoneyText
+                amount={payment.refundable}
+                currency={currency}
+                strong
+                sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+              />
+            </Box>
             {recent.length > 0 ? (
               <div>
-                <p className="mb-1 text-sm font-semibold">New on this payment since you pressed Refund</p>
-                <ul className="divide-y divide-rule text-sm">
+                <Box component="p" sx={{ mb: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}>
+                  New on this payment since you pressed Refund
+                </Box>
+                <Box
+                  component="ul"
+                  sx={{
+                    "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+                    fontSize: "0.875rem",
+                    lineHeight: "1.3rem",
+                  }}
+                >
                   {recent.map((r) => (
-                    <li key={r.number} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+                    <Box
+                      component="li"
+                      key={r.number}
+                      sx={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "baseline",
+                        justifyContent: "space-between",
+                        gap: 1,
+                        py: 0.75,
+                      }}
+                    >
                       <Ident>{r.number}</Ident>
-                      <span className="text-ink-2">
+                      <Box component="span" sx={{ color: "text.secondary" }}>
                         {paymentMethodLabel[r.method]} · <DateTimeText iso={r.refunded_at} mode="time" />
-                      </span>
+                      </Box>
                       <MoneyText amount={r.amount} currency={currency} strong />
-                    </li>
+                    </Box>
                   ))}
-                </ul>
-                <p className="mt-2 text-sm text-ink-2">If one of these is the refund you just made, it was recorded.</p>
+                </Box>
+                <Box component="p" sx={{ mt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                  If one of these is the refund you just made, it was recorded.
+                </Box>
               </div>
             ) : (
-              <p className="text-sm text-ink-2">No new refund is recorded on this payment. You can refund it again if it&apos;s still needed.</p>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                No new refund is recorded on this payment. You can refund it again if it&apos;s still needed.
+              </Box>
             )}
           </>
         }
@@ -207,25 +261,50 @@ export function RefundDialog({
           </>
         }
       >
-        The connection dropped before the server answered, so it may or may not have been recorded. Don&apos;t refund again
-        until you&apos;ve checked the refunds below.
+        The connection dropped before the server answered, so it may or may not have been recorded. Don&apos;t refund
+        again until you&apos;ve checked the refunds below.
       </UnconfirmedWrite>
     );
   } else {
     body = (
-      <form onSubmit={handleSubmit(submit)} onKeyDown={preventEnterSubmit} noValidate className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-paper px-3 py-2">
-          <span className="text-sm text-ink-2">Can still be refunded</span>
-          <MoneyText amount={payment.refundable} currency={currency} strong className="text-lg" />
-        </div>
+      <Box
+        component="form"
+        onSubmit={handleSubmit(submit)}
+        onKeyDown={preventEnterSubmit}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: 1,
+            borderRadius: "4px",
+            bgcolor: "background.default",
+            px: 1.5,
+            py: 1,
+          }}
+        >
+          <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+            Can still be refunded
+          </Box>
+          <MoneyText
+            amount={payment.refundable}
+            currency={currency}
+            strong
+            sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+          />
+        </Box>
         <FormError message={topError} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field label={`Amount (${currency})`} htmlFor="refund-amount" error={errors.amount?.message} required>
             <Input
               {...fieldAria("refund-amount", errors.amount?.message)}
               inputMode="decimal"
               autoComplete="off"
-              className="tabular"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
               autoFocus
               {...register("amount")}
             />
@@ -239,7 +318,13 @@ export function RefundDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Reason" htmlFor="refund-reason" error={errors.reason?.message} required className="sm:col-span-2">
+          <Field
+            label="Reason"
+            htmlFor="refund-reason"
+            error={errors.reason?.message}
+            required
+            sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+          >
             <Textarea
               {...fieldAria("refund-reason", errors.reason?.message)}
               rows={3}
@@ -247,8 +332,8 @@ export function RefundDialog({
               {...register("reason")}
             />
           </Field>
-        </div>
-        <p className="text-sm text-ink">
+        </Box>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.primary" }}>
           {amount && toCents(amount) <= toCents(payment.refundable) ? (
             <>
               <MoneyText amount={amount} currency={currency} strong /> goes back to{" "}
@@ -263,23 +348,33 @@ export function RefundDialog({
               {invoiceNumber ? (
                 <>
                   {" "}
-                  Invoice <Ident>{invoiceNumber}</Ident> will then have <MoneyText amount={amount} currency={currency} /> more
-                  owed.
+                  Invoice <Ident>{invoiceNumber}</Ident> will then have{" "}
+                  <MoneyText amount={amount} currency={currency} /> more owed.
                 </>
               ) : null}{" "}
               This can&apos;t be undone.
             </>
           ) : null}
-        </p>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 1,
+            borderTop: 1,
+            borderColor: "divider",
+            pt: 1.5,
+          }}
+        >
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
             Go back
           </Button>
           <Button type="submit" variant="danger" loading={isSubmitting}>
             {amount ? `Refund ${formatMoney(amount, currency)}` : "Refund payment"}
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     );
   }
 

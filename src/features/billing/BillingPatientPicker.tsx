@@ -6,6 +6,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { ErrorNotice, Ident, LoadingBlock, Notice, SearchInput } from "@/components/ui";
 import { useDebounced } from "@/lib/hooks";
 import { useBillingPatientSearch } from "./api";
+import Box from "@mui/material/Box";
 
 /**
  * The billing desk's patient finder. To be replaced by the shared patient picker from
@@ -37,7 +38,7 @@ export function BillingPatientPicker({
   const count = search && data && !isFetching ? data.total : null;
 
   return (
-    <div className="max-w-xl">
+    <Box sx={{ maxWidth: "576px" }}>
       <SearchInput
         label={label}
         value={draft}
@@ -45,43 +46,89 @@ export function BillingPatientPicker({
         placeholder="Name, P-000123, phone or national ID"
         autoFocus={autoFocus}
       />
-      <p role="status" className="sr-only">
+      <Box
+        component="p"
+        role="status"
+        sx={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          p: 0,
+          m: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
         {count === null ? "" : count === 1 ? "1 patient found" : `${count} patients found`}
-      </p>
+      </Box>
       {search && (
-        <div className="mt-2">
+        <Box sx={{ mt: 1 }}>
           {error ? (
             <ErrorNotice error={error} onRetry={() => refetch()} compact />
           ) : !data ? (
-            <LoadingBlock label="Finding patients" className="py-4" />
+            <LoadingBlock label="Finding patients" sx={{ py: 2 }} />
           ) : data.items.length === 0 ? (
-            <p className="py-3 text-sm text-ink-2">No patient matches “{search}”. Check the spelling or try the phone number.</p>
+            <Box component="p" sx={{ py: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              No patient matches “{search}”. Check the spelling or try the phone number.
+            </Box>
           ) : (
-            <ul className={isFetching ? "opacity-70" : undefined} aria-label="Matching patients">
+            <Box component="ul" sx={{ opacity: isFetching ? 0.7 : 1 }} aria-label="Matching patients">
               {data.items.map((p) => (
-                <li key={p.id} className="border-b border-rule last:border-b-0">
-                  <button
+                <Box
+                  component="li"
+                  key={p.id}
+                  sx={{ borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
+                >
+                  <Box
+                    component="button"
                     type="button"
                     onClick={() => onPick({ id: p.id, full_name: p.full_name, patient_number: p.patient_number })}
-                    className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded px-2 py-2 text-left hover:bg-paper-2"
+                    sx={{
+                      display: "flex",
+                      width: "100%",
+                      flexWrap: "wrap",
+                      alignItems: "baseline",
+                      columnGap: 1.5,
+                      rowGap: 0.25,
+                      borderRadius: "4px",
+                      px: 1,
+                      py: 1,
+                      textAlign: "left",
+                      "&:hover": { bgcolor: "surfaces.high" },
+                    }}
                   >
-                    <Ident className="text-ink-2">{p.patient_number}</Ident>
-                    <span className="font-semibold">{p.full_name}</span>
-                    <span className="text-sm text-ink-3 tabular">
+                    <Ident sx={{ color: "text.secondary" }}>{p.patient_number}</Ident>
+                    <Box component="span" sx={{ fontWeight: 500 }}>
+                      {p.full_name}
+                    </Box>
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: "0.875rem",
+                        lineHeight: "1.3rem",
+                        color: "text.muted",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
                       {[p.age !== null ? `${p.age} years` : null, p.phone].filter(Boolean).join(" · ")}
-                    </span>
-                  </button>
-                </li>
+                    </Box>
+                  </Box>
+                </Box>
               ))}
               {data.total > data.items.length && (
-                <li className="px-2 pt-2 text-xs text-ink-3">
+                <Box
+                  component="li"
+                  sx={{ px: 1, pt: 1, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                >
                   Showing {data.items.length} of {data.total}. Type more of the name or the patient number.
-                </li>
+                </Box>
               )}
-            </ul>
+            </Box>
           )}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

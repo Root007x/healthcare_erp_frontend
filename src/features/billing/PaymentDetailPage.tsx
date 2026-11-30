@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { Printer, Undo2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -31,6 +30,9 @@ import { useInvoice, usePayment } from "./api";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { PaymentReceiptDocument, personName, type ReceiptData } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
+import Box from "@mui/material/Box";
+import PrintRounded from "@mui/icons-material/PrintRounded";
+import UndoRounded from "@mui/icons-material/UndoRounded";
 
 export function PaymentDetailPage() {
   return (
@@ -71,19 +73,25 @@ function PaymentDetail() {
 
   return (
     <>
-      <div className="print:hidden">
+      <Box sx={{ "@media print": { display: "none" } }}>
         <PageHeader
           title={
-            <span className="inline-flex flex-wrap items-baseline gap-x-3">
+            <Box
+              component="span"
+              sx={{ display: "inline-flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1.5 }}
+            >
               <span>Payment</span>
               <Ident copy>{payment.receipt_number}</Ident>
-            </span>
+            </Box>
           }
-          back={{ href: `/billing/invoices/${payment.invoice_id}`, label: invoiceNumber ? `Invoice ${invoiceNumber}` : "Invoice" }}
+          back={{
+            href: `/billing/invoices/${payment.invoice_id}`,
+            label: invoiceNumber ? `Invoice ${invoiceNumber}` : "Invoice",
+          }}
           meta={
             invoice ? (
               <span>
-                <TextLink href={`/patients/${invoice.patient.id}`} className="font-semibold">
+                <TextLink href={`/patients/${invoice.patient.id}`} sx={{ fontWeight: 500 }}>
                   {invoice.patient.full_name}
                 </TextLink>{" "}
                 <Ident>{invoice.patient.patient_number}</Ident>
@@ -93,7 +101,7 @@ function PaymentDetail() {
           actions={
             <>
               <Button
-                icon={<Printer className="size-4" />}
+                icon={<PrintRounded sx={{ fontSize: 16 }} />}
                 onClick={printNow}
                 disabledReason={
                   invoice ? null : invoiceQuery.error ? "The invoice couldn't be loaded." : "Loading the invoice…"
@@ -104,7 +112,7 @@ function PaymentDetail() {
               {can("billing:refund") && (
                 <Button
                   variant="quiet-danger"
-                  icon={<Undo2 className="size-4" />}
+                  icon={<UndoRounded sx={{ fontSize: 16 }} />}
                   disabledReason={refundReason}
                   onClick={() => setRefunding(true)}
                 >
@@ -115,9 +123,9 @@ function PaymentDetail() {
           }
         />
 
-        {error && <ErrorNotice error={error} onRetry={() => refetch()} className="mb-4" compact />}
+        {error && <ErrorNotice error={error} onRetry={() => refetch()} sx={{ mb: 2 }} compact />}
         {invoiceQuery.error && !invoice && (
-          <ErrorNotice error={invoiceQuery.error} onRetry={() => invoiceQuery.refetch()} className="mb-4" compact />
+          <ErrorNotice error={invoiceQuery.error} onRetry={() => invoiceQuery.refetch()} sx={{ mb: 2 }} compact />
         )}
 
         <Section title="Payment">
@@ -132,9 +140,13 @@ function PaymentDetail() {
               {
                 label: "Invoice",
                 value: invoiceNumber ? (
-                  <Link href={`/billing/invoices/${payment.invoice_id}`} className="hover:underline">
+                  <Box
+                    component={Link}
+                    href={`/billing/invoices/${payment.invoice_id}`}
+                    sx={{ "&:hover": { textDecoration: "underline" } }}
+                  >
                     <Ident>{invoiceNumber}</Ident>
-                  </Link>
+                  </Box>
                 ) : null,
               },
               { label: "Received", value: <DateTimeText iso={payment.received_at} /> },
@@ -143,9 +155,11 @@ function PaymentDetail() {
           />
         </Section>
 
-        <Section title="Refunds" className="mt-5">
+        <Section title="Refunds" sx={{ mt: 2.5 }}>
           {payment.refunds.length === 0 ? (
-            <p className="text-sm text-ink-2">No refunds on this payment.</p>
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              No refunds on this payment.
+            </Box>
           ) : (
             <Table>
               <THead>
@@ -168,7 +182,7 @@ function PaymentDetail() {
                       <DateTimeText iso={r.refunded_at} />
                     </TD>
                     <TD>{paymentMethodLabel[r.method]}</TD>
-                    <TD className="max-w-[40ch]">{r.reason}</TD>
+                    <TD sx={{ maxWidth: "40ch" }}>{r.reason}</TD>
                     <TD>{r.refunded_by?.full_name || r.refunded_by?.email}</TD>
                     <TD align="right">
                       <MoneyText amount={r.amount} currency={currency} />
@@ -179,7 +193,7 @@ function PaymentDetail() {
             </Table>
           )}
         </Section>
-      </div>
+      </Box>
 
       {invoice && (
         <PrintSheet>

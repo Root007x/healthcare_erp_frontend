@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { toCents } from "@/lib/money";
 import { isPharmacyInvoice } from "./api";
+import Box from "@mui/material/Box";
 
 export function InvoiceTable({
   rows,
@@ -47,7 +48,22 @@ export function InvoiceTable({
           <TH>Status</TH>
           {onPay && (
             <TH>
-              <span className="sr-only">Actions</span>
+              <Box
+                component="span"
+                sx={{
+                  position: "absolute",
+                  width: "1px",
+                  height: "1px",
+                  p: 0,
+                  m: "-1px",
+                  overflow: "hidden",
+                  clip: "rect(0, 0, 0, 0)",
+                  whiteSpace: "nowrap",
+                  border: 0,
+                }}
+              >
+                Actions
+              </Box>
             </TH>
           )}
         </tr>
@@ -60,20 +76,31 @@ export function InvoiceTable({
               key={inv.id}
               muted={inv.status === "void"}
               onClick={() => router.push(`/billing/invoices/${inv.id}`)}
-              className={dense ? "[&>td]:py-2" : undefined}
+              sx={dense ? { "& > td": { py: 1 } } : undefined}
             >
               <TD>
-                <Link href={`/billing/invoices/${inv.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
+                <Box
+                  component={Link}
+                  href={`/billing/invoices/${inv.id}`}
+                  sx={{ "&:hover": { textDecoration: "underline" } }}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Ident>{inv.number}</Ident>
-                </Link>
-                {isPharmacyInvoice(inv) && <span className="ml-2 text-xs text-ink-3">Pharmacy</span>}
+                </Box>
+                {isPharmacyInvoice(inv) && (
+                  <Box component="span" sx={{ ml: 1, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+                    Pharmacy
+                  </Box>
+                )}
               </TD>
               {showPatient && (
                 <TD>
-                  <span className="font-semibold">{inv.patient.full_name}</span>
-                  <span className="ml-2 text-ink-3">
+                  <Box component="span" sx={{ fontWeight: 500 }}>
+                    {inv.patient.full_name}
+                  </Box>
+                  <Box component="span" sx={{ ml: 1, color: "text.muted" }}>
                     <Ident>{inv.patient.patient_number}</Ident>
-                  </span>
+                  </Box>
                 </TD>
               )}
               <TD>
@@ -89,7 +116,7 @@ export function InvoiceTable({
                 <InvoiceStatusMark status={inv.status} />
               </TD>
               {onPay && (
-                <TD align="right" className="py-1.5">
+                <TD align="right" sx={{ py: 0.75 }}>
                   {open && (
                     <Button
                       size="sm"
@@ -98,7 +125,24 @@ export function InvoiceTable({
                         onPay(inv);
                       }}
                     >
-                      Take payment<span className="sr-only"> on {inv.number}</span>
+                      Take payment
+                      <Box
+                        component="span"
+                        sx={{
+                          position: "absolute",
+                          width: "1px",
+                          height: "1px",
+                          p: 0,
+                          m: "-1px",
+                          overflow: "hidden",
+                          clip: "rect(0, 0, 0, 0)",
+                          whiteSpace: "nowrap",
+                          border: 0,
+                        }}
+                      >
+                        {" "}
+                        on {inv.number}
+                      </Box>
                     </Button>
                   )}
                 </TD>
