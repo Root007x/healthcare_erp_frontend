@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +11,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { STAFF_ME_KEY } from "@/auth/keys";
 import { homeFor } from "@/components/shell/nav";
 import { config } from "@/config";
-import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, TextLink, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { safeNext } from "@/lib/url";
 import { AuthFrame } from "./AuthFrame";
@@ -79,7 +80,7 @@ export function LoginPage() {
 
   return (
     <AuthFrame title="Sign in" intro="Use the email address your invitation was sent to.">
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <Stack component="form" onSubmit={submit} noValidate spacing={2}>
         {flash === "password-changed" && (
           <Notice tone="calm" title="Password changed">
             You were signed out everywhere. Sign in with your new password.
@@ -117,20 +118,20 @@ export function LoginPage() {
             maxLength={128}
           />
         </Field>
-        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={cooldown.left > 0}>
+        <Button type="submit" variant="primary" size="lg" sx={{ width: "100%" }} loading={busy} disabled={cooldown.left > 0}>
           Sign in
         </Button>
-        <div className="flex items-center justify-between text-sm">
-          <Link href="/forgot-password" className="font-semibold text-scrub hover:underline">
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <TextLink href="/forgot-password" sx={{ fontWeight: 500, typography: "body2" }}>
             Forgot password
-          </Link>
+          </TextLink>
           {config.publicRegistration && (
-            <Link href="/register" className="font-semibold text-scrub hover:underline">
+            <TextLink href="/register" sx={{ fontWeight: 500, typography: "body2" }}>
               Create an account
-            </Link>
+            </TextLink>
           )}
-        </div>
-      </form>
+        </Box>
+      </Stack>
     </AuthFrame>
   );
 }

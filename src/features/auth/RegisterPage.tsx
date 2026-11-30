@@ -1,11 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import Box from "@mui/material/Box";
+import MuiLink from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, isApiError } from "@/api/client";
 import { config } from "@/config";
-import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, TextLink, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { AuthFrame } from "./AuthFrame";
 
@@ -25,10 +27,12 @@ export function RegisterPage() {
   if (!config.publicRegistration) {
     return (
       <AuthFrame title="Sign-up is closed">
-        <p className="text-ink-2">Staff accounts are created by invitation. Ask an administrator to invite you.</p>
-        <Link href="/login" className="mt-4 inline-block text-sm font-semibold text-scrub hover:underline">
+        <Box component="p" sx={{ m: 0, color: "text.secondary" }}>
+          Staff accounts are created by invitation. Ask an administrator to invite you.
+        </Box>
+        <TextLink href="/login" sx={{ fontWeight: 500, typography: "body2", display: "inline-block", mt: 2 }}>
           Back to sign in
-        </Link>
+        </TextLink>
       </AuthFrame>
     );
   }
@@ -87,14 +91,14 @@ export function RegisterPage() {
 
   return (
     <AuthFrame title={step === "form" ? "Create an account" : "Confirm your email"}>
-      <FormError message={error} className="mb-4" />
+      <FormError message={error} sx={{ mb: 2 }} />
       {cooldown.left > 0 && (
-        <Notice tone="caution" title="Too many requests" className="mb-4">
+        <Notice tone="caution" title="Too many requests" sx={{ mb: 2 }}>
           Try again in {cooldown.left} seconds.
         </Notice>
       )}
       {step === "form" ? (
-        <form onSubmit={register} className="space-y-4" noValidate>
+        <Stack component="form" onSubmit={register} noValidate spacing={2}>
           <Field label="Full name" htmlFor="full-name" optional>
             <Input {...fieldAria("full-name")} value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={255} autoComplete="name" />
           </Field>
@@ -104,15 +108,15 @@ export function RegisterPage() {
           <Field label="Password" htmlFor="password" hint="8 to 128 characters.">
             <Input {...fieldAria("password", undefined, true)} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" maxLength={128} />
           </Field>
-          <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={cooldown.left > 0}>
+          <Button type="submit" variant="primary" size="lg" sx={{ width: "100%" }} loading={busy} disabled={cooldown.left > 0}>
             Create account
           </Button>
-          <Link href="/login" className="block text-sm font-semibold text-scrub hover:underline">
+          <TextLink href="/login" sx={{ fontWeight: 500, typography: "body2", display: "block" }}>
             I already have an account
-          </Link>
-        </form>
+          </TextLink>
+        </Stack>
       ) : (
-        <form onSubmit={verify} className="space-y-4" noValidate>
+        <Stack component="form" onSubmit={verify} noValidate spacing={2}>
           {info && <Notice tone="calm">{info}</Notice>}
           <Field label="Six-digit code" htmlFor="code">
             <Input
@@ -121,17 +125,23 @@ export function RegisterPage() {
               autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              className="font-mono text-lg tracking-[0.3em]"
+              sx={{ "& input": { typography: "mono", fontSize: "1.075rem", letterSpacing: "0.3em" } }}
               autoFocus
             />
           </Field>
-          <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={cooldown.left > 0}>
+          <Button type="submit" variant="primary" size="lg" sx={{ width: "100%" }} loading={busy} disabled={cooldown.left > 0}>
             Confirm email
           </Button>
-          <button type="button" onClick={resend} className="text-sm font-semibold text-scrub hover:underline" disabled={cooldown.left > 0}>
+          <MuiLink
+            component="button"
+            type="button"
+            onClick={resend}
+            disabled={cooldown.left > 0}
+            sx={{ alignSelf: "flex-start", typography: "body2", fontWeight: 500, textUnderlineOffset: "4px" }}
+          >
             Send a new code
-          </button>
-        </form>
+          </MuiLink>
+        </Stack>
       )}
     </AuthFrame>
   );

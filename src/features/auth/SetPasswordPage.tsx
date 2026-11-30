@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Stack from "@mui/material/Stack";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, isApiError } from "@/api/client";
 import { clearSession } from "@/api/session";
-import { Button, Field, Input, LoadingBlock, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, Input, LoadingBlock, Notice, TextLink, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { AuthFrame } from "./AuthFrame";
 
@@ -70,16 +70,16 @@ export function SetPasswordPage({ mode }: { mode: "invite" | "reset" }) {
         <Notice tone="alert" title="This link is incomplete">
           Open the link from your email again, or copy the whole address into the browser.
         </Notice>
-        <Link href="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-scrub hover:underline">
+        <TextLink href="/forgot-password" sx={{ fontWeight: 500, typography: "body2", display: "inline-block", mt: 2 }}>
           Request a new link
-        </Link>
+        </TextLink>
       </AuthFrame>
     );
   }
 
   return (
     <AuthFrame title={title} intro={intro}>
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <Stack component="form" onSubmit={submit} noValidate spacing={2}>
         {failure && (
           <Notice tone="alert" title={failure}>
             Request a new link with &ldquo;Forgot password&rdquo;. If this was an invitation, an administrator can also send a new one.
@@ -111,15 +111,15 @@ export function SetPasswordPage({ mode }: { mode: "invite" | "reset" }) {
             maxLength={128}
           />
         </Field>
-        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={cooldown.left > 0}>
+        <Button type="submit" variant="primary" size="lg" sx={{ width: "100%" }} loading={busy} disabled={cooldown.left > 0}>
           {mode === "invite" ? "Set password" : "Save new password"}
         </Button>
         {failure && (
-          <Link href="/forgot-password" className="block text-sm font-semibold text-scrub hover:underline">
+          <TextLink href="/forgot-password" sx={{ fontWeight: 500, typography: "body2", display: "block" }}>
             Forgot password
-          </Link>
+          </TextLink>
         )}
-      </form>
+      </Stack>
     </AuthFrame>
   );
 }

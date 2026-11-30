@@ -299,16 +299,17 @@ export function FormError({
   message,
   className,
   children,
+  sx,
 }: {
   error?: unknown;
   message?: string | null;
   className?: string;
   children?: ReactNode;
-}) {
+} & Sx) {
   const shown = message || error;
   if (!shown) return null;
   return (
-    <ErrorNotice error={shown} compact className={className}>
+    <ErrorNotice error={shown} compact className={className} sx={sx}>
       {children}
     </ErrorNotice>
   );

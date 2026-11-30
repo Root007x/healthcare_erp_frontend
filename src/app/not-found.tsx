@@ -1,16 +1,28 @@
-import Link from "next/link";
+"use client";
+
+import Box from "@mui/material/Box";
+import { EmptyState, Ident, TextLink } from "@/components/ui";
 
 export default function NotFound() {
   return (
-    <div className="grid min-h-dvh place-items-center px-4">
-      <div className="max-w-sm text-center">
-        <p className="ident text-ink-3">404</p>
-        <h1 className="mt-2 text-xl font-semibold">This page doesn&apos;t exist</h1>
-        <p className="mt-1 text-ink-2">The address may be mistyped, or the page has moved.</p>
-        <Link href="/" className="mt-4 inline-block font-semibold text-scrub hover:underline">
-          Go to your start page
-        </Link>
-      </div>
-    </div>
+    <Box sx={{ display: "grid", minHeight: "100dvh", placeItems: "center", px: 2 }}>
+      <EmptyState
+        titleAs="h1"
+        title={
+          <>
+            <Ident sx={{ display: "block", mb: 1, color: "text.muted", fontWeight: 400 }}>404</Ident>
+            This page doesn&apos;t exist
+          </>
+        }
+        action={
+          <TextLink href="/" sx={{ fontWeight: 500 }}>
+            Go to your start page
+          </TextLink>
+        }
+        sx={{ maxWidth: 384 }}
+      >
+        The address may be mistyped, or the page has moved.
+      </EmptyState>
+    </Box>
   );
 }

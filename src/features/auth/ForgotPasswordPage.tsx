@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Stack from "@mui/material/Stack";
 import { useState, type FormEvent } from "react";
 import { api, isApiError } from "@/api/client";
-import { Button, Field, FormError, Input, Notice, fieldAria } from "@/components/ui";
+import { Button, Field, FormError, Input, Notice, TextLink, fieldAria } from "@/components/ui";
 import { useCooldown } from "@/lib/hooks";
 import { AuthFrame } from "./AuthFrame";
 
@@ -39,16 +39,16 @@ export function ForgotPasswordPage() {
   return (
     <AuthFrame title="Reset your password" intro="We'll email a link that lets you choose a new password. It works for 30 minutes.">
       {sent ? (
-        <div className="space-y-4">
-          <Notice tone="calm" title="Check your email">
+        <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+          <Notice tone="calm" title="Check your email" sx={{ alignSelf: "stretch" }}>
             {sent}
           </Notice>
-          <Link href="/login" className="text-sm font-semibold text-scrub hover:underline">
+          <TextLink href="/login" sx={{ fontWeight: 500, typography: "body2" }}>
             Back to sign in
-          </Link>
-        </div>
+          </TextLink>
+        </Stack>
       ) : (
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <Stack component="form" onSubmit={submit} noValidate spacing={2}>
           <FormError message={error} />
           {cooldown.left > 0 && (
             <Notice tone="caution" title="Too many requests">
@@ -58,13 +58,13 @@ export function ForgotPasswordPage() {
           <Field label="Email" htmlFor="email">
             <Input {...fieldAria("email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
-          <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={cooldown.left > 0}>
+          <Button type="submit" variant="primary" size="lg" sx={{ width: "100%" }} loading={busy} disabled={cooldown.left > 0}>
             Send reset link
           </Button>
-          <Link href="/login" className="block text-sm font-semibold text-scrub hover:underline">
+          <TextLink href="/login" sx={{ fontWeight: 500, typography: "body2", display: "block" }}>
             Back to sign in
-          </Link>
-        </form>
+          </TextLink>
+        </Stack>
       )}
     </AuthFrame>
   );
