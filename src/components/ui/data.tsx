@@ -29,18 +29,31 @@ const tabular = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } as 
 
 /**
  * Identifiers (P-000123, INV-000042, LOT-0001, J45.909) are set in the Mono cut so
- * similar glyphs can't be confused, and are never truncated.
+ * similar glyphs can't be confused, and are never truncated. Short ones stay on one
+ * line; a long one (a UUID) may wrap, so it never pushes a phone screen sideways.
  */
+const LONG_IDENT = 20;
+
+function identSx(text: string) {
+  return text.length > LONG_IDENT
+    ? { typography: "mono", whiteSpace: "normal", wordBreak: "break-all", minWidth: 0 }
+    : { typography: "mono" };
+}
+
 export function Ident({ children, copy, className, sx }: { children: string; copy?: boolean; className?: string } & Sx) {
   if (!copy)
     return (
-      <Box component="span" className={className} sx={[{ typography: "mono" }, ...list(sx)]}>
+      <Box component="span" className={className} sx={[identSx(children), ...list(sx)]}>
         {children}
       </Box>
     );
   return (
-    <Box component="span" className={className} sx={[{ display: "inline-flex", alignItems: "center", gap: 0.25 }, ...list(sx)]}>
-      <Box component="span" sx={{ typography: "mono" }}>
+    <Box
+      component="span"
+      className={className}
+      sx={[{ display: "inline-flex", alignItems: "center", gap: 0.25, maxWidth: "100%" }, ...list(sx)]}
+    >
+      <Box component="span" sx={identSx(children)}>
         {children}
       </Box>
       <MuiIconButton
@@ -49,7 +62,7 @@ export function Ident({ children, copy, className, sx }: { children: string; cop
           e.stopPropagation();
           void navigator.clipboard?.writeText(children).then(() => toast(`Copied ${children}`));
         }}
-        sx={{ my: -0.75, p: 0.5, color: "text.muted", "&:hover": { color: "text.primary" } }}
+        sx={{ my: -0.75, p: 0.5, flexShrink: 0, color: "text.muted", "&:hover": { color: "text.primary" } }}
         aria-label={`Copy ${children}`}
         title="Copy"
       >
