@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { PackagePlus, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { api, isApiError } from "@/api/client";
 import type { Batch, Medicine } from "@/api/types";
@@ -59,6 +58,9 @@ import {
   type MedicineFormOutput,
 } from "./medicineForm";
 import { ExpiryMark, MONEY_HINT, qty } from "./shared";
+import Box from "@mui/material/Box";
+import AddBoxRounded from "@mui/icons-material/AddBoxRounded";
+import EditRounded from "@mui/icons-material/EditRounded";
 
 export function MedicineDetailPage() {
   return (
@@ -79,7 +81,11 @@ function Detail() {
 
   const canManage = can("medicines:manage");
   const canPrice = can("medicines:price");
-  const editLabel = canManage ? "Edit details" : medicine.unit_price === null ? "Set selling price" : "Change selling price";
+  const editLabel = canManage
+    ? "Edit details"
+    : medicine.unit_price === null
+      ? "Set selling price"
+      : "Change selling price";
 
   return (
     <>
@@ -90,18 +96,20 @@ function Detail() {
         meta={!medicine.is_active && <ActiveStatusMark active={false} />}
         actions={
           canAny("medicines:manage", "medicines:price") && (
-            <Button icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(true)}>
+            <Button icon={<EditRounded sx={{ fontSize: 16 }} aria-hidden />} onClick={() => setEditing(true)}>
               {editLabel}
             </Button>
           )
         }
       />
 
-      <div className="space-y-5">
+      <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
         {medicine.unit_price === null && (
           <Notice tone="caution" title="No selling price yet">
             It can&apos;t be dispensed until a price is set.
-            {canPrice ? " Set one with the button above." : " Ask someone with pricing permission (accounts or administration) to set it."}
+            {canPrice
+              ? " Set one with the button above."
+              : " Ask someone with pricing permission (accounts or administration) to set it."}
           </Notice>
         )}
         {!medicine.is_active && (
@@ -122,13 +130,20 @@ function Detail() {
                 label: "Selling price per unit",
                 value: medicine.unit_price === null ? null : <MoneyText amount={medicine.unit_price} />,
               },
-              { label: "Reorder level", value: <span className="tabular">{qty(medicine.reorder_level)} units</span> },
+              {
+                label: "Reorder level",
+                value: (
+                  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    {qty(medicine.reorder_level)} units
+                  </Box>
+                ),
+              },
             ]}
           />
         </Section>
 
         {can("pharmacy:read") && <Batches medicine={medicine} />}
-      </div>
+      </Box>
 
       {canAny("medicines:manage", "medicines:price") && (
         <EditMedicineDialog
@@ -180,7 +195,10 @@ function EditMedicineDialog({
     if (!canManage) CATALOGUE_FIELDS.forEach((k) => delete diff[k]);
     if (!canPrice) delete diff.unit_price;
     if ("unit_price" in diff && diff.unit_price === null) {
-      setError("unit_price", { type: "manual", message: "A selling price can't be removed once set. Enter the new price." });
+      setError("unit_price", {
+        type: "manual",
+        message: "A selling price can't be removed once set. Enter the new price.",
+      });
       return;
     }
     if (Object.keys(diff).length === 0) {
@@ -198,7 +216,8 @@ function EditMedicineDialog({
       onOpenChange(false);
     } catch (err) {
       // PATCH ends in the same state when repeated, so a network error is safe to resubmit.
-      if (isApiError(err) && err.status === 409) void qc.invalidateQueries({ queryKey: medicineKeys.detail(medicine.id) });
+      if (isApiError(err) && err.status === 409)
+        void qc.invalidateQueries({ queryKey: medicineKeys.detail(medicine.id) });
       setTopError(applyServerErrors(err, setError, MEDICINE_FIELDS));
     }
   };
@@ -212,15 +231,25 @@ function EditMedicineDialog({
       size="lg"
       dismissable={!isSubmitting}
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
         <FormError message={topError} />
         {canManage && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
             <Field label="Name" htmlFor="edit-name" error={errors.name?.message} required>
-              <Input {...fieldAria("edit-name", errors.name?.message)} maxLength={150} autoComplete="off" {...register("name")} />
+              <Input
+                {...fieldAria("edit-name", errors.name?.message)}
+                maxLength={150}
+                autoComplete="off"
+                {...register("name")}
+              />
             </Field>
             <Field label="Generic name" htmlFor="edit-generic" error={errors.generic_name?.message} optional>
-              <Input {...fieldAria("edit-generic", errors.generic_name?.message)} maxLength={150} autoComplete="off" {...register("generic_name")} />
+              <Input
+                {...fieldAria("edit-generic", errors.generic_name?.message)}
+                maxLength={150}
+                autoComplete="off"
+                {...register("generic_name")}
+              />
             </Field>
             <Field label="Form" htmlFor="edit-form" error={errors.form?.message} required>
               <Select {...fieldAria("edit-form", errors.form?.message)} {...register("form")}>
@@ -232,7 +261,12 @@ function EditMedicineDialog({
               </Select>
             </Field>
             <Field label="Strength" htmlFor="edit-strength" error={errors.strength?.message} required>
-              <Input {...fieldAria("edit-strength", errors.strength?.message)} maxLength={50} autoComplete="off" {...register("strength")} />
+              <Input
+                {...fieldAria("edit-strength", errors.strength?.message)}
+                maxLength={50}
+                autoComplete="off"
+                {...register("strength")}
+              />
             </Field>
             <Field
               label="Reorder level"
@@ -241,12 +275,16 @@ function EditMedicineDialog({
               hint="Usable units at or below this count as low stock."
               required
             >
-              <Input {...fieldAria("edit-reorder", errors.reorder_level?.message, true)} inputMode="numeric" {...register("reorder_level")} />
+              <Input
+                {...fieldAria("edit-reorder", errors.reorder_level?.message, true)}
+                inputMode="numeric"
+                {...register("reorder_level")}
+              />
             </Field>
-            <div className="flex items-end pb-2.5">
+            <Box sx={{ display: "flex", alignItems: "flex-end", pb: 1.25 }}>
               <Checkbox label="Active" hint="Deactivated medicines can't be prescribed." {...register("is_active")} />
-            </div>
-          </div>
+            </Box>
+          </Box>
         )}
 
         {canPrice ? (
@@ -255,35 +293,58 @@ function EditMedicineDialog({
             htmlFor="edit-price"
             error={errors.unit_price?.message}
             hint={`${MONEY_HINT} Applies to what is dispensed from now on.`}
-            className="max-w-xs"
+            sx={{ maxWidth: "320px" }}
           >
             <Input
               {...fieldAria("edit-price", errors.unit_price?.message, true)}
               inputMode="decimal"
-              className="tabular"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
               autoFocus={!canManage}
               {...register("unit_price")}
             />
           </Field>
         ) : (
-          <div className="rounded-md border border-rule bg-paper px-3 py-2 text-sm">
-            <p className="text-ink-3">Selling price per unit</p>
-            <p className="mt-0.5">
-              {medicine.unit_price === null ? <span className="text-caution">Not set</span> : <MoneyText amount={medicine.unit_price} />}
-            </p>
-            <p className="mt-1 text-xs text-ink-3">Only someone with pricing permission can change it.</p>
-          </div>
+          <Box
+            sx={{
+              borderRadius: "4px",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.default",
+              px: 1.5,
+              py: 1,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+            }}
+          >
+            <Box component="p" sx={{ color: "text.muted" }}>
+              Selling price per unit
+            </Box>
+            <Box component="p" sx={{ mt: 0.25 }}>
+              {medicine.unit_price === null ? (
+                <Box component="span" sx={{ color: "warning.main" }}>
+                  Not set
+                </Box>
+              ) : (
+                <MoneyText amount={medicine.unit_price} />
+              )}
+            </Box>
+            <Box component="p" sx={{ mt: 0.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              Only someone with pricing permission can change it.
+            </Box>
+          </Box>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-rule pt-3">
+        <Box
+          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
+        >
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" loading={isSubmitting}>
             Save changes
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }
@@ -331,7 +392,11 @@ function Batches({ medicine }: { medicine: Medicine }) {
             onChange={(e) => setIncludeEmpty(e.target.checked)}
           />
           {can("pharmacy:manage") && (
-            <Button variant="primary" icon={<PackagePlus className="size-4" aria-hidden />} onClick={() => setReceiving(true)}>
+            <Button
+              variant="primary"
+              icon={<AddBoxRounded sx={{ fontSize: 16 }} aria-hidden />}
+              onClick={() => setReceiving(true)}
+            >
               Receive delivery
             </Button>
           )}
@@ -346,10 +411,12 @@ function Batches({ medicine }: { medicine: Medicine }) {
         <LoadingBlock label="Loading batches" />
       ) : data.length === 0 ? (
         <EmptyState title={includeEmpty ? "No batches received yet" : "No stock on hand"}>
-          {includeEmpty ? "Deliveries you receive appear here." : "Batches that still hold units appear here. Tick “Show empty batches” to see the rest."}
+          {includeEmpty
+            ? "Deliveries you receive appear here."
+            : "Batches that still hold units appear here. Tick “Show empty batches” to see the rest."}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -365,11 +432,19 @@ function Batches({ medicine }: { medicine: Medicine }) {
             </THead>
             <TBody>
               {data.map((b) => (
-                <TR key={b.id} muted={b.quantity_on_hand === 0} onClick={() => router.push(`/pharmacy/batches/${b.id}`)}>
+                <TR
+                  key={b.id}
+                  muted={b.quantity_on_hand === 0}
+                  onClick={() => router.push(`/pharmacy/batches/${b.id}`)}
+                >
                   <TD>
-                    <Link href={`/pharmacy/batches/${b.id}`} className="hover:underline">
+                    <Box
+                      component={Link}
+                      href={`/pharmacy/batches/${b.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       <Ident>{b.batch_number}</Ident>
-                    </Link>
+                    </Box>
                   </TD>
                   <TD>
                     <DayText day={b.expiry_date} />
@@ -386,7 +461,13 @@ function Batches({ medicine }: { medicine: Medicine }) {
                   <TD align="right">
                     <MoneyText amount={b.unit_cost} />
                   </TD>
-                  <TD className="text-ink-2">{b.supplier ?? <span className="text-ink-3">–</span>}</TD>
+                  <TD sx={{ color: "text.secondary" }}>
+                    {b.supplier ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
                   <TD>
                     <DateTimeText iso={b.received_at} />
                   </TD>
@@ -394,7 +475,7 @@ function Batches({ medicine }: { medicine: Medicine }) {
               ))}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
 
       {can("pharmacy:manage") && (
@@ -422,29 +503,30 @@ function UnconfirmedDelivery({ u, onDismiss }: { u: Unconfirmed; onDismiss: () =
   const batch = <Ident>{u.batchNumber}</Ident>;
   if (u.state === "checking") {
     return (
-      <Notice tone="caution" title="We couldn't confirm the delivery was recorded" className="mb-4">
+      <Notice tone="caution" title="We couldn't confirm the delivery was recorded" sx={{ mb: 2 }}>
         Reloading the batch list to check for batch {batch}. Don&apos;t receive it again yet.
       </Notice>
     );
   }
   if (u.state === "found") {
     return (
-      <Notice tone="calm" title="The delivery was recorded" className="mb-4" action={dismiss}>
+      <Notice tone="calm" title="The delivery was recorded" sx={{ mb: 2 }} action={dismiss}>
         Batch {batch} is in the reloaded list. Check its quantity; don&apos;t receive it again.
       </Notice>
     );
   }
   if (u.state === "missing") {
     return (
-      <Notice tone="caution" title="The delivery doesn't appear to be recorded" className="mb-4" action={dismiss}>
-        Batch {batch} isn&apos;t in the reloaded list. Check the list below, then receive it again if it&apos;s still missing.
+      <Notice tone="caution" title="The delivery doesn't appear to be recorded" sx={{ mb: 2 }} action={dismiss}>
+        Batch {batch} isn&apos;t in the reloaded list. Check the list below, then receive it again if it&apos;s still
+        missing.
       </Notice>
     );
   }
   return (
-    <Notice tone="alert" title="We couldn't confirm the delivery was recorded" className="mb-4" action={dismiss}>
-      The batch list couldn&apos;t be reloaded either. Check the connection and reload the page, then look for batch {batch}{" "}
-      before receiving it again.
+    <Notice tone="alert" title="We couldn't confirm the delivery was recorded" sx={{ mb: 2 }} action={dismiss}>
+      The batch list couldn&apos;t be reloaded either. Check the connection and reload the page, then look for batch{" "}
+      {batch} before receiving it again.
     </Notice>
   );
 }
@@ -549,9 +631,9 @@ function ReceiveDeliveryDialog({
       size="lg"
       dismissable={!isSubmitting}
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
         <FormError message={topError} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field
             label="Batch number"
             htmlFor="rcv-batch"
@@ -563,12 +645,18 @@ function ReceiveDeliveryDialog({
               {...fieldAria("rcv-batch", errors.batch_number?.message, true)}
               maxLength={50}
               autoComplete="off"
-              className="font-mono"
+              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
               autoFocus
               {...register("batch_number")}
             />
           </Field>
-          <Field label="Expiry date" htmlFor="rcv-expiry" error={errors.expiry_date?.message} hint="After today." required>
+          <Field
+            label="Expiry date"
+            htmlFor="rcv-expiry"
+            error={errors.expiry_date?.message}
+            hint="After today."
+            required
+          >
             <DateInput
               {...fieldAria("rcv-expiry", errors.expiry_date?.message, true)}
               min={addDays(today, 1)}
@@ -576,24 +664,48 @@ function ReceiveDeliveryDialog({
             />
           </Field>
           <Field label="Quantity (units)" htmlFor="rcv-qty" error={errors.quantity?.message} required>
-            <Input {...fieldAria("rcv-qty", errors.quantity?.message)} inputMode="numeric" className="tabular" {...register("quantity")} />
+            <Input
+              {...fieldAria("rcv-qty", errors.quantity?.message)}
+              inputMode="numeric"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
+              {...register("quantity")}
+            />
           </Field>
-          <Field label="Unit cost" htmlFor="rcv-cost" error={errors.unit_cost?.message} hint="What the hospital paid per unit." optional>
-            <Input {...fieldAria("rcv-cost", errors.unit_cost?.message, true)} inputMode="decimal" className="tabular" {...register("unit_cost")} />
+          <Field
+            label="Unit cost"
+            htmlFor="rcv-cost"
+            error={errors.unit_cost?.message}
+            hint="What the hospital paid per unit."
+            optional
+          >
+            <Input
+              {...fieldAria("rcv-cost", errors.unit_cost?.message, true)}
+              inputMode="decimal"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
+              {...register("unit_cost")}
+            />
           </Field>
-          <Field label="Supplier" htmlFor="rcv-supplier" error={errors.supplier?.message} optional className="sm:col-span-2">
+          <Field
+            label="Supplier"
+            htmlFor="rcv-supplier"
+            error={errors.supplier?.message}
+            optional
+            sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+          >
             <Input {...fieldAria("rcv-supplier", errors.supplier?.message)} maxLength={200} {...register("supplier")} />
           </Field>
-        </div>
-        <div className="flex justify-end gap-2 border-t border-rule pt-3">
+        </Box>
+        <Box
+          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
+        >
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Go back
           </Button>
           <Button type="submit" variant="primary" loading={isSubmitting}>
             Receive delivery
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }

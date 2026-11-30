@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api, isApiError } from "@/api/client";
 import type { Medicine, MedicineForm } from "@/api/types";
@@ -44,6 +43,8 @@ import { medicineFormLabel, medicineForms } from "@/lib/labels";
 import { medicineKeys, useMedicines } from "./api";
 import { MedicineName, qty } from "./shared";
 import { makeMedicineSchema, MEDICINE_FIELDS, type MedicineFormInput, type MedicineFormOutput } from "./medicineForm";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
 
 const LIMIT = 25;
 
@@ -87,7 +88,11 @@ function Catalogue() {
         description="The catalogue doctors prescribe from. A medicine needs a selling price before it can be dispensed."
         actions={
           can("medicines:manage") && (
-            <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
+            <Button
+              variant="primary"
+              icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />}
+              onClick={() => setAdding(true)}
+            >
               Add medicine
             </Button>
           )
@@ -100,12 +105,26 @@ function Catalogue() {
           value={draft}
           onChange={setDraft}
           placeholder="Name or generic name"
-          className="w-full max-w-md"
+          sx={{ width: "100%", maxWidth: "448px" }}
         />
-        <div className="w-48">
-          <label htmlFor="filter-form" className="sr-only">
+        <Box sx={{ width: "192px" }}>
+          <Box
+            component="label"
+            htmlFor="filter-form"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
             Form
-          </label>
+          </Box>
           <Select id="filter-form" value={form} onChange={(e) => setForm(e.target.value, { offset: null })}>
             <option value="">All forms</option>
             {medicineForms.map((f) => (
@@ -114,12 +133,12 @@ function Catalogue() {
               </option>
             ))}
           </Select>
-        </div>
+        </Box>
         <Checkbox
           label="Include deactivated"
           checked={includeInactive}
           onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
-          className="pb-2.5"
+          sx={{ pb: 1.25 }}
         />
       </Toolbar>
 
@@ -142,7 +161,7 @@ function Catalogue() {
           {filtered ? "Check the spelling or clear the form filter." : "Medicines you add appear here."}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -158,15 +177,27 @@ function Catalogue() {
               {data.items.map((m) => (
                 <TR key={m.id} muted={!m.is_active} onClick={() => router.push(`/pharmacy/medicines/${m.id}`)}>
                   <TD>
-                    <Link href={`/pharmacy/medicines/${m.id}`} className="hover:underline">
+                    <Box
+                      component={Link}
+                      href={`/pharmacy/medicines/${m.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       <MedicineName medicine={{ ...m, form: undefined, generic_name: null }} />
-                    </Link>
+                    </Box>
                   </TD>
-                  <TD className="text-ink-2">{m.generic_name ?? <span className="text-ink-3">–</span>}</TD>
+                  <TD sx={{ color: "text.secondary" }}>
+                    {m.generic_name ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
                   <TD>{medicineFormLabel(m.form)}</TD>
                   <TD align="right">
                     {m.unit_price === null ? (
-                      <span className="text-sm text-caution">No price yet</span>
+                      <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "warning.main" }}>
+                        No price yet
+                      </Box>
                     ) : (
                       <MoneyText amount={m.unit_price} />
                     )}
@@ -180,7 +211,7 @@ function Catalogue() {
             </TBody>
           </Table>
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="medicines" />
-        </div>
+        </Box>
       )}
 
       {can("medicines:manage") && (
@@ -278,19 +309,36 @@ function AddMedicineDialog({
       size="lg"
       dismissable={!isSubmitting}
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
         <FormError message={topError} />
         {unconfirmed && (
           <Notice tone="caution" title="We couldn't confirm the medicine was added">
             Close this and search the catalogue for it before adding it again.
           </Notice>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" htmlFor="med-name" error={errors.name?.message} required hint="As it appears on the pack.">
-            <Input {...fieldAria("med-name", errors.name?.message, true)} maxLength={150} autoComplete="off" autoFocus {...register("name")} />
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
+          <Field
+            label="Name"
+            htmlFor="med-name"
+            error={errors.name?.message}
+            required
+            hint="As it appears on the pack."
+          >
+            <Input
+              {...fieldAria("med-name", errors.name?.message, true)}
+              maxLength={150}
+              autoComplete="off"
+              autoFocus
+              {...register("name")}
+            />
           </Field>
           <Field label="Generic name" htmlFor="med-generic" error={errors.generic_name?.message} optional>
-            <Input {...fieldAria("med-generic", errors.generic_name?.message)} maxLength={150} autoComplete="off" {...register("generic_name")} />
+            <Input
+              {...fieldAria("med-generic", errors.generic_name?.message)}
+              maxLength={150}
+              autoComplete="off"
+              {...register("generic_name")}
+            />
           </Field>
           <Field label="Form" htmlFor="med-form" error={errors.form?.message} required>
             <Select {...fieldAria("med-form", errors.form?.message)} {...register("form")}>
@@ -304,8 +352,19 @@ function AddMedicineDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Strength" htmlFor="med-strength" error={errors.strength?.message} hint="For example 500 mg or 5 mg/ml." required>
-            <Input {...fieldAria("med-strength", errors.strength?.message, true)} maxLength={50} autoComplete="off" {...register("strength")} />
+          <Field
+            label="Strength"
+            htmlFor="med-strength"
+            error={errors.strength?.message}
+            hint="For example 500 mg or 5 mg/ml."
+            required
+          >
+            <Input
+              {...fieldAria("med-strength", errors.strength?.message, true)}
+              maxLength={50}
+              autoComplete="off"
+              {...register("strength")}
+            />
           </Field>
           <Field
             label="Reorder level"
@@ -314,7 +373,11 @@ function AddMedicineDialog({
             hint="Usable units at or below this count as low stock."
             required
           >
-            <Input {...fieldAria("med-reorder", errors.reorder_level?.message, true)} inputMode="numeric" {...register("reorder_level")} />
+            <Input
+              {...fieldAria("med-reorder", errors.reorder_level?.message, true)}
+              inputMode="numeric"
+              {...register("reorder_level")}
+            />
           </Field>
           {canPrice ? (
             <Field
@@ -324,23 +387,33 @@ function AddMedicineDialog({
               hint="Needed before it can be dispensed. Up to two decimals."
               optional
             >
-              <Input {...fieldAria("med-price", errors.unit_price?.message, true)} inputMode="decimal" className="tabular" {...register("unit_price")} />
+              <Input
+                {...fieldAria("med-price", errors.unit_price?.message, true)}
+                inputMode="decimal"
+                sx={{ fontVariantNumeric: "tabular-nums" }}
+                {...register("unit_price")}
+              />
             </Field>
           ) : (
-            <p className="self-end pb-2 text-sm text-ink-2">
+            <Box
+              component="p"
+              sx={{ alignSelf: "flex-end", pb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+            >
               Someone with pricing permission sets the selling price. Until then it can&apos;t be dispensed.
-            </p>
+            </Box>
           )}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-rule pt-3">
+        </Box>
+        <Box
+          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
+        >
           <Button variant="ghost" onClick={() => close(false)} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" loading={isSubmitting}>
             Add medicine
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }

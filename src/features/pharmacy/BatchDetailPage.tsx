@@ -42,12 +42,12 @@ import {
   fieldAria,
   type Tone,
 } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { applyServerErrors } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { movementKindLabel } from "@/lib/labels";
 import { invalidateStock, pharmacyKeys, useBatch, useMovements } from "./api";
 import { ExpiryMark, MedicineName, qty, signedQty } from "./shared";
+import Box from "@mui/material/Box";
 
 export function BatchDetailPage() {
   return (
@@ -107,10 +107,10 @@ function BatchDetail() {
       <PageHeader
         back={{ href: `/pharmacy/medicines/${batch.medicine.id}`, label: "Back to the medicine" }}
         title={
-          <span className="flex flex-wrap items-baseline gap-x-3">
+          <Box component="span" sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1.5 }}>
             <span>Batch</span>
             <Ident copy>{batch.batch_number}</Ident>
-          </span>
+          </Box>
         }
         description={
           <TextLink href={`/pharmacy/medicines/${batch.medicine.id}`}>
@@ -131,22 +131,47 @@ function BatchDetail() {
         }
       />
 
-      <div className="space-y-5">
+      <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
         {unconfirmed && <UnconfirmedNotice u={unconfirmed} onDismiss={() => setUnconfirmed(null)} />}
 
         <Section title="Batch">
           <KeyValues
             columns={3}
             items={[
-              { label: "On hand", value: <span className="tabular text-lg font-semibold">{qty(batch.quantity_on_hand)} units</span> },
-              { label: "Received", value: <span className="tabular">{qty(batch.quantity_received)} units</span> },
+              {
+                label: "On hand",
+                value: (
+                  <Box
+                    component="span"
+                    sx={{
+                      fontVariantNumeric: "tabular-nums",
+                      fontSize: "1.075rem",
+                      lineHeight: "1.5rem",
+                      fontWeight: 500,
+                    }}
+                  >
+                    {qty(batch.quantity_on_hand)} units
+                  </Box>
+                ),
+              },
+              {
+                label: "Received",
+                value: (
+                  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    {qty(batch.quantity_received)} units
+                  </Box>
+                ),
+              },
               {
                 label: "Expiry date",
                 value: (
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Box
+                    component="span"
+                    sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}
+                  >
                     <DayText day={batch.expiry_date} long />
                     <ExpiryMark expiryDate={batch.expiry_date} today={today} />
-                  </span>
+                  </Box>
                 ),
               },
               { label: "Unit cost", value: batch.unit_cost === null ? null : <MoneyText amount={batch.unit_cost} /> },
@@ -162,7 +187,7 @@ function BatchDetail() {
           isFetching={movementsQuery.isFetching}
           onRetry={() => movementsQuery.refetch()}
         />
-      </div>
+      </Box>
 
       {can("pharmacy:manage") && dialog && (
         <AdjustDialog
@@ -195,15 +220,15 @@ function UnconfirmedNotice({ u, onDismiss }: { u: Unconfirmed; onDismiss: () => 
   if (u.state === "failed") {
     return (
       <Notice tone="alert" title="We couldn't confirm the change was recorded" action={dismiss}>
-        The ledger couldn&apos;t be reloaded either. Check the connection and reload the page, then look for “{u.summary}” in
-        the ledger before recording it again.
+        The ledger couldn&apos;t be reloaded either. Check the connection and reload the page, then look for “
+        {u.summary}” in the ledger before recording it again.
       </Notice>
     );
   }
   return (
     <Notice tone="caution" title="Check the ledger before trying again" action={dismiss}>
-      We couldn&apos;t confirm “{u.summary}” was recorded. The ledger below has been reloaded: if it&apos;s there, it was
-      saved. Record it again only if it&apos;s missing.
+      We couldn&apos;t confirm “{u.summary}” was recorded. The ledger below has been reloaded: if it&apos;s there, it
+      was saved. Record it again only if it&apos;s missing.
     </Notice>
   );
 }
@@ -241,7 +266,7 @@ function Ledger({
       ) : rows.length === 0 ? (
         <EmptyState title="No movements recorded" />
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -261,13 +286,31 @@ function Ledger({
                   </TD>
                   <TD>
                     <StatusMark tone={kindTone[m.kind]}>{movementKindLabel[m.kind] ?? m.kind}</StatusMark>
-                    {m.reference && <Ident className="mt-0.5 block text-xs text-ink-3">{m.reference}</Ident>}
+                    {m.reference && (
+                      <Ident
+                        sx={{
+                          mt: 0.25,
+                          display: "block",
+                          fontSize: "0.78rem",
+                          lineHeight: "1.1rem",
+                          color: "text.muted",
+                        }}
+                      >
+                        {m.reference}
+                      </Ident>
+                    )}
                   </TD>
-                  <TD align="right" className={cn("font-semibold", m.quantity < 0 ? "text-alert" : "text-scrub")}>
+                  <TD align="right" sx={{ fontWeight: 500, color: m.quantity < 0 ? "error.main" : "primary.main" }}>
                     {signedQty(m.quantity)}
                   </TD>
                   <TD align="right">{qty(m.balance_after)}</TD>
-                  <TD className="max-w-[40ch] text-ink-2">{m.reason ?? <span className="text-ink-3">–</span>}</TD>
+                  <TD sx={{ maxWidth: "40ch", color: "text.secondary" }}>
+                    {m.reason ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
                   <TD>
                     <Person person={m.recorded_by} />
                   </TD>
@@ -275,7 +318,7 @@ function Ledger({
               ))}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
     </Section>
   );
@@ -289,13 +332,12 @@ const adjustSchema = z.object({
   quantity: z
     .string()
     .trim()
-    .refine((v) => /^\d{1,7}$/.test(v) && Number(v) >= 1 && Number(v) <= 1_000_000, "A whole number of units from 1 to 1,000,000.")
+    .refine(
+      (v) => /^\d{1,7}$/.test(v) && Number(v) >= 1 && Number(v) <= 1_000_000,
+      "A whole number of units from 1 to 1,000,000.",
+    )
     .transform((v) => Number(v)),
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Give a reason of at least 3 characters.")
-    .max(500, "Keep it under 500 characters."),
+  reason: z.string().trim().min(3, "Give a reason of at least 3 characters.").max(500, "Keep it under 500 characters."),
 });
 
 type AdjustInput = z.input<typeof adjustSchema>;
@@ -352,7 +394,9 @@ function AdjustDialog({
         reason: v.reason,
       });
       invalidateStock(qc);
-      toast.success(v.kind === "write_off" ? `Wrote off ${qty(v.quantity)} units` : `Adjustment of ${signedQty(signed)} recorded`);
+      toast.success(
+        v.kind === "write_off" ? `Wrote off ${qty(v.quantity)} units` : `Adjustment of ${signedQty(signed)} recorded`,
+      );
       onClose();
     } catch (err) {
       if (isApiError(err) && err.networkError) {
@@ -385,42 +429,102 @@ function AdjustDialog({
       description={`Batch ${batch.batch_number}, ${qty(batch.quantity_on_hand)} units on hand.`}
       dismissable={!isSubmitting}
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
         <FormError error={topError} />
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-semibold text-ink">What happened</legend>
-          <div className="space-y-2">
-            <label className="flex items-start gap-2.5 text-sm">
-              <input type="radio" value="adjustment" className="mt-0.5 size-4 accent-scrub" {...register("kind")} />
+          <Box
+            component="legend"
+            sx={{ mb: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+          >
+            What happened
+          </Box>
+          <Box sx={{ "& > :not(:last-child)": { mb: 1 } }}>
+            <Box
+              component="label"
+              sx={{ display: "flex", alignItems: "flex-start", gap: 1.25, fontSize: "0.875rem", lineHeight: "1.3rem" }}
+            >
+              <Box
+                component="input"
+                type="radio"
+                value="adjustment"
+                sx={{ mt: 0.25, width: "16px", height: "16px", accentColor: "var(--mui-palette-primary-main)" }}
+                {...register("kind")}
+              />
               <span>
-                <span className="text-ink">The count differs from the record</span>
-                <span className="block text-xs text-ink-3">A stock count correction, up or down.</span>
+                <Box component="span" sx={{ color: "text.primary" }}>
+                  The count differs from the record
+                </Box>
+                <Box
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                >
+                  A stock count correction, up or down.
+                </Box>
               </span>
-            </label>
-            <label className="flex items-start gap-2.5 text-sm">
-              <input type="radio" value="write_off" className="mt-0.5 size-4 accent-scrub" {...register("kind")} />
+            </Box>
+            <Box
+              component="label"
+              sx={{ display: "flex", alignItems: "flex-start", gap: 1.25, fontSize: "0.875rem", lineHeight: "1.3rem" }}
+            >
+              <Box
+                component="input"
+                type="radio"
+                value="write_off"
+                sx={{ mt: 0.25, width: "16px", height: "16px", accentColor: "var(--mui-palette-primary-main)" }}
+                {...register("kind")}
+              />
               <span>
-                <span className="text-ink">Units are expired, damaged or lost</span>
-                <span className="block text-xs text-ink-3">A write-off always removes units.</span>
+                <Box component="span" sx={{ color: "text.primary" }}>
+                  Units are expired, damaged or lost
+                </Box>
+                <Box
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                >
+                  A write-off always removes units.
+                </Box>
               </span>
-            </label>
-          </div>
+            </Box>
+          </Box>
         </fieldset>
 
         {kind === "adjustment" && (
           <fieldset>
-            <legend className="mb-1.5 text-sm font-semibold text-ink">Direction</legend>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="radio" value="remove" className="size-4 accent-scrub" {...register("direction")} />
+            <Box
+              component="legend"
+              sx={{ mb: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+            >
+              Direction
+            </Box>
+            <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 3, rowGap: 1 }}>
+              <Box
+                component="label"
+                sx={{ display: "flex", alignItems: "center", gap: 1, fontSize: "0.875rem", lineHeight: "1.3rem" }}
+              >
+                <Box
+                  component="input"
+                  type="radio"
+                  value="remove"
+                  sx={{ width: "16px", height: "16px", accentColor: "var(--mui-palette-primary-main)" }}
+                  {...register("direction")}
+                />
                 Fewer on the shelf: remove units
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="radio" value="add" className="size-4 accent-scrub" {...register("direction")} />
+              </Box>
+              <Box
+                component="label"
+                sx={{ display: "flex", alignItems: "center", gap: 1, fontSize: "0.875rem", lineHeight: "1.3rem" }}
+              >
+                <Box
+                  component="input"
+                  type="radio"
+                  value="add"
+                  sx={{ width: "16px", height: "16px", accentColor: "var(--mui-palette-primary-main)" }}
+                  {...register("direction")}
+                />
                 More on the shelf: add units
-              </label>
-            </div>
+              </Box>
+            </Box>
           </fieldset>
         )}
 
@@ -436,35 +540,48 @@ function AdjustDialog({
                 : `On hand after this: ${qty(after)} units.`
           }
           required
-          className="max-w-xs"
+          sx={{ maxWidth: "320px" }}
         >
           <Input
             {...fieldAria("adj-qty", errors.quantity?.message, true)}
             inputMode="numeric"
-            className="tabular"
+            sx={{ fontVariantNumeric: "tabular-nums" }}
             autoFocus
             {...register("quantity")}
           />
         </Field>
         {after !== null && after < 0 && !errors.quantity && (
-          <p className="text-sm text-alert" role="alert">
+          <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }} role="alert">
             Only {qty(batch.quantity_on_hand)} units are on hand. Stock can&apos;t go below zero.
-          </p>
+          </Box>
         )}
 
-        <Field label="Reason" htmlFor="adj-reason" error={errors.reason?.message} hint="3 to 500 characters. It stays in the ledger." required>
-          <Textarea {...fieldAria("adj-reason", errors.reason?.message, true)} rows={3} maxLength={500} {...register("reason")} />
+        <Field
+          label="Reason"
+          htmlFor="adj-reason"
+          error={errors.reason?.message}
+          hint="3 to 500 characters. It stays in the ledger."
+          required
+        >
+          <Textarea
+            {...fieldAria("adj-reason", errors.reason?.message, true)}
+            rows={3}
+            maxLength={500}
+            {...register("reason")}
+          />
         </Field>
 
-        <div className="flex justify-end gap-2 border-t border-rule pt-3">
+        <Box
+          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
+        >
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
             Go back
           </Button>
           <Button type="submit" variant={kind === "write_off" ? "danger" : "primary"} loading={isSubmitting}>
             {title}
           </Button>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }

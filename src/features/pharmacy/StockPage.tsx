@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCw } from "lucide-react";
 import type { StockRow } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -36,6 +35,8 @@ import {
 import { useDebounced, useHospitalToday, useSearchParamState } from "@/lib/hooks";
 import { pharmacyKeys, useExpiring, useLowStock, useStock } from "./api";
 import { ExpiryMark, MedicineName, qty } from "./shared";
+import Box from "@mui/material/Box";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
 
 const DEFAULT_DAYS = 90;
 const VIEWS = ["stock", "low", "expiring"] as const;
@@ -72,7 +73,7 @@ function Stock() {
         description="Usable units exclude expired batches. Lists don't update on their own: refresh to see the latest counts."
         actions={
           <>
-            <Button onClick={refresh} loading={refreshing} icon={<RotateCw className="size-4" aria-hidden />}>
+            <Button onClick={refresh} loading={refreshing} icon={<RefreshRounded sx={{ fontSize: 16 }} aria-hidden />}>
               Refresh
             </Button>
             {can("pharmacy:dispense") && (
@@ -128,7 +129,7 @@ function AllStock() {
         value={draft}
         onChange={setDraft}
         placeholder="Name, generic name or strength"
-        className="mb-5 max-w-md"
+        sx={{ mb: 2.5, maxWidth: "448px" }}
       />
       {data.length === 0 ? (
         <EmptyState title="No active medicines yet">
@@ -137,7 +138,7 @@ function AllStock() {
       ) : rows.length === 0 ? (
         <EmptyState title={`No medicine matches “${q}”`}>Check the spelling, or try the generic name.</EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -153,22 +154,28 @@ function AllStock() {
               {rows.map((r) => (
                 <TR key={r.medicine.id} onClick={() => router.push(`/pharmacy/medicines/${r.medicine.id}`)}>
                   <TD>
-                    <Link href={`/pharmacy/medicines/${r.medicine.id}`} className="hover:underline">
+                    <Box
+                      component={Link}
+                      href={`/pharmacy/medicines/${r.medicine.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       <MedicineName medicine={r.medicine} />
-                    </Link>
+                    </Box>
                   </TD>
                   <TD align="right">{qty(r.usable)}</TD>
-                  <TD align="right" className={r.expired > 0 ? "text-alert" : "text-ink-3"}>
+                  <TD align="right" sx={{ color: r.expired > 0 ? "error.main" : "text.muted" }}>
                     {qty(r.expired)}
                   </TD>
                   <TD>
                     {r.next_expiry ? (
-                      <span className="flex flex-col gap-0.5">
+                      <Box component="span" sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>
                         <DayText day={r.next_expiry} />
-                        <ExpiryMark expiryDate={r.next_expiry} today={today} className="text-xs" />
-                      </span>
+                        <ExpiryMark expiryDate={r.next_expiry} today={today} sx={{ fontSize: "0.78rem" }} />
+                      </Box>
                     ) : (
-                      <span className="text-ink-3">–</span>
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
                     )}
                   </TD>
                   <TD align="right">{qty(r.reorder_level)}</TD>
@@ -179,12 +186,10 @@ function AllStock() {
               ))}
             </TBody>
           </Table>
-          <p className="pt-3 text-sm text-ink-3">
-            {rows.length === data.length
-              ? `${data.length} medicines`
-              : `${rows.length} of ${data.length} medicines`}
-          </p>
-        </div>
+          <Box component="p" sx={{ pt: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+            {rows.length === data.length ? `${data.length} medicines` : `${rows.length} of ${data.length} medicines`}
+          </Box>
+        </Box>
       )}
     </>
   );
@@ -207,8 +212,10 @@ function LowStock() {
   }
 
   return (
-    <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-      <p className="mb-2 text-sm text-ink-3">Usable units at or below the reorder level. Expired units don&apos;t count.</p>
+    <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+      <Box component="p" sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+        Usable units at or below the reorder level. Expired units don&apos;t count.
+      </Box>
       <Table>
         <THead>
           <tr>
@@ -224,9 +231,13 @@ function LowStock() {
           {data.map((r) => (
             <TR key={r.medicine.id} onClick={() => router.push(`/pharmacy/medicines/${r.medicine.id}`)}>
               <TD>
-                <Link href={`/pharmacy/medicines/${r.medicine.id}`} className="hover:underline">
+                <Box
+                  component={Link}
+                  href={`/pharmacy/medicines/${r.medicine.id}`}
+                  sx={{ "&:hover": { textDecoration: "underline" } }}
+                >
                   <MedicineName medicine={r.medicine} />
-                </Link>
+                </Box>
               </TD>
               <TD align="right">{qty(r.usable)}</TD>
               <TD align="right">{qty(r.reorder_level)}</TD>
@@ -241,7 +252,7 @@ function LowStock() {
           ))}
         </TBody>
       </Table>
-    </div>
+    </Box>
   );
 }
 
@@ -264,8 +275,9 @@ function Expiring() {
 
   return (
     <>
-      <form
-        className="mb-5 flex flex-wrap items-start gap-3"
+      <Box
+        component="form"
+        sx={{ mb: 2.5, display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1.5 }}
         onSubmit={(e) => {
           e.preventDefault();
           apply();
@@ -277,7 +289,7 @@ function Expiring() {
           htmlFor="expiring-days"
           error={draftError}
           hint="0 shows only batches that have already expired."
-          className="w-56"
+          sx={{ width: "224px" }}
         >
           <Input
             {...fieldAria("expiring-days", draftError, true)}
@@ -288,10 +300,10 @@ function Expiring() {
           />
         </Field>
         {/* Top-aligned: level with the box under the label, whatever the hint wraps to. */}
-        <Button type="submit" className="mt-6.5">
+        <Button type="submit" sx={{ mt: 3.25 }}>
           Show
         </Button>
-      </form>
+      </Box>
 
       {error ? (
         <ErrorNotice error={error} onRetry={() => refetch()} />
@@ -302,10 +314,10 @@ function Expiring() {
           Only batches that still hold units are listed.
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-          <p className="mb-2 text-sm text-ink-3">
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+          <Box component="p" sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
             Batches with units on hand, earliest expiry first. A batch is expired on its expiry date.
-          </p>
+          </Box>
           <Table>
             <THead>
               <tr>
@@ -324,33 +336,50 @@ function Expiring() {
                   return (
                     <TR key={b.id} onClick={() => router.push(`/pharmacy/batches/${b.id}`)}>
                       <TD>
-                        <Link
+                        <Box
+                          component={Link}
                           href={`/pharmacy/medicines/${b.medicine.id}`}
-                          className="hover:underline"
+                          sx={{ "&:hover": { textDecoration: "underline" } }}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <MedicineName medicine={b.medicine} generic={false} />
-                        </Link>
+                        </Box>
                       </TD>
                       <TD>
-                        <Link href={`/pharmacy/batches/${b.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
+                        <Box
+                          component={Link}
+                          href={`/pharmacy/batches/${b.id}`}
+                          sx={{ "&:hover": { textDecoration: "underline" } }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <Ident>{b.batch_number}</Ident>
-                        </Link>
+                        </Box>
                       </TD>
                       <TD>
                         <DayText day={b.expiry_date} />
                       </TD>
                       <TD>
-                        <ExpiryMark expiryDate={b.expiry_date} today={today} daysLeft={left} warnWithin={Math.max(days, 1)} />
+                        <ExpiryMark
+                          expiryDate={b.expiry_date}
+                          today={today}
+                          daysLeft={left}
+                          warnWithin={Math.max(days, 1)}
+                        />
                       </TD>
                       <TD align="right">{qty(b.quantity_on_hand)}</TD>
-                      <TD className="text-ink-2">{b.supplier ?? <span className="text-ink-3">–</span>}</TD>
+                      <TD sx={{ color: "text.secondary" }}>
+                        {b.supplier ?? (
+                          <Box component="span" sx={{ color: "text.muted" }}>
+                            –
+                          </Box>
+                        )}
+                      </TD>
                     </TR>
                   );
                 })}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
     </>
   );

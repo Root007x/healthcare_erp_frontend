@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCw } from "lucide-react";
 import { isApiError } from "@/api/client";
 import { fetchDispensingStatus, prescriptionKeys, useDispensingStatus, usePrescription } from "@/api/prescriptions";
 import type { Dispensation, DispensingStatus, Prescription } from "@/api/types";
@@ -36,10 +35,12 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { config } from "@/config";
-import { cn } from "@/lib/cn";
 import { routeLabel } from "@/lib/labels";
 import { dispense, invalidateAfterDispense, pharmacyKeys, type DispenseLine } from "./api";
 import { MedicineName, parsePrescriptionId, qty } from "./shared";
+import Box from "@mui/material/Box";
+import { alpha } from "@mui/material/styles";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
 
 const MAX_LINES = 30;
 const MAX_QTY = 100_000;
@@ -133,7 +134,7 @@ function Dispense() {
     <>
       <RxHeader rx={rx} />
 
-      <div className="space-y-5">
+      <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
         {unconfirmed && (
           <UnconfirmedNotice
             state={unconfirmed}
@@ -177,7 +178,7 @@ function Dispense() {
         />
 
         <EarlierHandovers status={status} excludeId={result?.id} />
-      </div>
+      </Box>
     </>
   );
 }
@@ -191,18 +192,24 @@ function RxHeader({ rx }: { rx: Prescription }) {
       meta={
         <>
           <span>
-            Prescribed by <span className="text-ink">{rx.doctor.full_name}</span>
+            Prescribed by{" "}
+            <Box component="span" sx={{ color: "text.primary" }}>
+              {rx.doctor.full_name}
+            </Box>
           </span>
           <span>
             Issued <DateTimeText iso={rx.issued_at} />
           </span>
           {/* The id is 36 characters: let it break on a phone rather than push the page sideways. */}
-          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+          <Box
+            component="span"
+            sx={{ display: "inline-flex", minWidth: "0px", maxWidth: "100%", alignItems: "center", gap: 0.75 }}
+          >
             Prescription{" "}
-            <Ident copy className="min-w-0 [&>.ident]:break-all [&>.ident]:whitespace-normal">
+            <Ident copy sx={{ minWidth: 0 }}>
               {rx.id}
             </Ident>
-          </span>
+          </Box>
           {rx.status === "cancelled" ? (
             <StatusMark tone="muted">Cancelled</StatusMark>
           ) : (
@@ -253,13 +260,18 @@ function UnconfirmedNotice({
         tone="caution"
         title="Nothing new is recorded yet"
         action={
-          <Button size="sm" onClick={onReload} loading={reloading} icon={<RotateCw className="size-3.5" aria-hidden />}>
+          <Button
+            size="sm"
+            onClick={onReload}
+            loading={reloading}
+            icon={<RefreshRounded sx={{ fontSize: 14 }} aria-hidden />}
+          >
             Reload status
           </Button>
         }
       >
-        The connection dropped and the reloaded status shows no new handover. If the connection was slow, reload again in a
-        moment. Dispense again only once you&apos;re sure the remaining quantities below are right.
+        The connection dropped and the reloaded status shows no new handover. If the connection was slow, reload again
+        in a moment. Dispense again only once you&apos;re sure the remaining quantities below are right.
       </Notice>
     );
   }
@@ -268,7 +280,12 @@ function UnconfirmedNotice({
       tone="alert"
       title="We couldn't confirm the handover was recorded"
       action={
-        <Button size="sm" onClick={onReload} loading={reloading} icon={<RotateCw className="size-3.5" aria-hidden />}>
+        <Button
+          size="sm"
+          onClick={onReload}
+          loading={reloading}
+          icon={<RefreshRounded sx={{ fontSize: 14 }} aria-hidden />}
+        >
           Reload status
         </Button>
       }
@@ -326,7 +343,10 @@ function DispenseForm({
   };
 
   const lines: DispenseLine[] = status.lines
-    .map((s) => ({ prescription_item_id: s.prescription_item_id, quantity: Number((values[s.prescription_item_id] ?? "").trim() || 0) }))
+    .map((s) => ({
+      prescription_item_id: s.prescription_item_id,
+      quantity: Number((values[s.prescription_item_id] ?? "").trim() || 0),
+    }))
     .filter((l) => Number.isFinite(l.quantity) && l.quantity > 0);
   const invalid = status.lines.some((s) => lineError(s.prescription_item_id));
   const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -378,7 +398,13 @@ function DispenseForm({
           : "Quantities start at what remains. Lower them for a partial handover; 0 skips a medicine."
       }
       actions={
-        <Button size="sm" variant="ghost" onClick={onRefresh} loading={refreshing} icon={<RotateCw className="size-3.5" aria-hidden />}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onRefresh}
+          loading={refreshing}
+          icon={<RefreshRounded sx={{ fontSize: 14 }} aria-hidden />}
+        >
           Reload status
         </Button>
       }
@@ -408,30 +434,51 @@ function DispenseForm({
               const label = `${item.medicine.name}${item.medicine.strength ? ` ${item.medicine.strength}` : ""}`;
               return (
                 <TR key={item.id} muted={!!s && s.remaining === 0}>
-                  <TD className="min-w-56">
+                  <TD sx={{ minWidth: "224px" }}>
                     <MedicineName medicine={item.medicine} generic={false} />
-                    <p className="mt-0.5 text-sm text-ink-2">
+                    <Box
+                      component="p"
+                      sx={{ mt: 0.25, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                    >
                       {[
                         item.dose,
                         routeLabel[item.route] ?? item.route,
                         item.frequency,
                         item.duration_days ? `for ${item.duration_days} days` : "until reviewed",
                       ].join(", ")}
-                    </p>
-                    {item.instructions && <p className="text-sm text-ink-3">{item.instructions}</p>}
+                    </Box>
+                    {item.instructions && (
+                      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+                        {item.instructions}
+                      </Box>
+                    )}
                   </TD>
                   <TD align="right">{qty(s?.prescribed ?? item.quantity)}</TD>
                   <TD align="right">{s ? qty(s.dispensed) : "–"}</TD>
-                  <TD align="right" className={cn(s && s.remaining > 0 && "font-semibold")}>
-                    {s ? (s.remaining === 0 ? <StatusMark tone="scrub">Done</StatusMark> : qty(s.remaining)) : "–"}
+                  <TD align="right" sx={s && s.remaining > 0 ? { fontWeight: 500 } : undefined}>
+                    {s ? s.remaining === 0 ? <StatusMark tone="scrub">Done</StatusMark> : qty(s.remaining) : "–"}
                   </TD>
                   {!readOnly && (
                     <TD align="right">
                       {s && s.remaining > 0 ? (
-                        <div className="ml-auto w-28">
-                          <label htmlFor={inputId} className="sr-only">
+                        <Box sx={{ ml: "auto", width: "112px" }}>
+                          <Box
+                            component="label"
+                            htmlFor={inputId}
+                            sx={{
+                              position: "absolute",
+                              width: "1px",
+                              height: "1px",
+                              p: 0,
+                              m: "-1px",
+                              overflow: "hidden",
+                              clip: "rect(0, 0, 0, 0)",
+                              whiteSpace: "nowrap",
+                              border: 0,
+                            }}
+                          >
                             Units of {label} to hand over now, up to {s.remaining}
-                          </label>
+                          </Box>
                           <Input
                             {...fieldAria(inputId, err)}
                             inputMode="numeric"
@@ -439,16 +486,29 @@ function DispenseForm({
                             value={values[item.id] ?? ""}
                             onChange={(e) => setValues((v) => ({ ...v, [item.id]: e.target.value }))}
                             disabled={busy}
-                            className="text-right tabular"
+                            sx={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
                           />
                           {err && (
-                            <p id={`${inputId}-error`} role="alert" className="mt-1 text-left text-xs text-alert">
+                            <Box
+                              component="p"
+                              id={`${inputId}-error`}
+                              role="alert"
+                              sx={{
+                                mt: 0.5,
+                                textAlign: "left",
+                                fontSize: "0.78rem",
+                                lineHeight: "1.1rem",
+                                color: "error.main",
+                              }}
+                            >
                               {err}
-                            </p>
+                            </Box>
                           )}
-                        </div>
+                        </Box>
                       ) : (
-                        <span className="text-ink-3">–</span>
+                        <Box component="span" sx={{ color: "text.muted" }}>
+                          –
+                        </Box>
                       )}
                     </TD>
                   )}
@@ -459,44 +519,68 @@ function DispenseForm({
         </Table>
 
         {rx.notes && (
-          <p className="mt-3 text-sm text-ink-2">
-            <span className="font-semibold text-ink">Doctor&apos;s note:</span> {rx.notes}
-          </p>
+          <Box component="p" sx={{ mt: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+            <Box component="span" sx={{ fontWeight: 500, color: "text.primary" }}>
+              Doctor&apos;s note:
+            </Box>{" "}
+            {rx.notes}
+          </Box>
         )}
 
         {!readOnly && (
-          <div className="mt-4 space-y-3 border-t border-rule pt-4">
+          <Box sx={{ mt: 2, "& > :not(:last-child)": { mb: 1.5 }, borderTop: 1, borderColor: "divider", pt: 2 }}>
             {error ? (
-              <div className="space-y-1">
+              <Box sx={{ "& > :not(:last-child)": { mb: 0.5 } }}>
                 <ErrorNotice error={error} compact />
                 {isApiError(error) && (error.status === 400 || error.status === 409) && (
-                  <p className="text-sm text-ink-2">Nothing was dispensed or billed. The quantities above have been reloaded.</p>
+                  <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                    Nothing was dispensed or billed. The quantities above have been reloaded.
+                  </Box>
                 )}
-              </div>
+              </Box>
             ) : null}
             {allDone ? (
-              <p className="text-sm text-ink-2">Everything on this prescription has been handed over.</p>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                Everything on this prescription has been handed over.
+              </Box>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-ink-2" aria-live="polite">
+              <Box
+                sx={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1.5,
+                }}
+              >
+                <Box
+                  component="p"
+                  sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                  aria-live="polite"
+                >
                   {lines.length === 0
                     ? "Nothing selected to hand over."
                     : `${lines.length} ${lines.length === 1 ? "medicine" : "medicines"}, ${qty(totalUnits)} units. An invoice is issued for exactly this.`}
-                </p>
-                <div className="flex flex-wrap gap-2">
+                </Box>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                   <Button variant="ghost" onClick={() => setAll(() => 0)} disabled={busy}>
                     Clear all
                   </Button>
                   <Button variant="ghost" onClick={() => setAll((r) => r)} disabled={busy}>
                     Everything remaining
                   </Button>
-                  <Button type="submit" variant="primary" loading={busy} disabled={lines.length === 0 || (showErrors && invalid)}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={busy}
+                    disabled={lines.length === 0 || (showErrors && invalid)}
+                  >
                     Dispense
                   </Button>
-                </div>
-              </div>
+                </Box>
+              </Box>
             )}
-          </div>
+          </Box>
         )}
       </form>
     </Section>
@@ -517,25 +601,57 @@ function DispenseResult({
   const { can } = useAuth();
   const units = result.items.reduce((s, l) => s + l.quantity, 0);
   return (
-    <section className="rounded-lg border border-scrub/40 bg-surface px-4 py-4 sm:px-5" aria-labelledby="dispense-result">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+    <Box
+      component="section"
+      sx={{
+        borderRadius: "12px",
+        border: 1,
+        borderColor: (t) => alpha(t.palette.primary.main, 0.4),
+        bgcolor: "background.paper",
+        px: { xs: 2, sm: 2.5 },
+        py: 2,
+      }}
+      aria-labelledby="dispense-result"
+    >
+      <Box
+        sx={{
+          mb: 1.5,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 1,
+        }}
+      >
         <div>
-          <h2 id="dispense-result" ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
+          <Box
+            component="h2"
+            id="dispense-result"
+            ref={headingRef}
+            tabIndex={-1}
+            sx={{
+              fontSize: "1.075rem",
+              lineHeight: "1.5rem",
+              fontWeight: 500,
+              color: "text.primary",
+              "&:focus": { outline: "none" },
+            }}
+          >
             Dispensed {qty(units)} units
-          </h2>
-          <p className="mt-0.5 text-sm text-ink-2">
+          </Box>
+          <Box component="p" sx={{ mt: 0.25, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
             <DateTimeText iso={result.dispensed_at} /> by <Person person={result.dispensed_by} />
-          </p>
+          </Box>
         </div>
         <Button size="sm" variant="ghost" onClick={onDone}>
           Done
         </Button>
-      </div>
+      </Box>
 
       <Notice
         tone="calm"
         title="Send the patient to the cashier"
-        className="mb-4"
+        sx={{ mb: 2 }}
         action={
           can("billing:read") ? (
             <ButtonLink size="sm" href={`/billing/invoices/${result.invoice.id}`}>
@@ -545,12 +661,12 @@ function DispenseResult({
         }
       >
         Invoice <Ident copy>{result.invoice.number}</Ident> for{" "}
-        <MoneyText amount={result.invoice.total} currency={config.currency} strong className="text-ink" /> was
+        <MoneyText amount={result.invoice.total} currency={config.currency} strong sx={{ color: "text.primary" }} /> was
         issued for exactly what was handed over.
       </Notice>
 
       <HandoverLines dispensation={result} />
-    </section>
+    </Box>
   );
 }
 
@@ -585,9 +701,9 @@ function HandoverLines({ dispensation }: { dispensation: Dispensation }) {
         </TBody>
       </Table>
       {hasSplit(dispensation) && (
-        <p className="pt-2 text-xs text-ink-3">
+        <Box component="p" sx={{ pt: 1, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
           Taken from the earliest-expiring batches first, so some medicines came from more than one batch.
-        </p>
+        </Box>
       )}
     </>
   );
@@ -612,33 +728,49 @@ function EarlierHandovers({ status, excludeId }: { status: DispensingStatus; exc
   if (list.length === 0) return null;
   return (
     <Section title="Earlier handovers" description="Newest first. Each one was billed on its own invoice.">
-      <ol className="divide-y divide-rule">
+      <Box component="ol" sx={{ "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" } }}>
         {list.map((d) => (
-          <li key={d.id} className="py-4 first:pt-0 last:pb-0">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+          <Box component="li" key={d.id} sx={{ py: 2, "&:first-of-type": { pt: 0 }, "&:last-of-type": { pb: 0 } }}>
+            <Box
+              sx={{
+                mb: 1,
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                columnGap: 2,
+                rowGap: 0.5,
+                fontSize: "0.875rem",
+                lineHeight: "1.3rem",
+              }}
+            >
               <p>
-                <span className="font-semibold">
+                <Box component="span" sx={{ fontWeight: 500 }}>
                   <DateTimeText iso={d.dispensed_at} />
-                </span>{" "}
-                <span className="text-ink-2">
+                </Box>{" "}
+                <Box component="span" sx={{ color: "text.secondary" }}>
                   by <Person person={d.dispensed_by} />
-                </span>
+                </Box>
               </p>
-              <p className="flex items-center gap-2">
+              <Box component="p" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 {can("billing:read") ? (
-                  <Link href={`/billing/invoices/${d.invoice.id}`} className="hover:underline">
+                  <Box
+                    component={Link}
+                    href={`/billing/invoices/${d.invoice.id}`}
+                    sx={{ "&:hover": { textDecoration: "underline" } }}
+                  >
                     <Ident>{d.invoice.number}</Ident>
-                  </Link>
+                  </Box>
                 ) : (
                   <Ident>{d.invoice.number}</Ident>
                 )}
                 <MoneyText amount={d.invoice.total} currency={config.currency} />
-              </p>
-            </div>
+              </Box>
+            </Box>
             <HandoverLines dispensation={d} />
-          </li>
+          </Box>
         ))}
-      </ol>
+      </Box>
     </Section>
   );
 }

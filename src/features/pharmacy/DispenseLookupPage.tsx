@@ -29,6 +29,7 @@ import {
 import { useDebounced } from "@/lib/hooks";
 import { usePatientSearch } from "@/features/patients/api";
 import { parsePrescriptionId } from "./shared";
+import Box from "@mui/material/Box";
 
 export function DispenseLookupPage() {
   return (
@@ -48,17 +49,17 @@ function Lookup() {
         title="Dispensing"
         description="Open the prescription, check what remains to hand over, and dispense. An invoice is issued for exactly what you hand over."
       />
-      <div className="max-w-4xl space-y-5">
+      <Box sx={{ maxWidth: "896px", "& > :not(:last-child)": { mb: 2.5 } }}>
         <ByPrescriptionId />
         {canSearchPatients ? (
           <ByPatient />
         ) : (
-          <p className="text-sm text-ink-3">
-            Your account can&apos;t search patients, so open prescriptions by their id. If prescriptions reach the pharmacy
-            without one, ask an administrator about patient search for your role.
-          </p>
+          <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+            Your account can&apos;t search patients, so open prescriptions by their id. If prescriptions reach the
+            pharmacy without one, ask an administrator about patient search for your role.
+          </Box>
         )}
-      </div>
+      </Box>
     </>
   );
 }
@@ -83,13 +84,14 @@ function ByPrescriptionId() {
       title="Open a prescription"
       description="The id is printed on the prescription, with a barcode or QR code. Scan it, type it, or paste the link."
     >
-      <form
+      <Box
+        component="form"
         onSubmit={(e) => {
           e.preventDefault();
           open();
         }}
         noValidate
-        className="flex flex-wrap items-start gap-3"
+        sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1.5 }}
       >
         <Field
           label="Prescription id"
@@ -100,7 +102,7 @@ function ByPrescriptionId() {
               Like <Ident>3f6c1a52-8a6e-4f0e-9b7c-1d2e3f4a5b6c</Ident>
             </>
           }
-          className="min-w-0 flex-1 basis-80"
+          sx={{ minWidth: "0px", flex: 1, flexBasis: "320px" }}
         >
           <Input
             {...fieldAria("rx-id", error, true)}
@@ -112,13 +114,13 @@ function ByPrescriptionId() {
             autoComplete="off"
             spellCheck={false}
             autoFocus
-            className="font-mono"
+            sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
           />
         </Field>
-        <Button type="submit" variant="primary" className="mt-7">
+        <Button type="submit" variant="primary" sx={{ mt: 3.5 }}>
           Open prescription
         </Button>
-      </form>
+      </Box>
     </Section>
   );
 }
@@ -147,7 +149,7 @@ function ByPatient() {
             value={draft}
             onChange={setDraft}
             placeholder="Name, P-000123, phone or national ID"
-            className="mb-4 max-w-xl"
+            sx={{ mb: 2, maxWidth: "576px" }}
           />
           {search && <PatientResults search={search} onChoose={setPatient} />}
         </>
@@ -161,10 +163,12 @@ function PatientResults({ search, onChoose }: { search: string; onChoose: (p: Pa
   if (error) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (isPending) return <LoadingBlock label="Finding patients" />;
   if (data.items.length === 0) {
-    return <EmptyState title={`No patient matches “${search}”`}>Check the spelling or try the patient number.</EmptyState>;
+    return (
+      <EmptyState title={`No patient matches “${search}”`}>Check the spelling or try the patient number.</EmptyState>
+    );
   }
   return (
-    <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+    <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
       <Table>
         <THead>
           <tr>
@@ -173,7 +177,22 @@ function PatientResults({ search, onChoose }: { search: string; onChoose: (p: Pa
             <TH>Age</TH>
             <TH>Phone</TH>
             <TH>
-              <span className="sr-only">Choose</span>
+              <Box
+                component="span"
+                sx={{
+                  position: "absolute",
+                  width: "1px",
+                  height: "1px",
+                  p: 0,
+                  m: "-1px",
+                  overflow: "hidden",
+                  clip: "rect(0, 0, 0, 0)",
+                  whiteSpace: "nowrap",
+                  border: 0,
+                }}
+              >
+                Choose
+              </Box>
             </TH>
           </tr>
         </THead>
@@ -183,9 +202,15 @@ function PatientResults({ search, onChoose }: { search: string; onChoose: (p: Pa
               <TD>
                 <Ident>{p.patient_number}</Ident>
               </TD>
-              <TD className="font-semibold">{p.full_name}</TD>
-              <TD className="tabular">{p.age ?? "–"}</TD>
-              <TD className="tabular">{p.phone ?? <span className="text-ink-3">–</span>}</TD>
+              <TD sx={{ fontWeight: 500 }}>{p.full_name}</TD>
+              <TD sx={{ fontVariantNumeric: "tabular-nums" }}>{p.age ?? "–"}</TD>
+              <TD sx={{ fontVariantNumeric: "tabular-nums" }}>
+                {p.phone ?? (
+                  <Box component="span" sx={{ color: "text.muted" }}>
+                    –
+                  </Box>
+                )}
+              </TD>
               <TD align="right">
                 <Button
                   size="sm"
@@ -202,9 +227,11 @@ function PatientResults({ search, onChoose }: { search: string; onChoose: (p: Pa
         </TBody>
       </Table>
       {data.total > data.items.length && (
-        <p className="pt-2 text-sm text-ink-3">Showing the first {data.items.length} of {data.total}. Narrow the search to find others.</p>
+        <Box component="p" sx={{ pt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          Showing the first {data.items.length} of {data.total}. Narrow the search to find others.
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -227,14 +254,26 @@ function PatientPrescriptions({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <Box
+        sx={{
+          mb: 2,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1.5,
+        }}
+      >
         <p>
-          <span className="font-semibold">{patient.full_name}</span> <Ident className="ml-1 text-ink-2">{patient.patient_number}</Ident>
+          <Box component="span" sx={{ fontWeight: 500 }}>
+            {patient.full_name}
+          </Box>{" "}
+          <Ident sx={{ ml: 0.5, color: "text.secondary" }}>{patient.patient_number}</Ident>
         </p>
         <Button size="sm" variant="ghost" onClick={onBack}>
           Choose another patient
         </Button>
-      </div>
+      </Box>
       {error ? (
         <ErrorNotice error={error} onRetry={() => refetch()} />
       ) : loading ? (
@@ -249,7 +288,22 @@ function PatientPrescriptions({
               <TH>Doctor</TH>
               <TH>Medicines</TH>
               <TH>
-                <span className="sr-only">Open</span>
+                <Box
+                  component="span"
+                  sx={{
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    p: 0,
+                    m: "-1px",
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                    border: 0,
+                  }}
+                >
+                  Open
+                </Box>
               </TH>
             </tr>
           </THead>
@@ -260,7 +314,7 @@ function PatientPrescriptions({
                   <DateTimeText iso={rx.issued_at} />
                 </TD>
                 <TD>{rx.doctor.full_name}</TD>
-                <TD className="text-ink-2">
+                <TD sx={{ color: "text.secondary" }}>
                   {rx.items
                     .map((it) => `${it.medicine.name}${it.medicine.strength ? ` ${it.medicine.strength}` : ""}`)
                     .join(", ")}

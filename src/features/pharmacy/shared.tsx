@@ -2,9 +2,10 @@
 
 import type { MedicineRef } from "@/api/types";
 import { StatusMark } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { medicineFormLabel } from "@/lib/labels";
 import { daysBetween } from "@/lib/time";
+import Box from "@mui/material/Box";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 export const MONEY_HINT = "Up to two decimals, for example 12.50.";
 
@@ -25,22 +26,31 @@ export function MedicineName({
   medicine,
   generic = true,
   className,
+  sx,
 }: {
   medicine: MedicineRef;
   generic?: boolean;
   className?: string;
+  sx?: SxProps<Theme>;
 }) {
   const extra = [medicine.form ? medicineFormLabel(medicine.form) : null, generic ? medicine.generic_name : null]
     .filter(Boolean)
     .join(", ");
   return (
-    <span className={className}>
-      <span className="font-semibold">
+    <Box component="span" className={className} sx={sx}>
+      <Box component="span" sx={{ fontWeight: 500 }}>
         {medicine.name}
         {medicine.strength ? ` ${medicine.strength}` : ""}
-      </span>
-      {extra && <span className="ml-1.5 text-sm font-normal text-ink-2">{extra}</span>}
-    </span>
+      </Box>
+      {extra && (
+        <Box
+          component="span"
+          sx={{ ml: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 400, color: "text.secondary" }}
+        >
+          {extra}
+        </Box>
+      )}
+    </Box>
   );
 }
 
@@ -64,29 +74,39 @@ export function ExpiryMark({
   daysLeft,
   warnWithin = 90,
   className,
+  sx,
 }: {
   expiryDate: string;
   today: string;
   daysLeft?: number;
   warnWithin?: number;
   className?: string;
+  sx?: SxProps<Theme>;
 }) {
   const left = daysLeft ?? daysBetween(today, expiryDate);
   if (left <= 0 || isExpired(expiryDate, today)) {
     return (
-      <StatusMark tone="alert" className={className}>
+      <StatusMark tone="alert" className={className} sx={sx}>
         {daysLeftLabel(Math.min(left, 0))}
       </StatusMark>
     );
   }
   if (left <= warnWithin) {
     return (
-      <StatusMark tone="caution" className={className}>
+      <StatusMark tone="caution" className={className} sx={sx}>
         {daysLeftLabel(left)}
       </StatusMark>
     );
   }
-  return <span className={cn("text-sm text-ink-3", className)}>{daysLeftLabel(left)}</span>;
+  return (
+    <Box
+      component="span"
+      className={className}
+      sx={[{ typography: "body2", color: "text.muted" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+    >
+      {daysLeftLabel(left)}
+    </Box>
+  );
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
