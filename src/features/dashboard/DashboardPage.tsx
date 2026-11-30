@@ -1,14 +1,16 @@
 "use client";
 
-import Link from "next/link";
+import NextLink from "next/link";
 import type { ReactNode } from "react";
-import { RotateCw } from "lucide-react";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import MuiLink from "@mui/material/Link";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
 import type { AppointmentStatus, Dashboard } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import { Button, ButtonLink, ErrorNotice, LoadingBlock, MoneyText } from "@/components/ui";
 import { config } from "@/config";
-import { cn } from "@/lib/cn";
 import { useHospitalToday, useMeasuredWidth } from "@/lib/hooks";
 import { appointmentStatusLabel } from "@/lib/labels";
 import { formatDay, formatTime } from "@/lib/time";
@@ -38,12 +40,12 @@ const STATUS_ORDER: AppointmentStatus[] = [
 ];
 
 const STATUS_FILL: Record<AppointmentStatus, { fill: string; text: string }> = {
-  scheduled: { fill: "bg-calm", text: "text-white" },
-  checked_in: { fill: "bg-caution", text: "text-white" },
-  in_consultation: { fill: "bg-marker", text: "text-ink" },
-  completed: { fill: "bg-scrub", text: "text-white" },
-  no_show: { fill: "bg-alert", text: "text-white" },
-  cancelled: { fill: "bg-rule-strong", text: "text-ink" },
+  scheduled: { fill: "info.main", text: "info.contrastText" },
+  checked_in: { fill: "warning.main", text: "warning.contrastText" },
+  in_consultation: { fill: "marker.main", text: "text.primary" },
+  completed: { fill: "primary.main", text: "primary.contrastText" },
+  no_show: { fill: "error.main", text: "error.contrastText" },
+  cancelled: { fill: "outline.strong", text: "text.primary" },
 };
 
 function DaySheet() {
@@ -57,81 +59,117 @@ function DaySheet() {
   const showAppointments = can("appointments:read");
 
   return (
-    <div className="max-w-3xl">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-ink">
+    <Box sx={{ maxWidth: 768 }}>
+      <Box component="header" sx={{ mb: 2.5, display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 3, rowGap: 1.5 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Box component="h1" sx={{ m: 0, typography: "h1" }}>
             <time dateTime={today}>{formatDay(today, "long")}</time>
-          </h1>
-          <p className="mt-1 text-sm text-ink-2">
+          </Box>
+          <Box component="p" sx={{ mt: 0.5, mb: 0, typography: "body2", color: "text.secondary" }}>
             Today at the hospital. Updates every minute
             {dataUpdatedAt ? (
               <>
-                ; last at <span className="tabular">{formatTime(new Date(dataUpdatedAt).toISOString())}</span>
+                ; last at <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatTime(new Date(dataUpdatedAt).toISOString())}</Box>
               </>
             ) : null}
             .
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          </Box>
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
           {showAppointments && (
             <>
               <ButtonLink href="/queue">Queue board</ButtonLink>
               <ButtonLink href={`/appointments?date=${today}`}>Today&apos;s appointments</ButtonLink>
             </>
           )}
-          <Button
-            variant="ghost"
-            icon={<RotateCw className="size-4" aria-hidden />}
-            onClick={() => refetch()}
-            loading={isFetching}
-          >
+          <Button variant="ghost" icon={<RefreshRounded fontSize="small" aria-hidden />} onClick={() => refetch()} loading={isFetching}>
             Refresh
           </Button>
-        </div>
-      </header>
+        </Box>
+      </Box>
 
-      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact className="mb-4" />}
+      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact sx={{ mb: 2 }} />}
 
-      <article
-        aria-label={`Day sheet for ${formatDay(today, "long")}`}
-        className="divide-y divide-rule rounded-lg border border-rule bg-surface"
-      >
+      <Box component="article" aria-label={`Day sheet for ${formatDay(today, "long")}`} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <SheetPart title="Appointments">
           <AppointmentsBar counts={data.appointments_by_status} />
         </SheetPart>
-        <SheetPart title="Right now and so far today">
-          <Ledger>
-            <LedgerRow label="Waiting now" value={data.waiting} />
-            <LedgerRow label="With a doctor now" value={data.in_consultation} />
-            <LedgerRow label="New patients registered" value={data.new_patients} />
-            <LedgerRow
+        <Box component="section" aria-labelledby="right-now">
+          <Box component="h2" id="right-now" sx={{ m: 0, mb: 1.5, typography: "h2" }}>
+            Right now and so far today
+          </Box>
+          <Box component="dl" sx={{ m: 0, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(5, minmax(0, 1fr))" } }}>
+            <Figure label="Waiting now" value={data.waiting} />
+            <Figure label="With a doctor now" value={data.in_consultation} />
+            <Figure label="New patients registered" value={data.new_patients} />
+            <Figure
               label="Medicines low on stock"
               value={data.low_stock_medicines}
               href={can("pharmacy:read") ? "/pharmacy?view=low" : undefined}
+              tone={data.low_stock_medicines > 0 ? "warning" : undefined}
             />
-            <LedgerRow
+            <Figure
               label="Batches expiring soon"
               value={data.expiring_batches}
               href={can("pharmacy:read") ? "/pharmacy?view=expiring" : undefined}
+              tone={data.expiring_batches > 0 ? "warning" : undefined}
             />
-          </Ledger>
-        </SheetPart>
+          </Box>
+        </Box>
         {data.money && <MoneyPart money={data.money} />}
-      </article>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
 function SheetPart({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="px-4 py-4 sm:px-5">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold text-ink">{title}</h2>
-        {note && <p className="text-sm text-ink-3">{note}</p>}
-      </div>
+    <Card component="section" sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+      <Box sx={{ mb: 1.5, display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 2, rowGap: 0.5 }}>
+        <Box component="h2" sx={{ m: 0, typography: "h2" }}>
+          {title}
+        </Box>
+        {note && (
+          <Box component="p" sx={{ m: 0, typography: "body2", color: "text.muted" }}>
+            {note}
+          </Box>
+        )}
+      </Box>
       {children}
-    </section>
+    </Card>
+  );
+}
+
+/**
+ * One figure as a small outlined card: the label, then the number. A figure that needs
+ * attention (stock) gets the warning container; a link makes the whole label the way in.
+ */
+function Figure({ label, value, href, tone }: { label: string; value: number; href?: string; tone?: "warning" }) {
+  return (
+    <Card
+      sx={{
+        px: 2,
+        py: 1.5,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        gap: 1,
+        ...(tone === "warning" && { bgcolor: "warning.container", borderColor: "transparent" }),
+      }}
+    >
+      <Box component="dt" sx={{ typography: "body2", color: "text.secondary" }}>
+        {href ? (
+          <MuiLink component={NextLink} href={href} color="inherit" underline="always" sx={{ textUnderlineOffset: "4px" }}>
+            {label}
+          </MuiLink>
+        ) : (
+          label
+        )}
+      </Box>
+      <Box component="dd" sx={{ m: 0, fontSize: "1.75rem", lineHeight: 1.1, fontWeight: 500, fontVariantNumeric: "tabular-nums", color: "text.primary" }}>
+        {intFmt.format(value)}
+      </Box>
+    </Card>
   );
 }
 
@@ -147,19 +185,19 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
 
   return (
     <div ref={ref}>
-      <p className="mb-3 text-sm text-ink-2">
-        <span className="tabular font-medium text-ink">{intFmt.format(total)}</span>{" "}
+      <Box component="p" sx={{ mt: 0, mb: 1.5, typography: "body2", color: "text.secondary" }}>
+        <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 500, color: "text.primary" }}>
+          {intFmt.format(total)}
+        </Box>{" "}
         {total === 1 ? "appointment" : "appointments"} on today&apos;s list
-      </p>
+      </Box>
 
       {total === 0 ? (
-        <p className="rounded-md bg-paper px-3 py-2 text-sm text-ink-2">No appointments for today yet.</p>
+        <Box component="p" sx={{ m: 0, borderRadius: "8px", bgcolor: "background.default", px: 1.5, py: 1, typography: "body2", color: "text.secondary" }}>
+          No appointments for today yet.
+        </Box>
       ) : (
-        <div
-          role="img"
-          aria-label={`Appointments today by status: ${summary}.`}
-          className="flex h-7 w-full gap-0.5"
-        >
+        <Box role="img" aria-label={`Appointments today by status: ${summary}.`} sx={{ display: "flex", height: 28, width: "100%", gap: "2px" }}>
           {present.map((p) => {
             // Usable width after the 2px gaps between blocks.
             const px = ((width - 2 * (present.length - 1)) * p.count) / total;
@@ -167,31 +205,34 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
             const fits = px >= text.length * 8 + 14;
             const tone = STATUS_FILL[p.status];
             return (
-              <div
+              <Box
                 key={p.status}
-                className={cn("flex min-w-[3px] items-center rounded-sm", fits && "px-1.5", tone.fill, tone.text)}
+                sx={{ display: "flex", minWidth: 3, alignItems: "center", borderRadius: "4px", px: fits ? 0.75 : 0, bgcolor: tone.fill, color: tone.text }}
                 style={{ flexGrow: p.count, flexBasis: 0 }}
                 title={`${appointmentStatusLabel[p.status]}: ${text} (${share(p.count)}%)`}
               >
-                {fits && <span className="tabular text-sm font-medium">{text}</span>}
-              </div>
+                {fits && (
+                  <Box component="span" sx={{ typography: "body2", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
+                    {text}
+                  </Box>
+                )}
+              </Box>
             );
           })}
-        </div>
+        </Box>
       )}
 
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm" aria-label="Legend">
+      <Box component="ul" aria-label="Legend" sx={{ m: 0, mt: 1.5, p: 0, listStyle: "none", display: "flex", flexWrap: "wrap", columnGap: 2.5, rowGap: 0.75, typography: "body2" }}>
         {parts.map((p) => (
-          <li key={p.status} className={cn("inline-flex items-center gap-1.5", p.count === 0 && "text-ink-3")}>
-            <span
-              className={cn("size-2.5 shrink-0 rounded-xs", STATUS_FILL[p.status].fill, p.count === 0 && "opacity-50")}
-              aria-hidden
-            />
+          <Box component="li" key={p.status} sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, color: p.count === 0 ? "text.muted" : undefined }}>
+            <Box component="span" aria-hidden sx={{ width: 10, height: 10, flexShrink: 0, borderRadius: "2px", bgcolor: STATUS_FILL[p.status].fill, opacity: p.count === 0 ? 0.5 : 1 }} />
             <span>{appointmentStatusLabel[p.status]}</span>
-            <span className="tabular font-medium text-ink">{intFmt.format(p.count)}</span>
-          </li>
+            <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 500, color: "text.primary" }}>
+              {intFmt.format(p.count)}
+            </Box>
+          </Box>
         ))}
-      </ul>
+      </Box>
     </div>
   );
 }
@@ -199,26 +240,24 @@ function AppointmentsBar({ counts }: { counts: Dashboard["appointments_by_status
 /* ----------------------------------------------------------- ruled ledger */
 
 function Ledger({ children }: { children: ReactNode }) {
-  return <dl className="divide-y divide-rule">{children}</dl>;
+  return (
+    <Box component="dl" sx={{ m: 0, "& > div + div": { borderTop: 1, borderColor: "divider" } }}>
+      {children}
+    </Box>
+  );
 }
 
-function LedgerRow({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
+function LedgerRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 py-2.5 first:pt-0 last:pb-0">
-      <dt className="shrink-0 text-ink-2">
-        {href ? (
-          <Link href={href} className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink">
-            {label}
-          </Link>
-        ) : (
-          label
-        )}
-      </dt>
-      <span aria-hidden className="min-w-6 flex-1 -translate-y-1 border-b border-dotted border-rule-strong" />
-      <dd className="tabular text-lg font-medium text-ink">
-        {typeof value === "number" ? intFmt.format(value) : value}
-      </dd>
-    </div>
+    <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5, py: 1.25, "&:first-of-type": { pt: 0 }, "&:last-of-type": { pb: 0 } }}>
+      <Box component="dt" sx={{ flexShrink: 0, color: "text.secondary" }}>
+        {label}
+      </Box>
+      <Box component="span" aria-hidden sx={{ minWidth: 24, flex: 1, transform: "translateY(-4px)", borderBottom: "1px dotted", borderColor: "outline.strong" }} />
+      <Box component="dd" sx={{ m: 0, fontVariantNumeric: "tabular-nums", fontSize: "1.075rem", fontWeight: 500, color: "text.primary" }}>
+        {value}
+      </Box>
+    </Box>
   );
 }
 
@@ -235,7 +274,9 @@ function MoneyPart({ money }: { money: NonNullable<Dashboard["money"]> }) {
         <LedgerRow label="Refunded" value={<MoneyText amount={money.refunded} currency={c} />} />
         <LedgerRow label="Net collected" value={<MoneyText amount={money.net_collected} currency={c} strong />} />
       </Ledger>
-      <p className="mt-3 text-xs text-ink-3">Net collected is what was collected minus what was refunded.</p>
+      <Box component="p" sx={{ mt: 1.5, mb: 0, typography: "caption", color: "text.muted" }}>
+        Net collected is what was collected minus what was refunded.
+      </Box>
     </SheetPart>
   );
 }
