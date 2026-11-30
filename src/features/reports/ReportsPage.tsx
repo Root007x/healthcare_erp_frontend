@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Download, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { downloadFile } from "@/api/client";
@@ -31,7 +30,6 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { config } from "@/config";
-import { cn } from "@/lib/cn";
 import { useHospitalToday, useSearchParamState } from "@/lib/hooks";
 import { humanize, paymentMethodLabel, serviceCategoryLabel, sexLabel } from "@/lib/labels";
 import { medicineLabel } from "@/lib/medicine";
@@ -49,6 +47,9 @@ import type {
 } from "@/api/types";
 import { useReport, type ReportMap, type ReportName } from "./api";
 import { BarListChart, ColumnChart, type ChartDatum } from "./charts";
+import Box from "@mui/material/Box";
+import DownloadRounded from "@mui/icons-material/DownloadRounded";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
 
 const REPORTS: { key: ReportName; label: string; perms: string[] }[] = [
   { key: "revenue", label: "Revenue", perms: ["reports:financial"] },
@@ -141,7 +142,13 @@ function Reports() {
         description="Figures for a period of hospital days, both ends included. The tables are the full record; the CSV holds the same rows."
       />
 
-      <form onSubmit={apply} className="mb-5 flex flex-wrap items-end gap-3" noValidate aria-label="Report period">
+      <Box
+        component="form"
+        onSubmit={apply}
+        sx={{ mb: 2.5, display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 1.5 }}
+        noValidate
+        aria-label="Report period"
+      >
         <Field label="From" htmlFor="period-from" error={draftErrors.from}>
           <DateInput
             {...fieldAria("period-from", draftErrors.from)}
@@ -149,7 +156,7 @@ function Reports() {
             min="1900-01-01"
             max="2999-12-31"
             onChange={(e) => setDraftFrom(e.target.value)}
-            className="w-44"
+            sx={{ width: "176px" }}
           />
         </Field>
         <Field label="To" htmlFor="period-to" error={draftErrors.to}>
@@ -159,25 +166,22 @@ function Reports() {
             min="1900-01-01"
             max="2999-12-31"
             onChange={(e) => setDraftTo(e.target.value)}
-            className="w-44"
+            sx={{ width: "176px" }}
           />
         </Field>
         {/* mb-5: level with the date boxes, above their day-in-words line. */}
-        <Button type="submit" variant="primary" className="mb-5">
+        <Button type="submit" variant="primary" sx={{ mb: 2.5 }}>
           Show period
         </Button>
         {(fromParam || toParam) && (
-          <Button variant="ghost" onClick={thisMonth} className="mb-5">
+          <Button variant="ghost" onClick={thisMonth} sx={{ mb: 2.5 }}>
             This month so far
           </Button>
         )}
-      </form>
+      </Box>
 
       {!valid && (
-        <ErrorNotice
-          className="mb-5"
-          error={new Error(errors.from ?? errors.to ?? "Choose a valid period.")}
-        />
+        <ErrorNotice sx={{ mb: 2.5 }} error={new Error(errors.from ?? errors.to ?? "Choose a valid period.")} />
       )}
 
       <Tabs value={current} onValueChange={(v) => setReport(v)}>
@@ -202,13 +206,29 @@ function ReportView({ name, from, to, enabled }: { name: ReportName; from: strin
   const query = useReport(name, from, to, enabled);
   switch (name) {
     case "revenue":
-      return <Shell name={name} from={from} to={to} enabled={enabled} query={query}>{(d) => <Revenue data={d as RevenueReport} />}</Shell>;
+      return (
+        <Shell name={name} from={from} to={to} enabled={enabled} query={query}>
+          {(d) => <Revenue data={d as RevenueReport} />}
+        </Shell>
+      );
     case "appointments":
-      return <Shell name={name} from={from} to={to} enabled={enabled} query={query}>{(d) => <Appointments data={d as AppointmentsReport} />}</Shell>;
+      return (
+        <Shell name={name} from={from} to={to} enabled={enabled} query={query}>
+          {(d) => <Appointments data={d as AppointmentsReport} />}
+        </Shell>
+      );
     case "patients":
-      return <Shell name={name} from={from} to={to} enabled={enabled} query={query}>{(d) => <Patients data={d as PatientsReport} />}</Shell>;
+      return (
+        <Shell name={name} from={from} to={to} enabled={enabled} query={query}>
+          {(d) => <Patients data={d as PatientsReport} />}
+        </Shell>
+      );
     case "pharmacy":
-      return <Shell name={name} from={from} to={to} enabled={enabled} query={query}>{(d) => <Pharmacy data={d as PharmacyReport} />}</Shell>;
+      return (
+        <Shell name={name} from={from} to={to} enabled={enabled} query={query}>
+          {(d) => <Pharmacy data={d as PharmacyReport} />}
+        </Shell>
+      );
   }
 }
 
@@ -238,45 +258,48 @@ function Shell({
   if (!enabled) return null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-2">
+    <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
           {data ? (
             <>
               <DayText day={data.period.date_from} long /> to <DayText day={data.period.date_to} long />
-              <span className="text-ink-3"> · hospital days in {data.period.timezone}</span>
+              <Box component="span" sx={{ color: "text.muted" }}>
+                {" "}
+                · hospital days in {data.period.timezone}
+              </Box>
             </>
           ) : (
             <>
               <DayText day={from} long /> to <DayText day={to} long />
             </>
           )}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
           <Button
             variant="ghost"
             size="sm"
-            icon={<RotateCw className="size-3.5" aria-hidden />}
+            icon={<RefreshRounded sx={{ fontSize: 14 }} aria-hidden />}
             onClick={() => refetch()}
             loading={isFetching && !isPending}
           >
             Refresh
           </Button>
           <DownloadCsv name={name} from={from} to={to} />
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       {error && !data ? (
         <ErrorNotice error={error} onRetry={() => refetch()} />
       ) : isPending || !data ? (
         <LoadingBlock label="Preparing the report" />
       ) : (
-        <div className={cn("space-y-6", isFetching && "opacity-70 transition-opacity")}>
+        <Box sx={{ "& > :not(:last-child)": { mb: 3 }, opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           {error && <ErrorNotice error={error} onRetry={() => refetch()} compact />}
           {children(data)}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -287,7 +310,11 @@ function DownloadCsv({ name, from, to }: { name: ReportName; from: string; to: s
     setBusy(true);
     setError(null);
     try {
-      await downloadFile(`/reports/${name}`, { date_from: from, date_to: to, format: "csv" }, `${name}_${from}_${to}.csv`);
+      await downloadFile(
+        `/reports/${name}`,
+        { date_from: from, date_to: to, format: "csv" },
+        `${name}_${from}_${to}.csv`,
+      );
       toast("CSV downloaded");
     } catch (e) {
       setError(e);
@@ -296,19 +323,23 @@ function DownloadCsv({ name, from, to }: { name: ReportName; from: string; to: s
     }
   };
   return (
-    <div className="flex flex-col items-end gap-2">
-      <Button size="sm" icon={<Download className="size-3.5" aria-hidden />} loading={busy} onClick={download}>
+    <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1 }}>
+      <Button size="sm" icon={<DownloadRounded sx={{ fontSize: 14 }} aria-hidden />} loading={busy} onClick={download}>
         Download CSV
       </Button>
-      {error ? <ErrorNotice error={error} compact className="max-w-md" /> : null}
-    </div>
+      {error ? <ErrorNotice error={error} compact sx={{ maxWidth: "448px" }} /> : null}
+    </Box>
   );
 }
 
 /* ------------------------------------------------------------ table parts */
 
 function Foot({ children }: { children: ReactNode }) {
-  return <tfoot className="border-t border-rule-strong font-medium">{children}</tfoot>;
+  return (
+    <Box component="tfoot" sx={{ borderTop: 1, borderColor: "outline.strong", fontWeight: 500 }}>
+      {children}
+    </Box>
+  );
 }
 
 function Breakdown({
@@ -322,9 +353,11 @@ function Breakdown({
   rows: { key: string; label: string; values: ReactNode[] }[];
 }) {
   return (
-    <Section title={title} className="min-w-0">
+    <Section title={title} sx={{ minWidth: "0px" }}>
       {rows.length === 0 ? (
-        <p className="text-sm text-ink-3">Nothing in this period.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          Nothing in this period.
+        </Box>
       ) : (
         <Table>
           <THead>
@@ -395,7 +428,22 @@ function Revenue({ data }: { data: RevenueReport }) {
         <EmptyState title="No days in this period" />
       ) : (
         <Table>
-          <caption className="sr-only">Revenue per day, with totals</caption>
+          <Box
+            component="caption"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            Revenue per day, with totals
+          </Box>
           <THead>
             <tr>
               <TH>Day</TH>
@@ -416,13 +464,23 @@ function Revenue({ data }: { data: RevenueReport }) {
                   <DayText day={r.day} />
                 </TD>
                 <TD align="right">{fmtInt(r.invoices)}</TD>
-                <TD align="right"><MoneyText amount={r.invoiced} currency={currency} /></TD>
-                <TD align="right"><MoneyText amount={r.discounts} currency={currency} /></TD>
+                <TD align="right">
+                  <MoneyText amount={r.invoiced} currency={currency} />
+                </TD>
+                <TD align="right">
+                  <MoneyText amount={r.discounts} currency={currency} />
+                </TD>
                 <TD align="right">{fmtInt(r.payments)}</TD>
-                <TD align="right"><MoneyText amount={r.collected} currency={currency} /></TD>
+                <TD align="right">
+                  <MoneyText amount={r.collected} currency={currency} />
+                </TD>
                 <TD align="right">{fmtInt(r.refunds)}</TD>
-                <TD align="right"><MoneyText amount={r.refunded} currency={currency} /></TD>
-                <TD align="right"><MoneyText amount={r.net_collected} currency={currency} strong /></TD>
+                <TD align="right">
+                  <MoneyText amount={r.refunded} currency={currency} />
+                </TD>
+                <TD align="right">
+                  <MoneyText amount={r.net_collected} currency={currency} strong />
+                </TD>
               </TR>
             ))}
           </TBody>
@@ -430,18 +488,28 @@ function Revenue({ data }: { data: RevenueReport }) {
             <tr>
               <TD>Totals</TD>
               <TD align="right">{fmtInt(t.invoices)}</TD>
-              <TD align="right"><MoneyText amount={t.invoiced} currency={currency} /></TD>
-              <TD align="right"><MoneyText amount={t.discounts} currency={currency} /></TD>
+              <TD align="right">
+                <MoneyText amount={t.invoiced} currency={currency} />
+              </TD>
+              <TD align="right">
+                <MoneyText amount={t.discounts} currency={currency} />
+              </TD>
               <TD align="right">{fmtInt(t.payments)}</TD>
-              <TD align="right"><MoneyText amount={t.collected} currency={currency} /></TD>
+              <TD align="right">
+                <MoneyText amount={t.collected} currency={currency} />
+              </TD>
               <TD align="right">{fmtInt(t.refunds)}</TD>
-              <TD align="right"><MoneyText amount={t.refunded} currency={currency} /></TD>
-              <TD align="right"><MoneyText amount={t.net_collected} currency={currency} strong /></TD>
+              <TD align="right">
+                <MoneyText amount={t.refunded} currency={currency} />
+              </TD>
+              <TD align="right">
+                <MoneyText amount={t.net_collected} currency={currency} strong />
+              </TD>
             </tr>
           </Foot>
         </Table>
       )}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { lg: "repeat(2, minmax(0, 1fr))" } }}>
         <Breakdown
           title="By payment method"
           head={["Method", "Collected", "Refunded", "Net collected"]}
@@ -464,7 +532,7 @@ function Revenue({ data }: { data: RevenueReport }) {
             values: [<MoneyText key="b" amount={c.billed} currency={currency} />],
           }))}
         />
-      </div>
+      </Box>
     </>
   );
 }
@@ -479,7 +547,9 @@ function Appointments({ data }: { data: AppointmentsReport }) {
     .map((r) => ({ key: r.doctor_id, label: r.doctor_name, value: r.total, display: fmtInt(r.total) }));
 
   if (data.rows.length === 0) {
-    return <EmptyState title="No appointments in this period">Choose a longer period or another range of days.</EmptyState>;
+    return (
+      <EmptyState title="No appointments in this period">Choose a longer period or another range of days.</EmptyState>
+    );
   }
 
   return (
@@ -497,7 +567,22 @@ function Appointments({ data }: { data: AppointmentsReport }) {
         />
       )}
       <Table>
-        <caption className="sr-only">Appointments per doctor, with totals</caption>
+        <Box
+          component="caption"
+          sx={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            p: 0,
+            m: "-1px",
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Appointments per doctor, with totals
+        </Box>
         <THead>
           <tr>
             <TH>Doctor</TH>
@@ -512,7 +597,7 @@ function Appointments({ data }: { data: AppointmentsReport }) {
         <TBody>
           {data.rows.map((r) => (
             <TR key={r.doctor_id}>
-              <TD className="font-medium">{r.doctor_name}</TD>
+              <TD sx={{ fontWeight: 500 }}>{r.doctor_name}</TD>
               <TD align="right">{fmtInt(r.total)}</TD>
               <TD align="right">{fmtInt(r.walk_ins)}</TD>
               <TD align="right">{fmtInt(r.completed)}</TD>
@@ -534,9 +619,9 @@ function Appointments({ data }: { data: AppointmentsReport }) {
           </tr>
         </Foot>
       </Table>
-      <p className="text-xs text-ink-3">
+      <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
         Still open: booked, waiting or with the doctor when the report was made.
-      </p>
+      </Box>
     </>
   );
 }
@@ -569,7 +654,22 @@ function Patients({ data }: { data: PatientsReport }) {
         <EmptyState title="No days in this period" />
       ) : (
         <Table>
-          <caption className="sr-only">Patients per day, with totals</caption>
+          <Box
+            component="caption"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            Patients per day, with totals
+          </Box>
           <THead>
             <tr>
               <TH>Day</TH>
@@ -600,7 +700,7 @@ function Patients({ data }: { data: PatientsReport }) {
           </Foot>
         </Table>
       )}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { lg: "repeat(2, minmax(0, 1fr))" } }}>
         <Breakdown
           title="Registered by sex"
           head={["Sex", "Patients"]}
@@ -610,7 +710,7 @@ function Patients({ data }: { data: PatientsReport }) {
             values: [fmtInt(s.count)],
           }))}
         />
-      </div>
+      </Box>
     </>
   );
 }
@@ -635,20 +735,26 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
     }));
 
   const handovers = (
-    <p className="text-sm text-ink-2">
-      <span className="tabular text-ink">{fmtInt(t.dispensations)}</span>{" "}
+    <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", color: "text.primary" }}>
+        {fmtInt(t.dispensations)}
+      </Box>{" "}
       {t.dispensations === 1 ? "handover" : "handovers"} to{" "}
-      <span className="tabular text-ink">{fmtInt(t.patients_served)}</span>{" "}
+      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", color: "text.primary" }}>
+        {fmtInt(t.patients_served)}
+      </Box>{" "}
       {t.patients_served === 1 ? "patient" : "patients"}, billed{" "}
       <MoneyText amount={t.dispensed_value} currency={currency} />.
-    </p>
+    </Box>
   );
 
   if (data.rows.length === 0) {
     return (
       <>
         {handovers}
-        <EmptyState title="No stock movements in this period">Choose a longer period or another range of days.</EmptyState>
+        <EmptyState title="No stock movements in this period">
+          Choose a longer period or another range of days.
+        </EmptyState>
       </>
     );
   }
@@ -665,7 +771,22 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
         />
       )}
       <Table>
-        <caption className="sr-only">Stock movements per medicine, with totals</caption>
+        <Box
+          component="caption"
+          sx={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            p: 0,
+            m: "-1px",
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Stock movements per medicine, with totals
+        </Box>
         <THead>
           <tr>
             <TH>Medicine</TH>
@@ -679,12 +800,14 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
         <TBody>
           {data.rows.map((r) => (
             <TR key={r.medicine_id}>
-              <TD className="font-medium">{medicineLabel(r)}</TD>
+              <TD sx={{ fontWeight: 500 }}>{medicineLabel(r)}</TD>
               <TD align="right">{fmtInt(r.received)}</TD>
               <TD align="right">{fmtInt(r.dispensed)}</TD>
               <TD align="right">{fmtInt(r.adjusted)}</TD>
               <TD align="right">{fmtInt(r.written_off)}</TD>
-              <TD align="right"><MoneyText amount={r.dispensed_value} currency={currency} /></TD>
+              <TD align="right">
+                <MoneyText amount={r.dispensed_value} currency={currency} />
+              </TD>
             </TR>
           ))}
         </TBody>
@@ -692,11 +815,15 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
           <tr>
             {/* Units differ between medicines, so only the money is totalled (as the API does). */}
             <TD colSpan={5}>Total dispensed value</TD>
-            <TD align="right"><MoneyText amount={t.dispensed_value} currency={currency} /></TD>
+            <TD align="right">
+              <MoneyText amount={t.dispensed_value} currency={currency} />
+            </TD>
           </tr>
         </Foot>
       </Table>
-      <p className="text-xs text-ink-3">Quantities are in each medicine&apos;s own unit (tablets, bottles, vials).</p>
+      <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+        Quantities are in each medicine&apos;s own unit (tablets, bottles, vials).
+      </Box>
     </>
   );
 }

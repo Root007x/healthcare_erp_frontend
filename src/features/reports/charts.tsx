@@ -2,8 +2,9 @@
 
 import { useCallback, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { config } from "@/config";
-import { cn } from "@/lib/cn";
 import { useMeasuredWidth } from "@/lib/hooks";
+import Box from "@mui/material/Box";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 /**
  * Hand-built SVG charts for reports. The viewBox is kept equal to the measured pixel width,
@@ -105,13 +106,27 @@ function Tooltip({ x, width, children }: { x: number; width: number; children: R
   const w = 180;
   const left = Math.max(0, Math.min(width - w, x - w / 2));
   return (
-    <div
-      className="pointer-events-none absolute top-0 z-10 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-sm shadow-pop"
+    <Box
+      sx={{
+        pointerEvents: "none",
+        position: "absolute",
+        top: 0,
+        zIndex: 10,
+        borderRadius: "4px",
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        px: 1.25,
+        py: 0.75,
+        fontSize: "0.875rem",
+        lineHeight: "1.3rem",
+        boxShadow: 3,
+      }}
       style={{ left, width: w }}
       aria-hidden
     >
       {children}
-    </div>
+    </Box>
   );
 }
 
@@ -121,29 +136,61 @@ function ChartFrame({
   announce,
   children,
   className,
+  sx,
 }: {
   title: string;
   summary?: string;
   announce: string;
   children: ReactNode;
   className?: string;
+  sx?: SxProps<Theme>;
 }) {
   return (
-    <figure className={cn("min-w-0", className)}>
-      <figcaption className="mb-2 text-sm font-medium text-ink">
+    <Box
+      component="figure"
+      className={className}
+      sx={[{ m: 0, minWidth: 0 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+    >
+      <Box
+        component="figcaption"
+        sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+      >
         {title}
-        {summary && <span className="block text-xs font-normal text-ink-3">{summary}</span>}
-      </figcaption>
+        {summary && (
+          <Box
+            component="span"
+            sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", fontWeight: 400, color: "text.muted" }}
+          >
+            {summary}
+          </Box>
+        )}
+      </Box>
       {children}
-      <p className="sr-only" aria-live="polite">
+      <Box
+        component="p"
+        sx={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          p: 0,
+          m: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+        aria-live="polite"
+      >
         {announce}
-      </p>
-    </figure>
+      </Box>
+    </Box>
   );
 }
 
-const tickText = "fill-ink-3 text-xs";
+/** Axis labels: muted, caption size. SVG text takes fill, not color. */
+const tickText = { fill: "var(--mui-palette-text-muted)", fontSize: "0.78rem" } as const;
 const tabular = { fontVariantNumeric: "tabular-nums" } as const;
+const chartSvgStyle = { display: "block", maxWidth: "100%", borderRadius: 4 } as const;
 
 /* ----------------------------------------------------------- column chart */
 
@@ -198,7 +245,7 @@ export function ColumnChart({
 
   return (
     <ChartFrame title={title} summary={summary} announce={announce}>
-      <div ref={ref} className="relative">
+      <Box ref={ref} sx={{ position: "relative" }}>
         <svg
           role="img"
           aria-labelledby={titleId}
@@ -206,7 +253,7 @@ export function ColumnChart({
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
-          className="block max-w-full rounded-sm focus-visible:outline-2"
+          style={chartSvgStyle}
           onKeyDown={onKeyDown}
           onFocus={() => setActive((i) => i ?? (data.length ? 0 : null))}
           onBlur={() => setActive(null)}
@@ -222,23 +269,29 @@ export function ColumnChart({
                 x2={width - right}
                 y1={y(t)}
                 y2={y(t)}
-                className={t === 0 ? "stroke-rule-strong" : "stroke-rule"}
+                stroke={t === 0 ? "var(--mui-palette-outline-strong)" : "var(--mui-palette-divider)"}
                 strokeWidth={1}
                 shapeRendering="crispEdges"
               />
-              <text x={left - 6} y={y(t)} dy="0.32em" textAnchor="end" className={tickText} style={tabular}>
+              <text x={left - 6} y={y(t)} dy="0.32em" textAnchor="end" style={{ ...tickText, ...tabular }}>
                 {fmtTick(t)}
               </text>
             </g>
           ))}
           {active !== null && (
-            <rect x={left + band * active} y={top} width={band} height={plotH} className="fill-paper-2" />
+            <rect
+              x={left + band * active}
+              y={top}
+              width={band}
+              height={plotH}
+              fill="var(--mui-palette-surfaces-high)"
+            />
           )}
           {data.map((d, i) => (
             <path
               key={d.key}
               d={columnPath(cx(i) - barW / 2, barW, y0, y(d.value))}
-              className={negativeAlert && d.value < 0 ? "fill-alert" : "fill-scrub"}
+              fill={negativeAlert && d.value < 0 ? "var(--mui-palette-error-main)" : "var(--mui-palette-primary-main)"}
             />
           ))}
           {peak >= 0 && data[peak].value > 0 && (
@@ -246,8 +299,7 @@ export function ColumnChart({
               x={Math.max(left + 20, Math.min(width - right - 20, cx(peak)))}
               y={y(data[peak].value) - 5}
               textAnchor="middle"
-              className="fill-ink-2 text-xs"
-              style={tabular}
+              style={{ fill: "var(--mui-palette-text-secondary)", fontSize: "0.78rem", ...tabular }}
             >
               {data[peak].display}
             </text>
@@ -259,8 +311,7 @@ export function ColumnChart({
                 x={Math.max(left + 18, Math.min(width - right - 18, cx(i)))}
                 y={height - 6}
                 textAnchor="middle"
-                className={tickText}
-                style={tabular}
+                style={{ ...tickText, ...tabular }}
               >
                 {d.axisLabel ?? d.label}
               </text>
@@ -280,13 +331,21 @@ export function ColumnChart({
         </svg>
         {cur && active !== null && (
           <Tooltip x={cx(active)} width={width}>
-            <span className="block font-semibold tabular text-ink">{cur.display}</span>
-            <span className="block text-xs text-ink-2">
+            <Box
+              component="span"
+              sx={{ display: "block", fontWeight: 500, fontVariantNumeric: "tabular-nums", color: "text.primary" }}
+            >
+              {cur.display}
+            </Box>
+            <Box
+              component="span"
+              sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.secondary" }}
+            >
               {seriesName}, {cur.label}
-            </span>
+            </Box>
           </Tooltip>
         )}
-      </div>
+      </Box>
     </ChartFrame>
   );
 }
@@ -329,7 +388,7 @@ export function BarListChart({
 
   return (
     <ChartFrame title={title} summary={summary} announce={announce}>
-      <div ref={ref} className="relative">
+      <Box ref={ref} sx={{ position: "relative" }}>
         <svg
           role="img"
           aria-labelledby={titleId}
@@ -337,7 +396,7 @@ export function BarListChart({
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
-          className="block max-w-full rounded-sm focus-visible:outline-2"
+          style={chartSvgStyle}
           onKeyDown={onKeyDown}
           onFocus={() => setActive((i) => i ?? (data.length ? 0 : null))}
           onBlur={() => setActive(null)}
@@ -351,9 +410,9 @@ export function BarListChart({
             x2={x0}
             y1={pad}
             y2={height - pad}
-            className="stroke-rule-strong"
             strokeWidth={1}
             shapeRendering="crispEdges"
+            stroke="var(--mui-palette-outline-strong)"
           />
           {data.map((d, i) => {
             const rowY = pad + i * rowH;
@@ -361,12 +420,25 @@ export function BarListChart({
             const end = x(d.value);
             return (
               <g key={d.key}>
-                {active === i && <rect x={0} y={rowY} width={width} height={rowH} className="fill-paper-2" />}
-                <text x={labelW} y={rowY + rowH / 2} dy="0.32em" textAnchor="end" className="fill-ink-2 text-xs">
+                {active === i && (
+                  <rect x={0} y={rowY} width={width} height={rowH} fill="var(--mui-palette-surfaces-high)" />
+                )}
+                <text
+                  x={labelW}
+                  y={rowY + rowH / 2}
+                  dy="0.32em"
+                  textAnchor="end"
+                  style={{ fill: "var(--mui-palette-text-secondary)", fontSize: "0.78rem" }}
+                >
                   {truncate(d.label, maxChars)}
                 </text>
-                <path d={barPath(x0, end, barY, barH)} className="fill-scrub" />
-                <text x={end + 6} y={rowY + rowH / 2} dy="0.32em" className="fill-ink text-xs" style={tabular}>
+                <path d={barPath(x0, end, barY, barH)} fill="var(--mui-palette-primary-main)" />
+                <text
+                  x={end + 6}
+                  y={rowY + rowH / 2}
+                  dy="0.32em"
+                  style={{ fill: "var(--mui-palette-text-primary)", fontSize: "0.78rem", ...tabular }}
+                >
                   {d.display}
                 </text>
                 <rect
@@ -382,8 +454,21 @@ export function BarListChart({
           })}
         </svg>
         {cur && active !== null && (
-          <div
-            className="pointer-events-none absolute z-10 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-sm shadow-pop"
+          <Box
+            sx={{
+              pointerEvents: "none",
+              position: "absolute",
+              zIndex: 10,
+              borderRadius: "4px",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              px: 1.25,
+              py: 0.75,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              boxShadow: 3,
+            }}
             style={{
               left: Math.max(0, Math.min(width - 220, x0)),
               top: pad + (active + 1) * rowH + 2,
@@ -391,13 +476,21 @@ export function BarListChart({
             }}
             aria-hidden
           >
-            <span className="block font-semibold tabular text-ink">{cur.display}</span>
-            <span className="block text-xs text-ink-2">
+            <Box
+              component="span"
+              sx={{ display: "block", fontWeight: 500, fontVariantNumeric: "tabular-nums", color: "text.primary" }}
+            >
+              {cur.display}
+            </Box>
+            <Box
+              component="span"
+              sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.secondary" }}
+            >
               {seriesName}, {cur.label}
-            </span>
-          </div>
+            </Box>
+          </Box>
         )}
-      </div>
+      </Box>
     </ChartFrame>
   );
 }
