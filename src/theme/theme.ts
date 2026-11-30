@@ -156,14 +156,17 @@ export const theme = createTheme({
     MuiTextField: { defaultProps: { size: "small" } },
     MuiFormControl: { defaultProps: { size: "small" } },
     MuiSelect: { defaultProps: { size: "small" } },
+    MuiNativeSelect: { defaultProps: { size: "small" } },
     MuiAutocomplete: { defaultProps: { size: "small" } },
     MuiInputBase: {
+      defaultProps: { size: "small" },
       styleOverrides: {
         root: { fontSize: "0.95rem" },
         input: { "&::placeholder": { color: t.onSurfaceMuted, opacity: 1 } },
       },
     },
     MuiOutlinedInput: {
+      defaultProps: { size: "small" },
       styleOverrides: {
         root: {
           borderRadius: 4,

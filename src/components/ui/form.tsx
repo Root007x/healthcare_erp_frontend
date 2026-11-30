@@ -6,33 +6,66 @@ import {
   useId,
   useRef,
   useState,
+  type ChangeEventHandler,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { Search, X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import Box from "@mui/material/Box";
+import FormHelperText from "@mui/material/FormHelperText";
+import FormLabel from "@mui/material/FormLabel";
+import InputAdornment from "@mui/material/InputAdornment";
+import MuiIconButton from "@mui/material/IconButton";
+import NativeSelect from "@mui/material/NativeSelect";
+import OutlinedInput from "@mui/material/OutlinedInput";
+import type { SxProps, Theme } from "@mui/material/styles";
+import CheckBoxOutlineBlankRounded from "@mui/icons-material/CheckBoxOutlineBlankRounded";
+import CheckBoxRounded from "@mui/icons-material/CheckBoxRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
+import SearchRounded from "@mui/icons-material/SearchRounded";
 import { isValidDay } from "@/lib/time";
 import { DayText } from "./data";
 import { ErrorNotice } from "./feedback";
 
 /**
- * Control boundary: `border-control` (3:1, WCAG 1.4.11). Focus thickens it to a solid
- * 2px scrub line (border + 1px ring), alert when the value is invalid.
+ * Tailwind look of a text control, for the few hand-built controls not yet on MUI
+ * (the shell's patient search until it moves). Delete with its last caller.
  */
 export const controlClass =
   "w-full rounded-md border bg-surface px-3 text-ink placeholder:text-ink-3 " +
   "border-control hover:border-ink-3 focus:border-scrub focus:outline-none focus:ring-1 focus:ring-scrub " +
   "disabled:bg-paper disabled:text-ink-3 disabled:border-rule-strong " +
   "aria-[invalid=true]:border-alert aria-[invalid=true]:focus:border-alert aria-[invalid=true]:focus:ring-alert";
-const control = controlClass;
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
-  { className, ...rest },
+type Sx = { sx?: SxProps<Theme> };
+
+/**
+ * The native attributes (name, value, onChange from react-hook-form's `register`, aria
+ * wiring from `fieldAria`, ...) go onto the real <input>/<textarea>, and the ref is the
+ * real element, so `register()` and focus-on-error work as before. The root gets only
+ * what drives Material's look: disabled, read-only, invalid (`aria-invalid` → error).
+ */
+function split<T extends { disabled?: boolean; readOnly?: boolean; "aria-invalid"?: unknown }>(props: T) {
+  const invalid = props["aria-invalid"] === true || props["aria-invalid"] === "true";
+  return { disabled: props.disabled, readOnly: props.readOnly, error: invalid };
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & Sx>(function Input(
+  { className, style, sx, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10 text-base", className)} {...rest} />;
+  return (
+    <OutlinedInput
+      fullWidth
+      inputRef={ref}
+      className={className}
+      style={style}
+      sx={sx}
+      {...split(rest)}
+      slotProps={{ input: rest }}
+    />
+  );
 });
 
 /**
@@ -40,13 +73,13 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
  * order (03/04/2026 can mean either), so the chosen day is repeated underneath in
  * words, the way the app shows dates everywhere else ("Friday, 3 April 2026").
  * Use it inside a `Field` like `Input`: it takes `register(...)` or `value`/`onChange`,
- * and `min`/`max`. The echo line is always reserved (h-4 plus mt-1, 20px), so the
+ * and `min`/`max`. The echo line is always reserved (16px plus 4px, 20px), so the
  * layout doesn't jump when a date is chosen; in a bottom-aligned toolbar give the
  * items beside it `pb-5`. `echo={false}` where the page already says the day in words.
  */
 export const DateInput = forwardRef<
   HTMLInputElement,
-  Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { echo?: boolean }
+  Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { echo?: boolean } & Sx
 >(function DateInput({ echo = true, onChange, className, ...rest }, ref) {
   const inner = useRef<HTMLInputElement | null>(null);
   const controlled = rest.value !== undefined;
@@ -77,62 +110,118 @@ export const DateInput = forwardRef<
         {...rest}
       />
       {echo && (
-        <p className="mt-1 h-4 truncate text-xs leading-4 text-ink-2">
+        <Box
+          component="p"
+          sx={{ mt: 0.5, mb: 0, height: 16, typography: "caption", lineHeight: "16px", color: "text.secondary", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {isValidDay(day) ? <DayText day={day} long /> : null}
-        </p>
+        </Box>
       )}
     </>
   );
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  function Textarea({ className, rows = 3, ...rest }, ref) {
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & Sx>(
+  function Textarea({ className, style, sx, rows = 3, ...rest }, ref) {
     return (
-      <textarea ref={ref} rows={rows} className={cn(control, "py-2 text-base leading-relaxed", className)} {...rest} />
+      <OutlinedInput
+        fullWidth
+        multiline
+        rows={rows}
+        inputRef={ref}
+        className={className}
+        style={style}
+        sx={[{ py: 1, lineHeight: 1.6, "& textarea": { resize: "vertical" } }, ...(Array.isArray(sx) ? sx : [sx])]}
+        {...split(rest)}
+        // The textarea's own attributes; MUI types its input slot as an <input>.
+        slotProps={{ input: rest as unknown as InputHTMLAttributes<HTMLInputElement> }}
+      />
     );
   },
 );
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, children, ...rest },
+/** A native select (keyboard and screen-reader behaviour of the platform, works with `register`). */
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & Sx>(function Select(
+  { className, style, sx, children, ...rest },
   ref,
 ) {
   return (
-    <select
-      ref={ref}
-      className={cn(
-        control,
-        "select-chevron h-10 appearance-none pr-8 text-base",
-        className,
-      )}
-      {...rest}
+    <NativeSelect
+      fullWidth
+      className={className}
+      style={style}
+      sx={sx}
+      input={<OutlinedInput {...split(rest)} />}
+      inputRef={ref}
+      inputProps={rest as SelectHTMLAttributes<HTMLSelectElement> as Record<string, unknown>}
     >
       {children}
-    </select>
+    </NativeSelect>
   );
 });
 
-export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode }>(
-  function Checkbox({ label, hint, className, id, ...rest }, ref) {
-    const auto = useId();
-    const cid = id ?? auto;
-    return (
-      <div className={cn("flex items-start gap-2.5", className)}>
+/**
+ * A Material checkbox drawn over a real, transparent <input type="checkbox">. The icon
+ * follows the element's own `:checked` state in CSS, so react-hook-form can write the
+ * element directly (defaults, reset()) and the box still shows the truth.
+ */
+export const Checkbox = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode } & Sx
+>(function Checkbox({ label, hint, className, style, sx, id, ...rest }, ref) {
+  const auto = useId();
+  const cid = id ?? auto;
+  return (
+    <Box
+      className={className}
+      style={style}
+      sx={[{ display: "flex", alignItems: "flex-start", gap: 0.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
+      <Box
+        component="span"
+        sx={{
+          position: "relative",
+          display: "inline-flex",
+          flexShrink: 0,
+          width: 36,
+          height: 36,
+          m: "-8px 0 -8px -8px",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: "50%",
+          color: "text.secondary",
+          "&:hover": { bgcolor: "action.hover" },
+          "& .on": { display: "none", color: "primary.main" },
+          "& input:checked ~ .on": { display: "block" },
+          "& input:checked ~ .off": { display: "none" },
+          "& input:focus-visible ~ svg": { outline: (t) => `2px solid ${t.palette.primary.main}`, outlineOffset: 1, borderRadius: "4px" },
+          "& input:disabled ~ svg": { opacity: 0.38 },
+          "&:has(input:disabled)": { bgcolor: "transparent" },
+        }}
+      >
         <input
           ref={ref}
           id={cid}
           type="checkbox"
-          className="mt-0.5 size-4 shrink-0 rounded border-control accent-scrub"
+          style={{ position: "absolute", inset: 0, margin: 0, opacity: 0, cursor: rest.disabled ? "not-allowed" : "pointer" }}
           {...rest}
         />
-        <label htmlFor={cid} className="text-sm leading-5">
-          <span className="text-ink">{label}</span>
-          {hint && <span className="block text-xs text-ink-3">{hint}</span>}
-        </label>
-      </div>
-    );
-  },
-);
+        <CheckBoxOutlineBlankRounded className="off" sx={{ fontSize: 22 }} aria-hidden />
+        <CheckBoxRounded className="on" sx={{ fontSize: 22 }} aria-hidden />
+      </Box>
+      <Box component="label" htmlFor={cid} sx={{ typography: "body2", lineHeight: "20px", pt: "2px", cursor: "pointer" }}>
+        <Box component="span" sx={{ color: "text.primary" }}>
+          {label}
+        </Box>
+        {hint && (
+          <Box component="span" sx={{ display: "block", typography: "caption", color: "text.muted" }}>
+            {hint}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+});
 
 /**
  * Label + control + hint + error. Pass the control as children; `id` ties them together.
@@ -149,6 +238,7 @@ export function Field({
   optional,
   hideLabel,
   className,
+  sx,
   children,
 }: {
   label: ReactNode;
@@ -160,32 +250,55 @@ export function Field({
   /** The label is still the field's name, but not shown: when a heading right above says the same. */
   hideLabel?: boolean;
   className?: string;
+  sx?: SxProps<Theme>;
   children: ReactNode;
 }) {
   return (
-    <div className={cn("min-w-0", className)}>
-      <label
+    <Box className={className} sx={[{ minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      <FormLabel
         htmlFor={htmlFor}
-        className={hideLabel ? "sr-only" : "mb-1.5 flex items-baseline gap-1.5 text-sm font-semibold text-ink"}
+        className={hideLabel ? "sr-only" : undefined}
+        sx={
+          hideLabel
+            ? visuallyHidden
+            : { mb: 0.75, display: "flex", alignItems: "baseline", gap: 0.75, color: "text.primary", "&.Mui-focused": { color: "text.primary" } }
+        }
       >
         {label}
-        {required && <span className="sr-only"> (required)</span>}
-        {optional && <span className="text-xs font-normal text-ink-3"> (optional)</span>}
-      </label>
+        {required && <Box component="span" sx={visuallyHidden}> (required)</Box>}
+        {optional && (
+          <Box component="span" sx={{ typography: "caption", fontWeight: 400, color: "text.muted" }}>
+            {" "}
+            (optional)
+          </Box>
+        )}
+      </FormLabel>
       {children}
       {error && (
-        <p id={`${htmlFor}-error`} className="mt-1 text-sm text-alert">
+        <FormHelperText id={`${htmlFor}-error`} error sx={{ mt: 0.5, fontSize: "0.875rem", color: "error.main" }}>
           {error}
-        </p>
+        </FormHelperText>
       )}
       {hint && (
-        <p id={`${htmlFor}-hint`} className="mt-1 text-xs text-ink-3">
+        <FormHelperText id={`${htmlFor}-hint`} sx={{ mt: 0.5 }}>
           {hint}
-        </p>
+        </FormHelperText>
       )}
-    </div>
+    </Box>
   );
 }
+
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  p: 0,
+  m: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+} as const;
 
 /** Spread on a control inside <Field> to wire aria attributes. Pass `hint` when the Field has one. */
 export function fieldAria(id: string, error?: string, hint?: boolean) {
@@ -229,6 +342,7 @@ export function SearchInput({
   label,
   className,
   autoFocus,
+  sx,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -236,34 +350,45 @@ export function SearchInput({
   label: string;
   className?: string;
   autoFocus?: boolean;
+  sx?: SxProps<Theme>;
 }) {
+  const change: ChangeEventHandler<HTMLInputElement> = (e) => onChange(e.target.value);
   return (
-    <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-      <input
-        type="search"
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        maxLength={100}
-        className={cn(control, "h-10 pl-9 pr-9 text-base [&::-webkit-search-cancel-button]:hidden")}
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label="Clear search"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-3 hover:text-ink"
-        >
-          <X className="size-4" />
-        </button>
-      )}
-    </div>
+    <OutlinedInput
+      fullWidth
+      className={className}
+      sx={[{ "& input::-webkit-search-cancel-button": { display: "none" } }, ...(Array.isArray(sx) ? sx : [sx])]}
+      type="search"
+      value={value}
+      onChange={change as ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
+      slotProps={{ input: { "aria-label": label, maxLength: 100 } }}
+      startAdornment={
+        <InputAdornment position="start">
+          <SearchRounded fontSize="small" sx={{ color: "text.muted" }} aria-hidden />
+        </InputAdornment>
+      }
+      endAdornment={
+        value ? (
+          <InputAdornment position="end">
+            <MuiIconButton edge="end" size="small" onClick={() => onChange("")} aria-label="Clear search">
+              <CloseRounded fontSize="small" />
+            </MuiIconButton>
+          </InputAdornment>
+        ) : null
+      }
+    />
   );
 }
 
-export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-wrap items-center justify-end gap-2 pt-2", className)}>{children}</div>;
+export function FormActions({ children, className, sx }: { children: ReactNode; className?: string; sx?: SxProps<Theme> }) {
+  return (
+    <Box
+      className={className}
+      sx={[{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1, pt: 1 }, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
+      {children}
+    </Box>
+  );
 }
