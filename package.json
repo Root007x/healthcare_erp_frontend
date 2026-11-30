@@ -10,7 +10,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "api:types": "openapi-typescript ./openapi.json -o src/api/schema.d.ts"
+    "api:types": "openapi-typescript ./openapi.json -o src/api/schema.d.ts",
+    "check:contrast": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-contrast.ts"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "5.3.0",
