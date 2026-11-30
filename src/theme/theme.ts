@@ -122,19 +122,36 @@ export const theme = createTheme({
           scrollPaddingTop: "4.5rem",
         },
         body: { fontFeatureSettings: '"kern"' },
-        // The element resets Tailwind's preflight gave the screens, kept once it is gone.
-        "h1, h2, h3, h4, h5, h6, p, dl, dd, figure, blockquote, pre, fieldset": { margin: 0 },
+        // The base Tailwind's preflight gave the screens they were designed on, kept now
+        // that it is gone: no default margins, padding or borders, links and form
+        // controls inherit text, lists unstyled. MUI components style themselves with
+        // classes, which win over these element rules.
+        "*, ::before, ::after": { margin: 0, padding: 0, borderWidth: 0, borderStyle: "solid" },
         "h1, h2, h3, h4, h5, h6": { fontSize: "inherit", fontWeight: "inherit" },
-        "ul, ol, menu": { margin: 0, padding: 0, listStyle: "none" },
-        fieldset: { padding: 0, border: 0, minWidth: 0 },
+        "ul, ol, menu": { listStyle: "none" },
+        a: { color: "inherit", textDecoration: "inherit" },
+        "b, strong": { fontWeight: "bolder" },
+        "img, svg, video, canvas, audio, iframe, embed, object": { display: "block", verticalAlign: "middle" },
         "img, video": { maxWidth: "100%", height: "auto" },
-        "button, input, select, textarea": { font: "inherit", color: "inherit" },
+        "button, input, select, optgroup, textarea": {
+          font: "inherit",
+          letterSpacing: "inherit",
+          color: "inherit",
+          borderRadius: 0,
+          backgroundColor: "transparent",
+          opacity: 1,
+        },
+        "::placeholder": { opacity: 1, color: t.onSurfaceMuted },
+        textarea: { resize: "vertical" },
+        hr: { height: 0, color: "inherit", borderTopWidth: 1 },
+        summary: { display: "list-item" },
+        "[hidden]:not([hidden='until-found'])": { display: "none !important" },
         "::selection": { background: t.marker, color: t.onSurface },
         // A visible focus ring for every focusable element; MUI controls draw their own.
         ":focus-visible": { outline: `2px solid ${t.primary}`, outlineOffset: 2 },
         "h1, h2, h3": { textWrap: "balance" },
         p: { textWrap: "pretty" },
-        table: tabular,
+        table: { ...tabular, textIndent: 0, borderColor: "inherit", borderCollapse: "collapse" },
         "button, [role='button'], a[href], summary, label[for], select": { cursor: "pointer" },
         "button:disabled": { cursor: "not-allowed" },
         "@keyframes marker-sweep": { from: { backgroundSize: "0% 100%" }, to: { backgroundSize: "100% 100%" } },
