@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreHorizontal, Plus } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import type { Department, Specialization } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
@@ -46,7 +45,10 @@ import {
 } from "@/components/ui";
 import { DEPT_CODE, PHONE_STAFF, serverFormError } from "@/lib/forms";
 import { useDebounced, useSearchParamState } from "@/lib/hooks";
+import Box from "@mui/material/Box";
 import { adminKeys, useAdminDepartments, useAdminSpecializations, useAllStaff } from "./api";
+import AddRounded from "@mui/icons-material/AddRounded";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 
 export function DepartmentsPage() {
   return (
@@ -104,17 +106,28 @@ function DepartmentsTab() {
   return (
     <>
       <Toolbar>
-        <SearchInput label="Search departments" value={draft} onChange={setDraft} placeholder="Name or code" className="w-full max-w-sm" />
+        <SearchInput
+          label="Search departments"
+          value={draft}
+          onChange={setDraft}
+          placeholder="Name or code"
+          sx={{ width: "100%", maxWidth: "384px" }}
+        />
         {manage && (
           <Checkbox
-            className="pb-2.5"
+            sx={{ pb: 1.25 }}
             label="Show deactivated"
             checked={showInactive}
             onChange={(e) => setShowInactive(e.target.checked)}
           />
         )}
         {manage && (
-          <Button variant="primary" className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+          <Button
+            variant="primary"
+            sx={{ ml: "auto" }}
+            icon={<AddRounded sx={{ fontSize: 16 }} />}
+            onClick={() => setEditing("new")}
+          >
             New department
           </Button>
         )}
@@ -127,7 +140,7 @@ function DepartmentsTab() {
       ) : data.length === 0 ? (
         <EmptyState title={search ? `No department matches “${search}”` : "No departments yet"} />
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -137,7 +150,26 @@ function DepartmentsTab() {
                 <TH>Phone</TH>
                 <TH>Head</TH>
                 <TH>Status</TH>
-                {manage && <TH className="w-10"><span className="sr-only">Actions</span></TH>}
+                {manage && (
+                  <TH sx={{ width: "40px" }}>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
+                  </TH>
+                )}
               </tr>
             </THead>
             <TBody>
@@ -147,12 +179,39 @@ function DepartmentsTab() {
                     <Ident>{d.code}</Ident>
                   </TD>
                   <TD>
-                    <span className="font-semibold">{d.name}</span>
-                    {d.description && <span className="block text-xs text-ink-3">{d.description}</span>}
+                    <Box component="span" sx={{ fontWeight: 500 }}>
+                      {d.name}
+                    </Box>
+                    {d.description && (
+                      <Box
+                        component="span"
+                        sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                      >
+                        {d.description}
+                      </Box>
+                    )}
                   </TD>
-                  <TD>{d.location ?? <span className="text-ink-3">–</span>}</TD>
-                  <TD className="tabular">{d.phone ?? <span className="text-ink-3">–</span>}</TD>
-                  <TD>{d.head?.full_name ?? <span className="text-ink-3">–</span>}</TD>
+                  <TD>
+                    {d.location ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
+                  <TD sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    {d.phone ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
+                  <TD>
+                    {d.head?.full_name ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
                   <TD>
                     <ActiveStatusMark active={d.is_active} />
                   </TD>
@@ -161,7 +220,7 @@ function DepartmentsTab() {
                       <Menu
                         trigger={
                           <IconButton label={`Actions for ${d.name}`}>
-                            <MoreHorizontal className="size-4" />
+                            <MoreHorizRounded sx={{ fontSize: 16 }} />
                           </IconButton>
                         }
                       >
@@ -180,7 +239,7 @@ function DepartmentsTab() {
               ))}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
 
       {manage && (
@@ -208,8 +267,8 @@ function DepartmentsTab() {
         }}
       >
         <p>
-          It disappears from pickers, so nobody can book into it or add it to a doctor. Existing records keep it. You can
-          reactivate it later.
+          It disappears from pickers, so nobody can book into it or add it to a doctor. Existing records keep it. You
+          can reactivate it later.
         </p>
       </ConfirmDialog>
     </>
@@ -235,7 +294,10 @@ const deptSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => v === "" || PHONE_STAFF.test(v), "3 to 30 digits, spaces, brackets or dashes, optionally starting with +.")
+    .refine(
+      (v) => v === "" || PHONE_STAFF.test(v),
+      "3 to 30 digits, spaces, brackets or dashes, optionally starting with +.",
+    )
     .transform((v) => (v === "" ? null : v)),
   head_staff_id: z.string().transform((v) => (v === "" ? null : v)),
 });
@@ -323,26 +385,59 @@ function DepartmentDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" form="dept-form" variant="primary" loading={isSubmitting} disabled={!!department && !isDirty}>
+          <Button
+            type="submit"
+            form="dept-form"
+            variant="primary"
+            loading={isSubmitting}
+            disabled={!!department && !isDirty}
+          >
             {department ? "Save department" : "Add department"}
           </Button>
         </>
       }
     >
-      <form id="dept-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box
+        component="form"
+        id="dept-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError error={topError} />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Name" htmlFor="dept-name" error={errors.name?.message} required className="sm:col-span-2">
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(3, minmax(0, 1fr))" } }}>
+          <Field
+            label="Name"
+            htmlFor="dept-name"
+            error={errors.name?.message}
+            required
+            sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+          >
             <Input {...fieldAria("dept-name", errors.name?.message)} maxLength={100} autoFocus {...register("name")} />
           </Field>
           <Field label="Code" htmlFor="dept-code" error={errors.code?.message} hint="Like CARD or ENT2." required>
-            <Input {...fieldAria("dept-code", errors.code?.message, true)} className="font-mono uppercase" maxLength={10} autoComplete="off" {...register("code")} />
+            <Input
+              {...fieldAria("dept-code", errors.code?.message, true)}
+              sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+              maxLength={10}
+              autoComplete="off"
+              {...register("code")}
+            />
           </Field>
           <Field label="Location" htmlFor="dept-location" error={errors.location?.message} optional>
-            <Input {...fieldAria("dept-location", errors.location?.message)} maxLength={100} {...register("location")} />
+            <Input
+              {...fieldAria("dept-location", errors.location?.message)}
+              maxLength={100}
+              {...register("location")}
+            />
           </Field>
           <Field label="Phone" htmlFor="dept-phone" error={errors.phone?.message} optional>
-            <Input {...fieldAria("dept-phone", errors.phone?.message)} type="tel" maxLength={30} {...register("phone")} />
+            <Input
+              {...fieldAria("dept-phone", errors.phone?.message)}
+              type="tel"
+              maxLength={30}
+              {...register("phone")}
+            />
           </Field>
           <Field
             label="Head of department"
@@ -351,7 +446,11 @@ function DepartmentDialog({
             hint={can("staff:read") ? "Active staff only." : "Choosing a head needs the staff:read permission."}
             optional
           >
-            <Select {...fieldAria("dept-head", errors.head_staff_id?.message, true)} disabled={!can("staff:read")} {...register("head_staff_id")}>
+            <Select
+              {...fieldAria("dept-head", errors.head_staff_id?.message, true)}
+              disabled={!can("staff:read")}
+              {...register("head_staff_id")}
+            >
               <option value="">No head</option>
               {headOptions.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -360,11 +459,22 @@ function DepartmentDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Description" htmlFor="dept-description" error={errors.description?.message} optional className="sm:col-span-3">
-            <Textarea {...fieldAria("dept-description", errors.description?.message)} rows={2} maxLength={500} {...register("description")} />
+          <Field
+            label="Description"
+            htmlFor="dept-description"
+            error={errors.description?.message}
+            optional
+            sx={{ gridColumn: { sm: "span 3 / span 3" } }}
+          >
+            <Textarea
+              {...fieldAria("dept-description", errors.description?.message)}
+              rows={2}
+              maxLength={500}
+              {...register("description")}
+            />
           </Field>
-        </div>
-      </form>
+        </Box>
+      </Box>
     </Dialog>
   );
 }
@@ -402,17 +512,28 @@ function SpecializationsTab() {
   return (
     <>
       <Toolbar>
-        <SearchInput label="Search specializations" value={q} onChange={setQ} placeholder="Name" className="w-full max-w-sm" />
+        <SearchInput
+          label="Search specializations"
+          value={q}
+          onChange={setQ}
+          placeholder="Name"
+          sx={{ width: "100%", maxWidth: "384px" }}
+        />
         {manage && (
           <Checkbox
-            className="pb-2.5"
+            sx={{ pb: 1.25 }}
             label="Show deactivated"
             checked={showInactive}
             onChange={(e) => setShowInactive(e.target.checked)}
           />
         )}
         {manage && (
-          <Button variant="primary" className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+          <Button
+            variant="primary"
+            sx={{ ml: "auto" }}
+            icon={<AddRounded sx={{ fontSize: 16 }} />}
+            onClick={() => setEditing("new")}
+          >
             New specialization
           </Button>
         )}
@@ -431,14 +552,39 @@ function SpecializationsTab() {
               <TH>Name</TH>
               <TH>Description</TH>
               <TH>Status</TH>
-              {manage && <TH className="w-10"><span className="sr-only">Actions</span></TH>}
+              {manage && (
+                <TH sx={{ width: "40px" }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      position: "absolute",
+                      width: "1px",
+                      height: "1px",
+                      p: 0,
+                      m: "-1px",
+                      overflow: "hidden",
+                      clip: "rect(0, 0, 0, 0)",
+                      whiteSpace: "nowrap",
+                      border: 0,
+                    }}
+                  >
+                    Actions
+                  </Box>
+                </TH>
+              )}
             </tr>
           </THead>
           <TBody>
             {rows.map((s) => (
               <TR key={s.id} muted={!s.is_active}>
-                <TD className="font-semibold">{s.name}</TD>
-                <TD className="text-ink-2">{s.description ?? <span className="text-ink-3">–</span>}</TD>
+                <TD sx={{ fontWeight: 500 }}>{s.name}</TD>
+                <TD sx={{ color: "text.secondary" }}>
+                  {s.description ?? (
+                    <Box component="span" sx={{ color: "text.muted" }}>
+                      –
+                    </Box>
+                  )}
+                </TD>
                 <TD>
                   <ActiveStatusMark active={s.is_active} />
                 </TD>
@@ -447,7 +593,7 @@ function SpecializationsTab() {
                     <Menu
                       trigger={
                         <IconButton label={`Actions for ${s.name}`}>
-                          <MoreHorizontal className="size-4" />
+                          <MoreHorizRounded sx={{ fontSize: 16 }} />
                         </IconButton>
                       }
                     >
@@ -560,21 +706,38 @@ function SpecializationDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" form="spec-form" variant="primary" loading={isSubmitting} disabled={!!specialization && !isDirty}>
+          <Button
+            type="submit"
+            form="spec-form"
+            variant="primary"
+            loading={isSubmitting}
+            disabled={!!specialization && !isDirty}
+          >
             {specialization ? "Save specialization" : "Add specialization"}
           </Button>
         </>
       }
     >
-      <form id="spec-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box
+        component="form"
+        id="spec-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError error={topError} />
         <Field label="Name" htmlFor="spec-name" error={errors.name?.message} required>
           <Input {...fieldAria("spec-name", errors.name?.message)} maxLength={100} autoFocus {...register("name")} />
         </Field>
         <Field label="Description" htmlFor="spec-description" error={errors.description?.message} optional>
-          <Textarea {...fieldAria("spec-description", errors.description?.message)} rows={2} maxLength={500} {...register("description")} />
+          <Textarea
+            {...fieldAria("spec-description", errors.description?.message)}
+            rows={2}
+            maxLength={500}
+            {...register("description")}
+          />
         </Field>
-      </form>
+      </Box>
     </Dialog>
   );
 }

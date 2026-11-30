@@ -41,6 +41,7 @@ import {
   userStatus,
 } from "./api";
 import { UserStatusMark } from "./UsersPage";
+import Box from "@mui/material/Box";
 
 export function UserDetailPage() {
   return (
@@ -84,26 +85,39 @@ function UserDetail() {
         meta={
           <>
             <UserStatusMark user={user} />
-            <span className="break-all">{user.email}</span>
-            {isSelf && <span className="text-ink-3">This is your account</span>}
+            <Box component="span" sx={{ wordBreak: "break-all" }}>
+              {user.email}
+            </Box>
+            {isSelf && (
+              <Box component="span" sx={{ color: "text.muted" }}>
+                This is your account
+              </Box>
+            )}
           </>
         }
         actions={canManage && <AccountActions user={user} isSelf={isSelf} manageReason={manageReason} />}
       />
 
       {canManage && manageReason && !isSelf && (
-        <Notice tone="caution" className="mb-5" title="You can view this account but not manage it">
+        <Notice tone="caution" sx={{ mb: 2.5 }} title="You can view this account but not manage it">
           {manageReason}
         </Notice>
       )}
-      {rolesError && <ErrorNotice error={rolesError} className="mb-5" compact />}
+      {rolesError && <ErrorNotice error={rolesError} sx={{ mb: 2.5 }} compact />}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { lg: "repeat(2, minmax(0, 1fr))" } }}>
         <Section title="Details">
           <KeyValues
             columns={1}
             items={[
-              { label: "Email", value: <span className="break-all">{user.email}</span> },
+              {
+                label: "Email",
+                value: (
+                  <Box component="span" sx={{ wordBreak: "break-all" }}>
+                    {user.email}
+                  </Box>
+                ),
+              },
               { label: "Created", value: <DateTimeText iso={user.created_at} /> },
               {
                 label: "Email confirmed",
@@ -112,18 +126,22 @@ function UserDetail() {
             ]}
           />
           {canManage && (
-            <div className="mt-5 border-t border-rule pt-4">
+            <Box sx={{ mt: 2.5, borderTop: 1, borderColor: "divider", pt: 2 }}>
               <NameForm user={user} reason={isSelf ? null : manageReason} />
-            </div>
+            </Box>
           )}
           {isSelf && (
-            <p className="mt-4 text-sm text-ink-2">
+            <Box component="p" sx={{ mt: 2, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
               To change your password or sign yourself out everywhere, use{" "}
-              <Link href="/account" className="font-semibold text-scrub hover:underline">
+              <Box
+                component={Link}
+                href="/account"
+                sx={{ fontWeight: 500, color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+              >
                 My account
-              </Link>
+              </Box>
               .
-            </p>
+            </Box>
           )}
         </Section>
 
@@ -136,12 +154,20 @@ function UserDetail() {
           }
         >
           {canManage && !isSelf && roles ? (
-            <RolesEditor key={user.roles.map((r) => r.id).sort().join(",")} user={user} roles={roles} reason={manageReason} />
+            <RolesEditor
+              key={user.roles
+                .map((r) => r.id)
+                .sort()
+                .join(",")}
+              user={user}
+              roles={roles}
+              reason={manageReason}
+            />
           ) : (
             <RolesReadOnly user={user} roles={roles} />
           )}
         </Section>
-      </div>
+      </Box>
     </>
   );
 }
@@ -208,9 +234,9 @@ function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: bo
         ))}
 
       {resendError ? (
-        <div className="basis-full">
+        <Box sx={{ flexBasis: "100%" }}>
           <ErrorNotice error={resendError} compact />
-        </div>
+        </Box>
       ) : null}
 
       <ConfirmDialog
@@ -225,7 +251,10 @@ function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: bo
           toast.success("Account deactivated");
         }}
       >
-        <p>They are signed out at once and can&apos;t sign in until the account is reactivated. Their records stay as they are.</p>
+        <p>
+          They are signed out at once and can&apos;t sign in until the account is reactivated. Their records stay as
+          they are.
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === "reactivate"}
@@ -252,8 +281,8 @@ function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: bo
         }}
       >
         <p>
-          Every device signed in as {user.full_name || user.email} is signed out, for example after a lost phone. They can
-          sign in again with their password.
+          Every device signed in as {user.full_name || user.email} is signed out, for example after a lost phone. They
+          can sign in again with their password.
         </p>
       </ConfirmDialog>
     </>
@@ -286,7 +315,8 @@ function NameForm({ user, reason }: { user: User; reason: string | null }) {
   useEffect(() => reset({ full_name: user.full_name ?? "" }), [user.full_name, reset]);
 
   return (
-    <form
+    <Box
+      component="form"
       noValidate
       onSubmit={handleSubmit(async (v) => {
         setTopError(null);
@@ -300,10 +330,16 @@ function NameForm({ user, reason }: { user: User; reason: string | null }) {
           setTopError(serverFormError(err, setError, ["full_name"]));
         }
       })}
-      className="space-y-3"
+      sx={{ "& > :not(:last-child)": { mb: 1.5 } }}
     >
       <FormError error={topError} />
-      <Field label="Full name" htmlFor="user-full-name" error={errors.full_name?.message} hint="As colleagues will see it." optional>
+      <Field
+        label="Full name"
+        htmlFor="user-full-name"
+        error={errors.full_name?.message}
+        hint="As colleagues will see it."
+        optional
+      >
         <Input
           {...fieldAria("user-full-name", errors.full_name?.message, true)}
           maxLength={255}
@@ -311,33 +347,44 @@ function NameForm({ user, reason }: { user: User; reason: string | null }) {
           {...register("full_name")}
         />
       </Field>
-      <div className="flex justify-end">
+      <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
         <WithReason reason={reason}>
           <Button type="submit" loading={isSubmitting} disabled={!isDirty || !!reason}>
             Save name
           </Button>
         </WithReason>
-      </div>
-    </form>
+      </Box>
+    </Box>
   );
 }
 
 /* ----------------------------------------------------------------- roles */
 
 function RolesReadOnly({ user, roles }: { user: User; roles: Role[] | undefined }) {
-  if (user.roles.length === 0) return <p className="text-sm text-ink-2">No roles. The account can sign in but do nothing else.</p>;
+  if (user.roles.length === 0)
+    return (
+      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+        No roles. The account can sign in but do nothing else.
+      </Box>
+    );
   return (
-    <ul className="divide-y divide-rule">
+    <Box component="ul" sx={{ "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" } }}>
       {user.roles.map((r) => {
         const full = roles?.find((x) => x.id === r.id);
         return (
-          <li key={r.id} className="py-2">
-            <p className="font-semibold">{r.name}</p>
-            {full?.description && <p className="text-sm text-ink-2">{full.description}</p>}
-          </li>
+          <Box component="li" key={r.id} sx={{ py: 1 }}>
+            <Box component="p" sx={{ fontWeight: 500 }}>
+              {r.name}
+            </Box>
+            {full?.description && (
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                {full.description}
+              </Box>
+            )}
+          </Box>
         );
       })}
-    </ul>
+    </Box>
   );
 }
 
@@ -368,10 +415,25 @@ function RolesEditor({ user, roles, reason }: { user: User; roles: Role[]; reaso
   };
 
   return (
-    <div className="space-y-3">
+    <Box sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
       <FormError error={error} />
-      <fieldset disabled={!!reason || saving} className="space-y-2.5">
-        <legend className="sr-only">Roles for this account</legend>
+      <Box component="fieldset" disabled={!!reason || saving} sx={{ "& > :not(:last-child)": { mb: 1.25 } }}>
+        <Box
+          component="legend"
+          sx={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            p: 0,
+            m: "-1px",
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Roles for this account
+        </Box>
         {sortRoles(roles).map((r) => {
           // Assigning or removing a role needs every permission it grants.
           const lacking = missingPermissions(r.permissions, permissions);
@@ -387,14 +449,12 @@ function RolesEditor({ user, roles, reason }: { user: User; roles: Role[]; reaso
               }
               checked={selected.includes(r.id)}
               disabled={blocked}
-              onChange={(e) =>
-                setSelected((s) => (e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id)))
-              }
+              onChange={(e) => setSelected((s) => (e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id)))}
             />
           );
         })}
-      </fieldset>
-      <div className="flex items-center justify-end gap-2">
+      </Box>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1 }}>
         {dirty && (
           <Button variant="ghost" onClick={() => setSelected(current)} disabled={saving}>
             Undo changes
@@ -405,7 +465,7 @@ function RolesEditor({ user, roles, reason }: { user: User; roles: Role[]; reaso
             Save roles
           </Button>
         </WithReason>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }

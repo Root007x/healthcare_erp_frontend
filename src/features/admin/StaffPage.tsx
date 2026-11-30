@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
 import { useDepartments } from "@/api/lookups";
 import type { StaffType } from "@/api/types";
 import { Can, useAuth } from "@/auth/AuthProvider";
@@ -30,7 +29,9 @@ import {
 } from "@/components/ui";
 import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { options, staffTypeLabel } from "@/lib/labels";
+import Box from "@mui/material/Box";
 import { useStaffList } from "./api";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 
 const LIMIT = 50;
 
@@ -74,7 +75,7 @@ function StaffRegister() {
         description="Everyone who works here, with or without a sign-in account. Doctors are staff records with a doctor profile, linked to their account."
         actions={
           <Can perm="staff:manage">
-            <ButtonLink href="/admin/staff/new" variant="primary" icon={<UserPlus className="size-4" />}>
+            <ButtonLink href="/admin/staff/new" variant="primary" icon={<PersonAddRounded sx={{ fontSize: 16 }} />}>
               Add staff member
             </ButtonLink>
           </Can>
@@ -82,11 +83,21 @@ function StaffRegister() {
       />
 
       <Toolbar>
-        <SearchInput label="Search staff" value={draft} onChange={setDraft} placeholder="Name or employee number" className="w-full max-w-sm" />
-        <div className="w-48">
-          <label htmlFor="staff-type" className="mb-1.5 block text-sm font-semibold">
+        <SearchInput
+          label="Search staff"
+          value={draft}
+          onChange={setDraft}
+          placeholder="Name or employee number"
+          sx={{ width: "100%", maxWidth: "384px" }}
+        />
+        <Box sx={{ width: "192px" }}>
+          <Box
+            component="label"
+            htmlFor="staff-type"
+            sx={{ mb: 0.75, display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}
+          >
             Type
-          </label>
+          </Box>
           <Select id="staff-type" value={type} onChange={(e) => setType(e.target.value, { offset: null })}>
             <option value="">Any type</option>
             {options(staffTypeLabel).map((o) => (
@@ -95,12 +106,16 @@ function StaffRegister() {
               </option>
             ))}
           </Select>
-        </div>
+        </Box>
         {can("departments:read") && (
-          <div className="w-56">
-            <label htmlFor="staff-dept" className="mb-1.5 block text-sm font-semibold">
+          <Box sx={{ width: "224px" }}>
+            <Box
+              component="label"
+              htmlFor="staff-dept"
+              sx={{ mb: 0.75, display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}
+            >
               Department
-            </label>
+            </Box>
             <Select id="staff-dept" value={dept} onChange={(e) => setDept(e.target.value, { offset: null })}>
               <option value="">Any department</option>
               {departments.data?.map((d) => (
@@ -110,10 +125,10 @@ function StaffRegister() {
                 </option>
               ))}
             </Select>
-          </div>
+          </Box>
         )}
         <Checkbox
-          className="pb-2.5"
+          sx={{ pb: 1.25 }}
           label="Include deactivated"
           checked={inactive === "1"}
           onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
@@ -129,7 +144,7 @@ function StaffRegister() {
           {q || type || dept ? "Clear the search or choose another type or department." : undefined}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -148,15 +163,40 @@ function StaffRegister() {
                   <TD>
                     <Ident>{s.employee_number}</Ident>
                   </TD>
-                  <TD className="font-semibold">
-                    <Link href={`/admin/staff/${s.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
+                  <TD sx={{ fontWeight: 500 }}>
+                    <Box
+                      component={Link}
+                      href={`/admin/staff/${s.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {s.full_name}
-                    </Link>
+                    </Box>
                   </TD>
                   <TD>{staffTypeLabel[s.staff_type]}</TD>
-                  <TD>{s.designation ?? <span className="text-ink-3">–</span>}</TD>
-                  <TD>{s.department?.name ?? <span className="text-ink-3">–</span>}</TD>
-                  <TD>{s.user_id ? "Linked" : <span className="text-ink-3">None</span>}</TD>
+                  <TD>
+                    {s.designation ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
+                  <TD>
+                    {s.department?.name ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
+                  <TD>
+                    {s.user_id ? (
+                      "Linked"
+                    ) : (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        None
+                      </Box>
+                    )}
+                  </TD>
                   <TD>
                     <ActiveStatusMark active={s.is_active} />
                   </TD>
@@ -165,7 +205,7 @@ function StaffRegister() {
             </TBody>
           </Table>
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="staff" />
-        </div>
+        </Box>
       )}
     </>
   );

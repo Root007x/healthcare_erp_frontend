@@ -8,7 +8,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { UserPlus } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import { useAllUsers, useRoles } from "@/api/lookups";
 import type { Role, User } from "@/api/types";
@@ -42,14 +41,9 @@ import {
 } from "@/components/ui";
 import { serverFormError } from "@/lib/forms";
 import { useSearchParamState } from "@/lib/hooks";
-import {
-  adminKeys,
-  missingPermissions,
-  sortRoles,
-  userStatus,
-  userStatusLabel,
-  type UserStatus,
-} from "./api";
+import Box from "@mui/material/Box";
+import { adminKeys, missingPermissions, sortRoles, userStatus, userStatusLabel, type UserStatus } from "./api";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 
 export function UsersPage() {
   return (
@@ -65,7 +59,6 @@ export function UserStatusMark({ user }: { user: Pick<User, "is_active" | "email
   const s = userStatus(user);
   return <StatusMark tone={statusTone[s]}>{userStatusLabel[s]}</StatusMark>;
 }
-
 
 function Users() {
   const router = useRouter();
@@ -122,15 +115,25 @@ function Users() {
         meta={
           users && (
             <>
-              <span className="tabular">{counts.active} active</span>
-              <span className="tabular">{counts.pending} waiting to accept an invitation</span>
-              <span className="tabular">{counts.inactive} deactivated</span>
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                {counts.active} active
+              </Box>
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                {counts.pending} waiting to accept an invitation
+              </Box>
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                {counts.inactive} deactivated
+              </Box>
             </>
           )
         }
         actions={
           can("users:manage") && (
-            <Button variant="primary" icon={<UserPlus className="size-4" />} onClick={() => setInviteOpen(true)}>
+            <Button
+              variant="primary"
+              icon={<PersonAddRounded sx={{ fontSize: 16 }} />}
+              onClick={() => setInviteOpen(true)}
+            >
               Invite
             </Button>
           )
@@ -138,22 +141,36 @@ function Users() {
       />
 
       <Toolbar>
-        <SearchInput label="Search accounts" value={q} onChange={setQ} placeholder="Name or email" className="w-full max-w-sm" />
-        <div className="w-48">
-          <label htmlFor="user-status" className="mb-1.5 block text-sm font-semibold">
+        <SearchInput
+          label="Search accounts"
+          value={q}
+          onChange={setQ}
+          placeholder="Name or email"
+          sx={{ width: "100%", maxWidth: "384px" }}
+        />
+        <Box sx={{ width: "192px" }}>
+          <Box
+            component="label"
+            htmlFor="user-status"
+            sx={{ mb: 0.75, display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}
+          >
             Status
-          </label>
+          </Box>
           <Select id="user-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Any status</option>
             <option value="active">Active</option>
             <option value="pending">Invitation pending</option>
             <option value="inactive">Deactivated</option>
           </Select>
-        </div>
-        <div className="w-52">
-          <label htmlFor="user-role" className="mb-1.5 block text-sm font-semibold">
+        </Box>
+        <Box sx={{ width: "208px" }}>
+          <Box
+            component="label"
+            htmlFor="user-role"
+            sx={{ mb: 0.75, display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}
+          >
             Role
-          </label>
+          </Box>
           <Select id="user-role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">Any role</option>
             <option value="none">No role</option>
@@ -163,17 +180,21 @@ function Users() {
               </option>
             ))}
           </Select>
-        </div>
-        <div className="w-44">
-          <label htmlFor="user-sort" className="mb-1.5 block text-sm font-semibold">
+        </Box>
+        <Box sx={{ width: "176px" }}>
+          <Box
+            component="label"
+            htmlFor="user-sort"
+            sx={{ mb: 0.75, display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}
+          >
             Order
-          </label>
+          </Box>
           <Select id="user-sort" value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="name">By name</option>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
           </Select>
-        </div>
+        </Box>
       </Toolbar>
 
       {error ? (
@@ -182,10 +203,12 @@ function Users() {
         <LoadingBlock label="Loading accounts" />
       ) : rows.length === 0 ? (
         <EmptyState title={users.length === 0 ? "No accounts yet" : "No account matches these filters"}>
-          {users.length === 0 ? "Invite the first member of staff." : "Clear the search or choose another status or role."}
+          {users.length === 0
+            ? "Invite the first member of staff."
+            : "Clear the search or choose another status or role."}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -199,18 +222,42 @@ function Users() {
             <TBody>
               {rows.map((u) => (
                 <TR key={u.id} muted={!u.is_active} onClick={() => router.push(`/admin/users/${u.id}`)}>
-                  <TD className="font-semibold">
-                    <Link href={`/admin/users/${u.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
-                      {u.full_name || <span className="font-normal italic text-ink-3">No name given</span>}
-                    </Link>
-                    {u.id === me?.id && <span className="ml-1.5 text-xs font-normal text-ink-3">(you)</span>}
+                  <TD sx={{ fontWeight: 500 }}>
+                    <Box
+                      component={Link}
+                      href={`/admin/users/${u.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {u.full_name || (
+                        <Box component="span" sx={{ fontWeight: 400, fontStyle: "italic", color: "text.muted" }}>
+                          No name given
+                        </Box>
+                      )}
+                    </Box>
+                    {u.id === me?.id && (
+                      <Box
+                        component="span"
+                        sx={{
+                          ml: 0.75,
+                          fontSize: "0.78rem",
+                          lineHeight: "1.1rem",
+                          fontWeight: 400,
+                          color: "text.muted",
+                        }}
+                      >
+                        (you)
+                      </Box>
+                    )}
                   </TD>
-                  <TD className="break-all">{u.email}</TD>
+                  <TD sx={{ wordBreak: "break-all" }}>{u.email}</TD>
                   <TD>
                     {u.roles.length ? (
                       u.roles.map((r) => r.name).join(", ")
                     ) : (
-                      <span className="text-ink-3">No role</span>
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        No role
+                      </Box>
                     )}
                   </TD>
                   <TD>
@@ -223,10 +270,19 @@ function Users() {
               ))}
             </TBody>
           </Table>
-          <p className="pt-3 text-sm text-ink-2 tabular">
+          <Box
+            component="p"
+            sx={{
+              pt: 1.5,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
             {rows.length} of {users.length} accounts
-          </p>
-        </div>
+          </Box>
+        </Box>
       )}
 
       {can("users:manage") && (
@@ -342,26 +398,49 @@ function InviteDialog({
         </>
       }
     >
-      <form id="invite-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box
+        component="form"
+        id="invite-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError error={topError} />
         <Field label="Email" htmlFor="invite-email" error={errors.email?.message} required>
-          <Input {...fieldAria("invite-email", errors.email?.message)} type="email" autoComplete="off" autoFocus {...register("email")} />
+          <Input
+            {...fieldAria("invite-email", errors.email?.message)}
+            type="email"
+            autoComplete="off"
+            autoFocus
+            {...register("email")}
+          />
         </Field>
         <Field label="Full name" htmlFor="invite-name" error={errors.full_name?.message} optional>
-          <Input {...fieldAria("invite-name", errors.full_name?.message)} maxLength={255} autoComplete="off" {...register("full_name")} />
+          <Input
+            {...fieldAria("invite-name", errors.full_name?.message)}
+            maxLength={255}
+            autoComplete="off"
+            {...register("full_name")}
+          />
         </Field>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-semibold">Roles</legend>
+          <Box component="legend" sx={{ mb: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}>
+            Roles
+          </Box>
           {!can("roles:read") ? (
             <Notice tone="caution">
-              Roles can&apos;t be listed without the roles:read permission. The account will be invited without a role; someone who
-              can see roles can assign them afterwards.
+              Roles can&apos;t be listed without the roles:read permission. The account will be invited without a role;
+              someone who can see roles can assign them afterwards.
             </Notice>
           ) : !roles ? (
-            <LoadingBlock label="Loading roles" className="py-4" />
+            <LoadingBlock label="Loading roles" sx={{ py: 2 }} />
           ) : (
-            <div className="space-y-2.5">
-              {offered.length === 0 && <p className="text-sm text-ink-2">There are no roles you can assign.</p>}
+            <Box sx={{ "& > :not(:last-child)": { mb: 1.25 } }}>
+              {offered.length === 0 && (
+                <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                  There are no roles you can assign.
+                </Box>
+              )}
               {offered.map((r) => (
                 <Checkbox
                   key={r.id}
@@ -372,19 +451,24 @@ function InviteDialog({
                 />
               ))}
               {withheld.length > 0 && (
-                <p className="pt-1 text-xs text-ink-3">
-                  Not offered, because they grant permissions you don&apos;t have: {withheld.map((r) => r.name).join(", ")}.
-                </p>
+                <Box component="p" sx={{ pt: 0.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+                  Not offered, because they grant permissions you don&apos;t have:{" "}
+                  {withheld.map((r) => r.name).join(", ")}.
+                </Box>
               )}
               {errors.role_ids?.message && (
-                <p className="text-sm text-alert" role="alert">
+                <Box
+                  component="p"
+                  sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}
+                  role="alert"
+                >
                   {errors.role_ids.message}
-                </p>
+                </Box>
               )}
-            </div>
+            </Box>
           )}
         </fieldset>
-      </form>
+      </Box>
     </Dialog>
   );
 }

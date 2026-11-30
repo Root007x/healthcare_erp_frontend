@@ -37,6 +37,7 @@ import {
   medRegField,
   staffBaseShape,
 } from "./staffForm";
+import Box from "@mui/material/Box";
 
 export function StaffFormPage() {
   return (
@@ -67,7 +68,7 @@ const schema = z
         code: z.ZodIssueCode.custom,
         path: ["doctor", "medical_registration_number"],
         message: v.doctor.medical_registration_number.trim()
-          ? r.error.issues[0]?.message ?? "Check the registration number."
+          ? (r.error.issues[0]?.message ?? "Check the registration number.")
           : "A doctor needs a medical registration number.",
       });
     }
@@ -111,7 +112,13 @@ function NewStaff() {
       email: "",
       department_id: "",
       hire_date: "",
-      doctor: { medical_registration_number: "", qualifications: "", bio: "", specialization_ids: [], department_ids: [] },
+      doctor: {
+        medical_registration_number: "",
+        qualifications: "",
+        bio: "",
+        specialization_ids: [],
+        department_ids: [],
+      },
     },
   });
   const isDoctor = useWatch({ control, name: "staff_type" }) === "doctor";
@@ -150,13 +157,30 @@ function NewStaff() {
         back={{ href: "/admin/staff", label: "Staff register" }}
         description="The employee number is given automatically. To let them sign in, invite an account and link it from the staff record afterwards."
       />
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="max-w-3xl space-y-5">
+      <Box
+        component="form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ maxWidth: "768px", "& > :not(:last-child)": { mb: 2.5 } }}
+      >
         <FormError error={topError} />
 
         <Section title="Person">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" htmlFor="full_name" error={e.full_name?.message} required className="sm:col-span-2">
-              <Input {...fieldAria("full_name", e.full_name?.message)} maxLength={200} autoFocus autoComplete="off" {...register("full_name")} />
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
+            <Field
+              label="Full name"
+              htmlFor="full_name"
+              error={e.full_name?.message}
+              required
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+            >
+              <Input
+                {...fieldAria("full_name", e.full_name?.message)}
+                maxLength={200}
+                autoFocus
+                autoComplete="off"
+                {...register("full_name")}
+              />
             </Field>
             <Field
               label="Type"
@@ -185,8 +209,18 @@ function NewStaff() {
                 ))}
               </Select>
             </Field>
-            <Field label="Designation" htmlFor="designation" error={e.designation?.message} hint="Job title, like Senior consultant." optional>
-              <Input {...fieldAria("designation", e.designation?.message, true)} maxLength={100} {...register("designation")} />
+            <Field
+              label="Designation"
+              htmlFor="designation"
+              error={e.designation?.message}
+              hint="Job title, like Senior consultant."
+              optional
+            >
+              <Input
+                {...fieldAria("designation", e.designation?.message, true)}
+                maxLength={100}
+                {...register("designation")}
+              />
             </Field>
             <Field label="Joined on" htmlFor="hire_date" error={e.hire_date?.message} optional>
               <DateInput {...fieldAria("hire_date", e.hire_date?.message)} {...register("hire_date")} />
@@ -203,7 +237,7 @@ function NewStaff() {
               error={e.department_id?.message}
               hint={ADMIN_DEPT_HINT}
               optional
-              className="sm:col-span-2"
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
             >
               <Select {...fieldAria("department_id", e.department_id?.message, true)} {...register("department_id")}>
                 <option value="">None</option>
@@ -214,7 +248,7 @@ function NewStaff() {
                 ))}
               </Select>
             </Field>
-          </div>
+          </Box>
         </Section>
 
         {isDoctor && (
@@ -222,7 +256,7 @@ function NewStaff() {
             title="Doctor profile"
             description="Patients book with doctors by specialization and practice department."
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
               <Field
                 label="Medical registration number"
                 htmlFor="mrn"
@@ -232,19 +266,40 @@ function NewStaff() {
               >
                 <Input
                   {...fieldAria("mrn", e.doctor?.medical_registration_number?.message, true)}
-                  className="font-mono uppercase"
+                  sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
                   maxLength={50}
                   autoComplete="off"
                   {...register("doctor.medical_registration_number")}
                 />
               </Field>
-              <Field label="Qualifications" htmlFor="qualifications" error={e.doctor?.qualifications?.message} hint="Like MBBS, FCPS (Medicine)." optional>
-                <Input {...fieldAria("qualifications", e.doctor?.qualifications?.message, true)} maxLength={500} {...register("doctor.qualifications")} />
+              <Field
+                label="Qualifications"
+                htmlFor="qualifications"
+                error={e.doctor?.qualifications?.message}
+                hint="Like MBBS, FCPS (Medicine)."
+                optional
+              >
+                <Input
+                  {...fieldAria("qualifications", e.doctor?.qualifications?.message, true)}
+                  maxLength={500}
+                  {...register("doctor.qualifications")}
+                />
               </Field>
-              <Field label="Short biography" htmlFor="bio" error={e.doctor?.bio?.message} optional className="sm:col-span-2">
-                <Textarea {...fieldAria("bio", e.doctor?.bio?.message)} rows={3} maxLength={2000} {...register("doctor.bio")} />
+              <Field
+                label="Short biography"
+                htmlFor="bio"
+                error={e.doctor?.bio?.message}
+                optional
+                sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+              >
+                <Textarea
+                  {...fieldAria("bio", e.doctor?.bio?.message)}
+                  rows={3}
+                  maxLength={2000}
+                  {...register("doctor.bio")}
+                />
               </Field>
-              <div className="sm:col-span-2">
+              <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
                 <Controller
                   control={control}
                   name="doctor.department_ids"
@@ -260,8 +315,8 @@ function NewStaff() {
                     />
                   )}
                 />
-              </div>
-              <div className="sm:col-span-2">
+              </Box>
+              <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
                 <Controller
                   control={control}
                   name="doctor.specialization_ids"
@@ -276,14 +331,14 @@ function NewStaff() {
                     />
                   )}
                 />
-              </div>
-            </div>
+              </Box>
+            </Box>
           </Section>
         )}
         {isDoctor && (
           <Notice tone="calm">
-            After saving, link the doctor&apos;s sign-in account from their staff record so they can see their own queue and
-            schedule, then set their weekly schedule.
+            After saving, link the doctor&apos;s sign-in account from their staff record so they can see their own queue
+            and schedule, then set their weekly schedule.
           </Notice>
         )}
 
@@ -295,7 +350,7 @@ function NewStaff() {
             Add staff member
           </Button>
         </FormActions>
-      </form>
+      </Box>
     </>
   );
 }

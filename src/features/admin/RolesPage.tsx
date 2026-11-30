@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 import { useRoles } from "@/api/lookups";
 import { Can } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -21,6 +20,8 @@ import {
   TR,
 } from "@/components/ui";
 import { sortRoles } from "./api";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
 
 export function RolesPage() {
   return (
@@ -41,7 +42,7 @@ function Roles() {
         description="A role is a named set of permissions. Accounts get their permissions from their roles. You can only grant permissions you hold yourself."
         actions={
           <Can perm="roles:manage">
-            <ButtonLink href="/admin/roles/new" variant="primary" icon={<Plus className="size-4" />}>
+            <ButtonLink href="/admin/roles/new" variant="primary" icon={<AddRounded sx={{ fontSize: 16 }} />}>
               New role
             </ButtonLink>
           </Can>
@@ -66,18 +67,31 @@ function Roles() {
           <TBody>
             {sortRoles(roles).map((r) => (
               <TR key={r.id} onClick={() => router.push(`/admin/roles/${r.id}`)}>
-                <TD className="font-semibold">
-                  <Link href={`/admin/roles/${r.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
+                <TD sx={{ fontWeight: 500 }}>
+                  <Box
+                    component={Link}
+                    href={`/admin/roles/${r.id}`}
+                    sx={{ "&:hover": { textDecoration: "underline" } }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {r.name}
-                  </Link>
+                  </Box>
                 </TD>
-                <TD className="text-ink-2">{r.description || <span className="text-ink-3">No description</span>}</TD>
+                <TD sx={{ color: "text.secondary" }}>
+                  {r.description || (
+                    <Box component="span" sx={{ color: "text.muted" }}>
+                      No description
+                    </Box>
+                  )}
+                </TD>
                 <TD align="right">{r.permissions.length}</TD>
                 <TD>
                   {r.is_system ? (
                     <StatusMark tone="neutral">System role, can&apos;t be changed</StatusMark>
                   ) : (
-                    <span className="text-ink-3">Editable</span>
+                    <Box component="span" sx={{ color: "text.muted" }}>
+                      Editable
+                    </Box>
                   )}
                 </TD>
               </TR>

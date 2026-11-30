@@ -33,6 +33,7 @@ import {
 import { ROLE_NAME, serverFormError } from "@/lib/forms";
 import { humanize } from "@/lib/labels";
 import { adminKeys, escalationReason, missingPermissions } from "./api";
+import Box from "@mui/material/Box";
 
 export function RoleEditorPage() {
   return (
@@ -50,11 +51,7 @@ function RoleEditor() {
   const perms = usePermissionList();
 
   if (isNew && !can("roles:manage")) {
-    return (
-      <EmptyState title="You can't create roles">
-        Creating roles needs the roles:manage permission.
-      </EmptyState>
-    );
+    return <EmptyState title="You can't create roles">Creating roles needs the roles:manage permission.</EmptyState>;
   }
   if (roles.error) return <ErrorNotice error={roles.error} onRetry={() => roles.refetch()} />;
   if (perms.error) return <ErrorNotice error={perms.error} onRetry={() => perms.refetch()} />;
@@ -120,7 +117,8 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
   const selected = useWatch({ control, name: "permissions" });
 
   useEffect(() => {
-    if (role) reset({ name: role.name, description: role.description ?? "", permissions: [...role.permissions].sort() });
+    if (role)
+      reset({ name: role.name, description: role.description ?? "", permissions: [...role.permissions].sort() });
   }, [role, reset]);
 
   const groups = useMemo(() => {
@@ -160,8 +158,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
       const patch: Record<string, unknown> = {};
       if (v.name !== role.name) patch.name = v.name;
       if (v.description !== (role.description ?? null)) patch.description = v.description;
-      const permsChanged =
-        JSON.stringify([...v.permissions].sort()) !== JSON.stringify([...role.permissions].sort());
+      const permsChanged = JSON.stringify([...v.permissions].sort()) !== JSON.stringify([...role.permissions].sort());
       if (Object.keys(patch).length) await api.patch<Role>(`/roles/${role.id}`, patch);
       if (permsChanged) await api.put<Role>(`/roles/${role.id}/permissions`, { permissions: v.permissions });
       await qc.invalidateQueries({ queryKey: adminKeys.roles });
@@ -198,15 +195,20 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
       />
 
       {role && readOnlyReason && (
-        <Notice tone={role.is_system ? "info" : "caution"} className="mb-5" title="Read only">
+        <Notice tone={role.is_system ? "info" : "caution"} sx={{ mb: 2.5 }} title="Read only">
           {readOnlyReason}
         </Notice>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="max-w-4xl space-y-5">
+      <Box
+        component="form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ maxWidth: "896px", "& > :not(:last-child)": { mb: 2.5 } }}
+      >
         <FormError error={topError} />
         <Section title="Name and description">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
             <Field
               label="Name"
               htmlFor="role-name"
@@ -216,7 +218,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
             >
               <Input
                 {...fieldAria("role-name", errors.name?.message, true)}
-                className="font-mono"
+                sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)" }}
                 maxLength={50}
                 autoComplete="off"
                 disabled={readOnly}
@@ -224,7 +226,13 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                 {...register("name")}
               />
             </Field>
-            <Field label="Description" htmlFor="role-description" error={errors.description?.message} optional className="sm:col-span-2">
+            <Field
+              label="Description"
+              htmlFor="role-description"
+              error={errors.description?.message}
+              optional
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+            >
               <Textarea
                 {...fieldAria("role-description", errors.description?.message)}
                 rows={2}
@@ -233,30 +241,64 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                 {...register("description")}
               />
             </Field>
-          </div>
+          </Box>
         </Section>
 
         <Section
           title="Permissions"
           description={`${selected.length} selected. Permissions you don't hold can't be granted.`}
         >
-          <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+          <Box
+            sx={{
+              display: "grid",
+              columnGap: 4,
+              rowGap: 2.5,
+              gridTemplateColumns: { md: "repeat(2, minmax(0, 1fr))" },
+            }}
+          >
             {groups.map(([group, list]) => (
               <fieldset key={group} disabled={readOnly}>
-                <legend className="mb-2 border-b border-rule pb-1 text-sm font-semibold text-ink w-full">{humanize(group)}</legend>
-                <div className="space-y-2.5">
+                <Box
+                  component="legend"
+                  sx={{
+                    mb: 1,
+                    borderBottom: 1,
+                    borderColor: "divider",
+                    pb: 0.5,
+                    fontSize: "0.875rem",
+                    lineHeight: "1.3rem",
+                    fontWeight: 500,
+                    color: "text.primary",
+                    width: "100%",
+                  }}
+                >
+                  {humanize(group)}
+                </Box>
+                <Box sx={{ "& > :not(:last-child)": { mb: 1.25 } }}>
                   {list.map((p) => {
                     const held = mine.has(p.code);
                     return (
                       <Checkbox
                         key={p.code}
                         // What it lets a person do comes first; the code is the detail under it.
-                        label={p.description || <span className="ident">{p.code}</span>}
+                        label={
+                          p.description || (
+                            <Box component="span" sx={{ typography: "mono" }}>
+                              {p.code}
+                            </Box>
+                          )
+                        }
                         hint={
                           <>
-                            {p.description && <span className="ident">{p.code}</span>}
+                            {p.description && (
+                              <Box component="span" sx={{ typography: "mono" }}>
+                                {p.code}
+                              </Box>
+                            )}
                             {!held && !readOnly && (
-                              <span className="block text-caution">You don&apos;t have this permission, so you can&apos;t grant or remove it.</span>
+                              <Box component="span" sx={{ display: "block", color: "warning.main" }}>
+                                You don&apos;t have this permission, so you can&apos;t grant or remove it.
+                              </Box>
                             )}
                           </>
                         }
@@ -266,10 +308,10 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                       />
                     );
                   })}
-                </div>
+                </Box>
               </fieldset>
             ))}
-          </div>
+          </Box>
         </Section>
 
         {!readOnly && (
@@ -282,7 +324,7 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
             </Button>
           </FormActions>
         )}
-      </form>
+      </Box>
 
       {role && (
         <ConfirmDialog

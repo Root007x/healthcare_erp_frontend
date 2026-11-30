@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { EmploymentType } from "@/api/types";
 import { Checkbox } from "@/components/ui";
 import { MED_REG, PHONE_STAFF } from "@/lib/forms";
+import Box from "@mui/material/Box";
 
 /** Shared pieces of the staff forms (guide section 8, "Structure and staff"). */
 
@@ -22,7 +23,10 @@ export const staffBaseShape = {
   phone: z
     .string()
     .trim()
-    .refine((v) => v === "" || PHONE_STAFF.test(v), "3 to 30 digits, spaces, brackets or dashes, optionally starting with +.")
+    .refine(
+      (v) => v === "" || PHONE_STAFF.test(v),
+      "3 to 30 digits, spaces, brackets or dashes, optionally starting with +.",
+    )
     .transform((v) => (v === "" ? null : v)),
   email: z
     .string()
@@ -72,12 +76,23 @@ export function CheckList({
 }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className="text-sm font-semibold text-ink">{legend}</legend>
-      {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
+      <Box
+        component="legend"
+        sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+      >
+        {legend}
+      </Box>
+      {hint && (
+        <Box component="p" sx={{ mt: 0.25, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+          {hint}
+        </Box>
+      )}
       {items.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-3">{empty ?? "Nothing to choose from."}</p>
+        <Box component="p" sx={{ mt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          {empty ?? "Nothing to choose from."}
+        </Box>
       ) : (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <Box sx={{ mt: 1, display: "grid", gap: 1, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           {items.map((it) => (
             <Checkbox
               key={it.id}
@@ -88,12 +103,16 @@ export function CheckList({
               onChange={(e) => onChange(e.target.checked ? [...value, it.id] : value.filter((x) => x !== it.id))}
             />
           ))}
-        </div>
+        </Box>
       )}
       {error && (
-        <p className="mt-1 text-sm text-alert" role="alert">
+        <Box
+          component="p"
+          sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}
+          role="alert"
+        >
           {error}
-        </p>
+        </Box>
       )}
     </fieldset>
   );
