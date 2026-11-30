@@ -2,10 +2,13 @@
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import CssBaseline from "@mui/material/CssBaseline";
+import { ThemeProvider } from "@mui/material/styles";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { config } from "@/config";
 import { makeQueryClient } from "@/lib/queryClient";
+import { theme } from "@/theme/theme";
 
 /**
  * In mock mode the service worker must be running before the first request, so the
@@ -66,11 +69,15 @@ function AppToaster() {
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(makeQueryClient);
   const ready = useMockWorker();
-  if (!ready) return null;
   return (
-    <QueryClientProvider client={client}>
-      <AuthProvider>{children}</AuthProvider>
-      <AppToaster />
-    </QueryClientProvider>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {ready && (
+        <QueryClientProvider client={client}>
+          <AuthProvider>{children}</AuthProvider>
+          <AppToaster />
+        </QueryClientProvider>
+      )}
+    </ThemeProvider>
   );
 }

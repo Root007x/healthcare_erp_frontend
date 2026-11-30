@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { Providers } from "@/components/Providers";
 import { config } from "@/config";
+import { tokens } from "@/theme/tokens";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f3f5f2",
+  themeColor: tokens.background,
   width: "device-width",
   initialScale: 1,
 };
@@ -23,7 +25,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" nonce={nonce}>
       <body>
-        <Providers>{children}</Providers>
+        {/* MUI's styles go in `@layer mui` (see globals.css) and carry the CSP nonce. */}
+        <AppRouterCacheProvider options={{ enableCssLayer: true, nonce }}>
+          <Providers>{children}</Providers>
+        </AppRouterCacheProvider>
       </body>
     </html>
   );
