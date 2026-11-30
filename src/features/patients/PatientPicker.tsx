@@ -13,9 +13,10 @@ import {
   PatientIdentity,
   type PatientIdentityFields,
 } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { useDebounced } from "@/lib/hooks";
 import { registerHref, usePatient, usePatientSearch } from "./api";
+import Box from "@mui/material/Box";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 const LIMIT = 8;
 
@@ -47,7 +48,10 @@ export interface PatientPickerProps {
   error?: string;
   id?: string;
   className?: string;
+  sx?: SxProps<Theme>;
 }
+
+const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : sx ? [sx] : []);
 
 /**
  * Choose a patient: search by name, patient number, phone or national ID, then the
@@ -69,6 +73,7 @@ export function PatientPicker({
   error,
   id,
   className,
+  sx,
 }: PatientPickerProps) {
   const { can } = useAuth();
   const canSearch = can("patients:read");
@@ -90,28 +95,28 @@ export function PatientPicker({
     if (!shown) {
       if (typeof value === "string" && byId.error) {
         return (
-          <div className={cn("space-y-2", className)}>
+          <Box className={className} sx={[{ "& > :not(:last-child)": { mb: 1 } }, ...list(sx)]}>
             <ErrorNotice error={byId.error} onRetry={() => byId.refetch()} compact />
             {!locked && (
               <Button size="sm" variant="ghost" onClick={change}>
                 Choose another patient
               </Button>
             )}
-          </div>
+          </Box>
         );
       }
       if (!canSearch) {
         return (
-          <Notice tone="caution" className={className}>
+          <Notice tone="caution" className={className} sx={sx}>
             Showing this patient needs the permission patients:read. Ask an administrator.
           </Notice>
         );
       }
-      return <LoadingBlock label="Loading the patient" className={cn("py-4", className)} />;
+      return <LoadingBlock label="Loading the patient" className={className} sx={[{ py: 2 }, ...list(sx)]} />;
     }
     return (
-      <div
-        ref={(el) => {
+      <Box
+        ref={(el: HTMLDivElement | null) => {
           if (el && justChose.current) {
             justChose.current = false;
             el.focus();
@@ -120,10 +125,24 @@ export function PatientPicker({
         role="group"
         aria-label="Chosen patient"
         tabIndex={-1}
-        className={cn(
-          "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-rule bg-paper px-3 py-2.5",
-          className,
-        )}
+        className={className}
+        sx={[
+          {
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 1.5,
+            rowGap: 1,
+            borderRadius: "12px",
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "background.default",
+            px: 1.5,
+            py: 1.25,
+          },
+          ...list(sx),
+        ]}
       >
         <PatientIdentity patient={shown} />
         {!locked && (
@@ -131,13 +150,13 @@ export function PatientPicker({
             Change patient
           </Button>
         )}
-      </div>
+      </Box>
     );
   }
 
   if (!canSearch) {
     return (
-      <Notice tone="caution" className={className}>
+      <Notice tone="caution" className={className} sx={sx}>
         Finding patients needs the permission patients:read. Ask an administrator.
       </Notice>
     );
@@ -152,6 +171,7 @@ export function PatientPicker({
       error={error}
       registerReturnTo={can("patients:manage") ? registerReturnTo : undefined}
       className={className}
+      sx={sx}
       onChoose={(p) => {
         justChose.current = true;
         onChange(p);
@@ -168,6 +188,7 @@ function PatientSearchBox({
   error,
   registerReturnTo,
   className,
+  sx,
   onChoose,
 }: {
   inputId: string;
@@ -177,6 +198,7 @@ function PatientSearchBox({
   error?: string;
   registerReturnTo?: string;
   className?: string;
+  sx?: SxProps<Theme>;
   onChoose: (p: Patient) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -189,7 +211,7 @@ function PatientSearchBox({
   const errorId = `${inputId}-error`;
 
   return (
-    <div className={className}>
+    <Box className={className} sx={sx}>
       <Combobox<Patient>
         id={inputId}
         label={label}
@@ -216,18 +238,26 @@ function PatientSearchBox({
         }}
       />
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-alert">
+        <Box
+          component="p"
+          id={errorId}
+          sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}
+        >
           {error}
-        </p>
+        </Box>
       )}
       {registerReturnTo !== undefined && (
-        <p className="mt-2 text-sm text-ink-2">
+        <Box component="p" sx={{ mt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
           Not registered yet?{" "}
-          <Link href={registerHref(registerReturnTo)} className="font-semibold text-scrub hover:underline">
+          <Box
+            component={Link}
+            href={registerHref(registerReturnTo)}
+            sx={{ fontWeight: 500, color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+          >
             Register a new patient
-          </Link>
-        </p>
+          </Box>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

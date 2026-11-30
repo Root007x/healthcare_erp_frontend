@@ -122,6 +122,13 @@ export const theme = createTheme({
           scrollPaddingTop: "4.5rem",
         },
         body: { fontFeatureSettings: '"kern"' },
+        // The element resets Tailwind's preflight gave the screens, kept once it is gone.
+        "h1, h2, h3, h4, h5, h6, p, dl, dd, figure, blockquote, pre, fieldset": { margin: 0 },
+        "h1, h2, h3, h4, h5, h6": { fontSize: "inherit", fontWeight: "inherit" },
+        "ul, ol, menu": { margin: 0, padding: 0, listStyle: "none" },
+        fieldset: { padding: 0, border: 0, minWidth: 0 },
+        "img, video": { maxWidth: "100%", height: "auto" },
+        "button, input, select, textarea": { font: "inherit", color: "inherit" },
         "::selection": { background: t.marker, color: t.onSurface },
         "h1, h2, h3": { textWrap: "balance" },
         p: { textWrap: "pretty" },

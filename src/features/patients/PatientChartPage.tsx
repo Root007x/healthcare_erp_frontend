@@ -1,7 +1,6 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { CalendarPlus, Pencil, ReceiptText } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -28,6 +27,10 @@ import { PatientAppointmentsTab } from "@/features/appointments/PatientAppointme
 import { PatientBillingTab } from "@/features/billing/PatientBillingTab";
 import type { Patient } from "@/api/types";
 import { usePatient } from "./api";
+import Box from "@mui/material/Box";
+import EditRounded from "@mui/icons-material/EditRounded";
+import EventAvailableRounded from "@mui/icons-material/EventAvailableRounded";
+import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 
 export function PatientChartPage() {
   return (
@@ -62,7 +65,7 @@ function Chart() {
       <ChartHeader patient={patient} />
       {can("medical_history:read") && <AllergyBanner patientId={patient.id} />}
 
-      <Tabs value={current} onValueChange={(v) => setTab(v)} className="mt-6">
+      <Tabs value={current} onValueChange={(v) => setTab(v)} sx={{ mt: 3 }}>
         <TabList label="Patient chart">
           {tabs.map((t) => (
             <Tab key={t.key} value={t.key}>
@@ -73,10 +76,16 @@ function Chart() {
         <TabPanel value="details">
           <Details patient={patient} />
         </TabPanel>
-        <TabPanel value="appointments">{current === "appointments" && <PatientAppointmentsTab patientId={patient.id} />}</TabPanel>
+        <TabPanel value="appointments">
+          {current === "appointments" && <PatientAppointmentsTab patientId={patient.id} />}
+        </TabPanel>
         <TabPanel value="history">{current === "history" && <PatientHistoryTab patientId={patient.id} />}</TabPanel>
-        <TabPanel value="consultations">{current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}</TabPanel>
-        <TabPanel value="prescriptions">{current === "prescriptions" && <PatientPrescriptionsTab patientId={patient.id} />}</TabPanel>
+        <TabPanel value="consultations">
+          {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}
+        </TabPanel>
+        <TabPanel value="prescriptions">
+          {current === "prescriptions" && <PatientPrescriptionsTab patientId={patient.id} />}
+        </TabPanel>
         <TabPanel value="billing">{current === "billing" && <PatientBillingTab patientId={patient.id} />}</TabPanel>
       </Tabs>
     </>
@@ -93,44 +102,79 @@ function ChartHeader({ patient }: { patient: Patient }) {
   ].filter(Boolean) as string[];
 
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-5">
-      <div className="min-w-0">
-        <Ident copy className="text-lg text-ink-2">
+    <Box
+      component="header"
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "flex-end",
+        justifyContent: "space-between",
+        gap: 2,
+        borderBottom: 1,
+        borderColor: "divider",
+        pb: 2.5,
+      }}
+    >
+      <Box sx={{ minWidth: "0px" }}>
+        <Ident copy sx={{ fontSize: "1.075rem", lineHeight: "1.5rem", color: "text.secondary" }}>
           {patient.patient_number}
         </Ident>
-        <h1 className="mt-0.5 text-2xl font-semibold">{patient.full_name}</h1>
-        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
+        <Box
+          component="h1"
+          sx={{ mt: 0.25, fontSize: "1.75rem", lineHeight: "2.2rem", letterSpacing: "-0.01em", fontWeight: 500 }}
+        >
+          {patient.full_name}
+        </Box>
+        <Box
+          component="ul"
+          sx={{
+            mt: 0.75,
+            display: "flex",
+            flexWrap: "wrap",
+            columnGap: 2,
+            rowGap: 0.5,
+            fontSize: "0.875rem",
+            lineHeight: "1.3rem",
+            color: "text.secondary",
+          }}
+        >
           {facts.map((f) => (
-            <li key={f} className="tabular">
+            <Box component="li" key={f} sx={{ fontVariantNumeric: "tabular-nums" }}>
               {f}
-            </li>
+            </Box>
           ))}
-        </ul>
-      </div>
-      <div className="flex flex-wrap gap-2">
+        </Box>
+      </Box>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         {can("appointments:manage") && (
-          <ButtonLink href={`/appointments/new?patient=${patient.id}`} icon={<CalendarPlus className="size-4" />}>
+          <ButtonLink
+            href={`/appointments/new?patient=${patient.id}`}
+            icon={<EventAvailableRounded sx={{ fontSize: 16 }} />}
+          >
             Book appointment
           </ButtonLink>
         )}
         {can("billing:collect") && (
-          <ButtonLink href={`/billing/invoices/new?patient=${patient.id}`} icon={<ReceiptText className="size-4" />}>
+          <ButtonLink
+            href={`/billing/invoices/new?patient=${patient.id}`}
+            icon={<ReceiptLongRounded sx={{ fontSize: 16 }} />}
+          >
             New invoice
           </ButtonLink>
         )}
         {can("patients:manage") && (
-          <ButtonLink href={`/patients/${patient.id}/edit`} icon={<Pencil className="size-4" />}>
+          <ButtonLink href={`/patients/${patient.id}/edit`} icon={<EditRounded sx={{ fontSize: 16 }} />}>
             Edit details
           </ButtonLink>
         )}
-      </div>
-    </header>
+      </Box>
+    </Box>
   );
 }
 
 function Details({ patient }: { patient: Patient }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { lg: "repeat(2, minmax(0, 1fr))" } }}>
       <Section title="Identity">
         <KeyValues
           items={[
@@ -141,7 +185,14 @@ function Details({ patient }: { patient: Patient }) {
               value: patient.date_of_birth ? (
                 <>
                   <DayText day={patient.date_of_birth} long />
-                  {patient.dob_is_estimated && <span className="ml-1 text-sm text-ink-3">(estimated)</span>}
+                  {patient.dob_is_estimated && (
+                    <Box
+                      component="span"
+                      sx={{ ml: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}
+                    >
+                      (estimated)
+                    </Box>
+                  )}
                 </>
               ) : null,
             },
@@ -164,15 +215,22 @@ function Details({ patient }: { patient: Patient }) {
                 <>
                   {patient.emergency_contact_name}
                   {patient.emergency_contact_relationship && (
-                    <span className="text-ink-2"> ({patient.emergency_contact_relationship})</span>
+                    <Box component="span" sx={{ color: "text.secondary" }}>
+                      {" "}
+                      ({patient.emergency_contact_relationship})
+                    </Box>
                   )}
-                  {patient.emergency_contact_phone && <span className="block tabular">{patient.emergency_contact_phone}</span>}
+                  {patient.emergency_contact_phone && (
+                    <Box component="span" sx={{ display: "block", fontVariantNumeric: "tabular-nums" }}>
+                      {patient.emergency_contact_phone}
+                    </Box>
+                  )}
                 </>
               ) : null,
             },
           ]}
         />
       </Section>
-    </div>
+    </Box>
   );
 }

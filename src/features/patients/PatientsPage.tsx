@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
 import { Can } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -26,6 +25,8 @@ import {
 import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
 import { usePatientSearch } from "./api";
+import Box from "@mui/material/Box";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 
 const LIMIT = 25;
 
@@ -57,7 +58,7 @@ function PatientSearch() {
         description="Search before registering: by name, patient number, phone number written any way, or exact national ID."
         actions={
           <Can perm="patients:manage">
-            <ButtonLink href="/patients/new" variant="primary" icon={<UserPlus className="size-4" />}>
+            <ButtonLink href="/patients/new" variant="primary" icon={<PersonAddRounded sx={{ fontSize: 16 }} />}>
               Register patient
             </ButtonLink>
           </Can>
@@ -69,7 +70,7 @@ function PatientSearch() {
         value={draft}
         onChange={setDraft}
         placeholder="Name, P-000123, phone or national ID"
-        className="mb-5 max-w-xl"
+        sx={{ mb: 2.5, maxWidth: "576px" }}
         autoFocus
       />
 
@@ -88,11 +89,15 @@ function PatientSearch() {
             </Can>
           }
         >
-          {q ? "Check the spelling or try the phone number. If they're new, register them." : "Registered patients appear here, newest first."}
+          {q
+            ? "Check the spelling or try the phone number. If they're new, register them."
+            : "Registered patients appear here, newest first."}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-          <p className="mb-2 text-sm text-ink-3">{q ? "Matches, newest registration first" : "Newest registrations"}</p>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+          <Box component="p" sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+            {q ? "Matches, newest registration first" : "Newest registrations"}
+          </Box>
           <Table>
             <THead>
               <tr>
@@ -110,24 +115,41 @@ function PatientSearch() {
                   <TD>
                     <Ident>{p.patient_number}</Ident>
                   </TD>
-                  <TD className="font-semibold">
-                    <Link href={`/patients/${p.id}`} className="hover:underline">
+                  <TD sx={{ fontWeight: 500 }}>
+                    <Box
+                      component={Link}
+                      href={`/patients/${p.id}`}
+                      sx={{ "&:hover": { textDecoration: "underline" } }}
+                    >
                       {p.full_name}
-                    </Link>
+                    </Box>
                   </TD>
                   <TD>{sexLabel[p.sex]}</TD>
                   <TD align="right">{p.age ?? "–"}</TD>
                   <TD>
                     <DayText day={p.date_of_birth} />
-                    {p.dob_is_estimated && <span className="ml-1 text-xs text-ink-3">est.</span>}
+                    {p.dob_is_estimated && (
+                      <Box
+                        component="span"
+                        sx={{ ml: 0.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                      >
+                        est.
+                      </Box>
+                    )}
                   </TD>
-                  <TD className="tabular">{p.phone ?? <span className="text-ink-3">–</span>}</TD>
+                  <TD sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    {p.phone ?? (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
+                    )}
+                  </TD>
                 </TR>
               ))}
             </TBody>
           </Table>
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="patients" />
-        </div>
+        </Box>
       )}
     </>
   );

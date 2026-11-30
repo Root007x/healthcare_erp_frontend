@@ -34,6 +34,7 @@ import { applyServerErrors, changedFields, NATIONAL_ID, PHONE_PATIENT, stripPhon
 import { useHospitalToday } from "@/lib/hooks";
 import { bloodGroups, sexLabel } from "@/lib/labels";
 import { patientKeys, usePatient } from "./api";
+import Box from "@mui/material/Box";
 
 const optionalText = (max: number) =>
   z
@@ -140,11 +141,7 @@ function original(p: Patient): Partial<FormOutput> {
 
 export function PatientFormPage() {
   const { patientId } = useParams<{ patientId?: string }>();
-  return (
-    <Guard all={["patients:manage"]}>
-      {patientId ? <EditPatient id={patientId} /> : <PatientForm />}
-    </Guard>
-  );
+  return <Guard all={["patients:manage"]}>{patientId ? <EditPatient id={patientId} /> : <PatientForm />}</Guard>;
 }
 
 function EditPatient({ id }: { id: string }) {
@@ -224,21 +221,41 @@ function PatientForm({ patient }: { patient?: Patient }) {
     <>
       <PageHeader
         title={patient ? `Edit ${patient.full_name}` : "Register patient"}
-        back={patient ? { href: `/patients/${patient.id}`, label: "Back to the chart" } : { href: "/patients", label: "Patients" }}
+        back={
+          patient
+            ? { href: `/patients/${patient.id}`, label: "Back to the chart" }
+            : { href: "/patients", label: "Patients" }
+        }
         description={
           patient
             ? "Only what you change is saved. Clearing an optional field removes it."
             : "Search first: the patient may already have a card. Only the name and sex are required."
         }
       />
-      <form onSubmit={handleSubmit((v) => onSubmit(v))} noValidate className="max-w-3xl space-y-5">
+      <Box
+        component="form"
+        onSubmit={handleSubmit((v) => onSubmit(v))}
+        noValidate
+        sx={{ maxWidth: "768px", "& > :not(:last-child)": { mb: 2.5 } }}
+      >
         <FormError message={topError} />
         <FormError message={nationalIdClash}>{clashNumber && <OpenByNumber number={clashNumber} />}</FormError>
 
         <Section title="Identity">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" htmlFor="full_name" error={errors.full_name?.message} required className="sm:col-span-2">
-              <Input {...fieldAria("full_name", errors.full_name?.message)} {...register("full_name")} autoComplete="off" autoFocus={!patient} />
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
+            <Field
+              label="Full name"
+              htmlFor="full_name"
+              error={errors.full_name?.message}
+              required
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+            >
+              <Input
+                {...fieldAria("full_name", errors.full_name?.message)}
+                {...register("full_name")}
+                autoComplete="off"
+                autoFocus={!patient}
+              />
             </Field>
             <Field label="Sex" htmlFor="sex" error={errors.sex?.message} required>
               <Select {...fieldAria("sex", errors.sex?.message)} {...register("sex")}>
@@ -269,43 +286,100 @@ function PatientForm({ patient }: { patient?: Patient }) {
               hint="If only the age is known, enter an estimated date and tick the box."
               optional
             >
-              <DateInput {...fieldAria("date_of_birth", errors.date_of_birth?.message, true)} max={today} {...register("date_of_birth")} />
+              <DateInput
+                {...fieldAria("date_of_birth", errors.date_of_birth?.message, true)}
+                max={today}
+                {...register("date_of_birth")}
+              />
             </Field>
-            <div className="flex items-end pb-2.5">
+            <Box sx={{ display: "flex", alignItems: "flex-end", pb: 1.25 }}>
               <Checkbox label="The birth date is estimated" {...register("dob_is_estimated")} />
-            </div>
+            </Box>
             <Field label="National ID" htmlFor="national_id" error={errors.national_id?.message} optional>
-              <Input {...fieldAria("national_id", errors.national_id?.message)} {...register("national_id")} className="font-mono uppercase" autoComplete="off" />
+              <Input
+                {...fieldAria("national_id", errors.national_id?.message)}
+                {...register("national_id")}
+                sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
+                autoComplete="off"
+              />
             </Field>
-          </div>
+          </Box>
         </Section>
 
         <Section title="Contact">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Phone" htmlFor="phone" error={errors.phone?.message} hint="Spaces and dashes are fine." optional>
-              <Input {...fieldAria("phone", errors.phone?.message, true)} type="tel" inputMode="tel" {...register("phone")} />
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
+            <Field
+              label="Phone"
+              htmlFor="phone"
+              error={errors.phone?.message}
+              hint="Spaces and dashes are fine."
+              optional
+            >
+              <Input
+                {...fieldAria("phone", errors.phone?.message, true)}
+                type="tel"
+                inputMode="tel"
+                {...register("phone")}
+              />
             </Field>
             <Field label="Email" htmlFor="email" error={errors.email?.message} optional>
               <Input {...fieldAria("email", errors.email?.message)} type="email" {...register("email")} />
             </Field>
-            <Field label="Address" htmlFor="address" error={errors.address?.message} optional className="sm:col-span-2">
-              <Textarea {...fieldAria("address", errors.address?.message)} rows={2} maxLength={500} {...register("address")} />
+            <Field
+              label="Address"
+              htmlFor="address"
+              error={errors.address?.message}
+              optional
+              sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+            >
+              <Textarea
+                {...fieldAria("address", errors.address?.message)}
+                rows={2}
+                maxLength={500}
+                {...register("address")}
+              />
             </Field>
-          </div>
+          </Box>
         </Section>
 
         <Section title="Emergency contact">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Name" htmlFor="emergency_contact_name" error={errors.emergency_contact_name?.message} optional>
-              <Input {...fieldAria("emergency_contact_name", errors.emergency_contact_name?.message)} {...register("emergency_contact_name")} />
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(3, minmax(0, 1fr))" } }}>
+            <Field
+              label="Name"
+              htmlFor="emergency_contact_name"
+              error={errors.emergency_contact_name?.message}
+              optional
+            >
+              <Input
+                {...fieldAria("emergency_contact_name", errors.emergency_contact_name?.message)}
+                {...register("emergency_contact_name")}
+              />
             </Field>
-            <Field label="Relationship" htmlFor="emergency_contact_relationship" error={errors.emergency_contact_relationship?.message} optional>
-              <Input {...fieldAria("emergency_contact_relationship", errors.emergency_contact_relationship?.message)} maxLength={50} {...register("emergency_contact_relationship")} />
+            <Field
+              label="Relationship"
+              htmlFor="emergency_contact_relationship"
+              error={errors.emergency_contact_relationship?.message}
+              optional
+            >
+              <Input
+                {...fieldAria("emergency_contact_relationship", errors.emergency_contact_relationship?.message)}
+                maxLength={50}
+                {...register("emergency_contact_relationship")}
+              />
             </Field>
-            <Field label="Phone" htmlFor="emergency_contact_phone" error={errors.emergency_contact_phone?.message} optional>
-              <Input {...fieldAria("emergency_contact_phone", errors.emergency_contact_phone?.message)} type="tel" {...register("emergency_contact_phone")} />
+            <Field
+              label="Phone"
+              htmlFor="emergency_contact_phone"
+              error={errors.emergency_contact_phone?.message}
+              optional
+            >
+              <Input
+                {...fieldAria("emergency_contact_phone", errors.emergency_contact_phone?.message)}
+                type="tel"
+                {...register("emergency_contact_phone")}
+              />
             </Field>
-          </div>
+          </Box>
         </Section>
 
         <FormActions>
@@ -316,7 +390,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
             {patient ? "Save changes" : "Register patient"}
           </Button>
         </FormActions>
-      </form>
+      </Box>
 
       <DuplicateDialog
         matches={matches}
@@ -337,10 +411,11 @@ function OpenByNumber({ number }: { number: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
-    <button
+    <Box
+      component="button"
       type="button"
       disabled={busy}
-      className="mt-1 font-semibold text-scrub hover:underline"
+      sx={{ mt: 0.5, fontWeight: 500, color: "primary.main", "&:hover": { textDecoration: "underline" } }}
       onClick={async () => {
         setBusy(true);
         try {
@@ -351,8 +426,11 @@ function OpenByNumber({ number }: { number: string }) {
         }
       }}
     >
-      Open patient <span className="ident">{number}</span>
-    </button>
+      Open patient{" "}
+      <Box component="span" sx={{ typography: "mono" }}>
+        {number}
+      </Box>
+    </Box>
   );
 }
 
@@ -401,14 +479,25 @@ function DuplicateDialog({
       }
     >
       <FormError error={error} />
-      <ul className="divide-y divide-rule">
+      <Box component="ul" sx={{ "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" } }}>
         {matches?.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <Box
+            component="li"
+            key={m.id}
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1.5,
+              py: 1.5,
+            }}
+          >
             <div>
-              <p className="font-semibold">
-                {m.full_name} <Ident className="ml-1 text-ink-2">{m.patient_number}</Ident>
-              </p>
-              <p className="text-sm text-ink-2">
+              <Box component="p" sx={{ fontWeight: 500 }}>
+                {m.full_name} <Ident sx={{ ml: 0.5, color: "text.secondary" }}>{m.patient_number}</Ident>
+              </Box>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
                 {sexLabel[m.sex]}
                 {m.date_of_birth && (
                   <>
@@ -416,14 +505,24 @@ function DuplicateDialog({
                   </>
                 )}
                 {m.phone && <>, {m.phone}</>}
-              </p>
+              </Box>
             </div>
-            <Link href={`/patients/${m.id}`} className="text-sm font-semibold text-scrub hover:underline">
+            <Box
+              component={Link}
+              href={`/patients/${m.id}`}
+              sx={{
+                fontSize: "0.875rem",
+                lineHeight: "1.3rem",
+                fontWeight: 500,
+                color: "primary.main",
+                "&:hover": { textDecoration: "underline" },
+              }}
+            >
               Open this patient
-            </Link>
-          </li>
+            </Box>
+          </Box>
         ))}
-      </ul>
+      </Box>
     </Dialog>
   );
 }
