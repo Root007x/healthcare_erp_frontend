@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { LogOut } from "lucide-react";
 import { isApiError } from "@/api/client";
 import { clearSession } from "@/api/session";
 import { useAuth } from "@/auth/AuthProvider";
@@ -31,21 +30,23 @@ import { applyServerErrors } from "@/lib/forms";
 import { useCooldown } from "@/lib/hooks";
 import { areaLabel, humanize, permissionMeaning, staffTypeLabel } from "@/lib/labels";
 import { useChangePassword, useLogoutEverywhere, useUpdateMyName } from "./api";
+import Box from "@mui/material/Box";
+import LogoutRounded from "@mui/icons-material/LogoutRounded";
 
 export function AccountPage() {
   const { user } = useAuth();
   if (!user) return <LoadingBlock label="Loading your account" />;
   return (
-    <div className="max-w-3xl">
+    <Box sx={{ maxWidth: "768px" }}>
       <PageHeader title="My account" description="Your sign-in details and what your roles let you do." />
-      <div className="space-y-5">
+      <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
         <Details />
         <NameForm />
         <PasswordForm />
         <SignOutEverywhere />
         <Permissions />
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
@@ -73,7 +74,9 @@ function Details() {
               user.roles.length > 0 ? (
                 user.roles.map((r) => r.name).join(", ")
               ) : (
-                <span className="text-ink-3">No roles yet. An administrator assigns them.</span>
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  No roles yet. An administrator assigns them.
+                </Box>
               ),
           },
           { label: "Account created", value: <DateTimeText iso={user.created_at} /> },
@@ -81,23 +84,32 @@ function Details() {
             label: "Linked staff record",
             wide: true,
             value: staff ? (
-              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-medium">{staff.full_name}</span>
+              <Box
+                component="span"
+                sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1.5, rowGap: 0.5 }}
+              >
+                <Box component="span" sx={{ fontWeight: 500 }}>
+                  {staff.full_name}
+                </Box>
                 <Ident>{staff.employee_number}</Ident>
-                <span className="text-ink-2">
+                <Box component="span" sx={{ color: "text.secondary" }}>
                   {[staffTypeLabel[staff.staff_type], staff.designation, staff.department?.name]
                     .filter(Boolean)
                     .join(" · ")}
-                </span>
+                </Box>
                 {!staff.is_active && <ActiveStatusMark active={false} />}
-              </span>
+              </Box>
             ) : (
-              <span className="text-ink-3">No staff record linked</span>
+              <Box component="span" sx={{ color: "text.muted" }}>
+                No staff record linked
+              </Box>
             ),
           },
         ]}
       />
-      <p className="mt-4 text-xs text-ink-3">Roles and whether the account is active are changed only by an administrator.</p>
+      <Box component="p" sx={{ mt: 2, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+        Roles and whether the account is active are changed only by an administrator.
+      </Box>
     </Section>
   );
 }
@@ -140,8 +152,11 @@ function NameForm() {
   });
 
   return (
-    <Section title="Your name" description="Shown to colleagues and in the audit log. Leave it empty to show your email instead.">
-      <form onSubmit={submit} noValidate className="space-y-3">
+    <Section
+      title="Your name"
+      description="Shown to colleagues and in the audit log. Leave it empty to show your email instead."
+    >
+      <Box component="form" onSubmit={submit} noValidate sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
         <FormError message={top} />
         <Field label="Full name" htmlFor="account-name" error={errors.full_name?.message} optional>
           <Input
@@ -149,15 +164,15 @@ function NameForm() {
             {...register("full_name")}
             autoComplete="name"
             maxLength={255}
-            className="max-w-md"
+            sx={{ maxWidth: "448px" }}
           />
         </Field>
-        <FormActions className="justify-start">
+        <FormActions sx={{ justifyContent: "flex-start" }}>
           <Button type="submit" variant="primary" loading={update.isPending} disabled={!isDirty}>
             Save name
           </Button>
         </FormActions>
-      </form>
+      </Box>
     </Section>
   );
 }
@@ -216,7 +231,7 @@ function PasswordForm() {
       title="Change password"
       description="Changing it signs you out everywhere, this browser included. You then sign in with the new one."
     >
-      <form onSubmit={submit} noValidate className="space-y-3">
+      <Box component="form" onSubmit={submit} noValidate sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
         {cooldown.left > 0 ? (
           <FormError message={`Too many attempts. Try again in ${cooldown.left} seconds.`} />
         ) : (
@@ -229,7 +244,7 @@ function PasswordForm() {
             {...register("current_password")}
             autoComplete="current-password"
             maxLength={128}
-            className="max-w-md"
+            sx={{ maxWidth: "448px" }}
           />
         </Field>
         <Field
@@ -245,7 +260,7 @@ function PasswordForm() {
             {...register("new_password")}
             autoComplete="new-password"
             maxLength={128}
-            className="max-w-md"
+            sx={{ maxWidth: "448px" }}
           />
         </Field>
         <Field label="Repeat the new password" htmlFor="pw-confirm" error={errors.confirm?.message} required>
@@ -255,15 +270,15 @@ function PasswordForm() {
             {...register("confirm")}
             autoComplete="new-password"
             maxLength={128}
-            className="max-w-md"
+            sx={{ maxWidth: "448px" }}
           />
         </Field>
-        <FormActions className="justify-start">
+        <FormActions sx={{ justifyContent: "flex-start" }}>
           <Button type="submit" variant="primary" loading={change.isPending} disabled={cooldown.left > 0}>
             Change password
           </Button>
         </FormActions>
-      </form>
+      </Box>
     </Section>
   );
 }
@@ -279,7 +294,11 @@ function SignOutEverywhere() {
       title="Sign out everywhere"
       description="Ends every session of your account on every device, this one included. Use it if you signed in on a shared computer or lost a phone."
     >
-      <Button variant="quiet-danger" icon={<LogOut className="size-4" aria-hidden />} onClick={() => setOpen(true)}>
+      <Button
+        variant="quiet-danger"
+        icon={<LogoutRounded sx={{ fontSize: 16 }} aria-hidden />}
+        onClick={() => setOpen(true)}
+      >
         Sign out everywhere
       </Button>
       <ConfirmDialog
@@ -324,35 +343,82 @@ function Permissions() {
       description={`${user.permissions.length} ${user.permissions.length === 1 ? "permission" : "permissions"} from your roles, grouped by area. Ask an administrator if something you need is missing.`}
     >
       {areas.length === 0 ? (
-        <p className="text-sm text-ink-3">Your account has no permissions yet.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          Your account has no permissions yet.
+        </Box>
       ) : (
-        <ul className="divide-y divide-rule border-y border-rule">
+        <Box
+          component="ul"
+          sx={{
+            "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+            borderTop: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
           {areas.map((area) => {
             const codes = groups.get(area) ?? [];
             return (
               <li key={area}>
-                <details className="group">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-                    <span className="font-medium text-ink">{areaLabel[area] ?? humanize(area)}</span>
-                    <span className="flex items-center gap-2 text-ink-3">
-                      <span className="tabular">{codes.length}</span>
-                      <span className="text-xs group-open:hidden">Show</span>
-                      <span className="hidden text-xs group-open:inline">Hide</span>
-                    </span>
-                  </summary>
-                  <ul className="space-y-1.5 pb-3 pl-3">
+                <Box
+                  component="details"
+                  sx={{ "&[open] .when-closed": { display: "none" }, "&:not([open]) .when-open": { display: "none" } }}
+                >
+                  <Box
+                    component="summary"
+                    sx={{
+                      display: "flex",
+                      cursor: "pointer",
+                      listStyle: "none",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 1.5,
+                      py: 1.25,
+                      typography: "body2",
+                      "&::-webkit-details-marker": { display: "none" },
+                    }}
+                  >
+                    <Box component="span" sx={{ fontWeight: 500, color: "text.primary" }}>
+                      {areaLabel[area] ?? humanize(area)}
+                    </Box>
+                    <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.muted" }}>
+                      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                        {codes.length}
+                      </Box>
+                      <Box component="span" className="when-closed" sx={{ typography: "caption" }}>
+                        Show
+                      </Box>
+                      <Box component="span" className="when-open" sx={{ typography: "caption" }}>
+                        Hide
+                      </Box>
+                    </Box>
+                  </Box>
+                  <Box component="ul" sx={{ "& > :not(:last-child)": { mb: 0.75 }, pb: 1.5, pl: 1.5 }}>
                     {codes.map((code) => (
-                      <li key={code} className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                        <span className="text-ink">{permissionMeaning[code] ?? humanize(code)}</span>
-                        <Ident className="text-xs text-ink-3">{code}</Ident>
-                      </li>
+                      <Box
+                        component="li"
+                        key={code}
+                        sx={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "baseline",
+                          columnGap: 1.5,
+                          fontSize: "0.875rem",
+                          lineHeight: "1.3rem",
+                        }}
+                      >
+                        <Box component="span" sx={{ color: "text.primary" }}>
+                          {permissionMeaning[code] ?? humanize(code)}
+                        </Box>
+                        <Ident sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>{code}</Ident>
+                      </Box>
                     ))}
-                  </ul>
-                </details>
+                  </Box>
+                </Box>
               </li>
             );
           })}
-        </ul>
+        </Box>
       )}
     </Section>
   );
