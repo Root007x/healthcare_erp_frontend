@@ -232,7 +232,17 @@ export const theme = createTheme({
       styleOverrides: { root: { fontSize: "0.875rem", minHeight: 36 } },
     },
     MuiTab: {
-      styleOverrides: { root: { textTransform: "none", fontSize: "0.875rem", fontWeight: 500, minHeight: 44 } },
+      // Inside a scrolling tab strip an outside outline is clipped: draw it inset.
+      defaultProps: { disableFocusRipple: true },
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontSize: "0.875rem",
+          fontWeight: 500,
+          minHeight: 44,
+          "&.Mui-focusVisible": { outlineOffset: -2, borderRadius: 4 },
+        },
+      },
     },
     MuiTabs: {
       styleOverrides: { root: { minHeight: 44 } },

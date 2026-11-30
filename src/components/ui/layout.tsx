@@ -1,10 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Tabs as T } from "radix-ui";
-import { cn } from "@/lib/cn";
+import NextLink from "next/link";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import MuiLink from "@mui/material/Link";
+import MuiTab, { type TabProps as MuiTabProps } from "@mui/material/Tab";
+import MuiTabs from "@mui/material/Tabs";
+import type { SxProps, Theme } from "@mui/material/styles";
+import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
+
+type Sx = { sx?: SxProps<Theme> };
+const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : sx ? [sx] : []);
 
 export function PageHeader({
   title,
@@ -20,25 +27,40 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   return (
-    <header className="mb-6">
+    <Box component="header" sx={{ mb: 3 }}>
       {back && (
-        <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-          <ArrowLeft className="size-3.5" aria-hidden /> {back.label}
-        </Link>
+        <MuiLink
+          component={NextLink}
+          href={back.href}
+          underline="hover"
+          sx={{ mb: 1, display: "inline-flex", alignItems: "center", gap: 0.5, typography: "body2", color: "text.secondary", "&:hover": { color: "text.primary" } }}
+        >
+          <ArrowBackRounded sx={{ fontSize: 16 }} aria-hidden /> {back.label}
+        </MuiLink>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-          {description && <p className="mt-1 max-w-[70ch] text-ink-2">{description}</p>}
-          {meta && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">{meta}</div>}
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
-    </header>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 3, rowGap: 1.5 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Box component="h1" sx={{ m: 0, typography: "h1", color: "text.primary" }}>
+            {title}
+          </Box>
+          {description && (
+            <Box component="p" sx={{ mt: 0.5, mb: 0, maxWidth: "70ch", color: "text.secondary" }}>
+              {description}
+            </Box>
+          )}
+          {meta && (
+            <Box sx={{ mt: 1, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 0.5, typography: "body2", color: "text.secondary" }}>
+              {meta}
+            </Box>
+          )}
+        </Box>
+        {actions && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{actions}</Box>}
+      </Box>
+    </Box>
   );
 }
 
-/** A titled group on a page. Panels only when the grouping is real. */
+/** A titled group on a page: an outlined Material card. Panels only when the grouping is real. */
 export function Section({
   title,
   description,
@@ -46,6 +68,7 @@ export function Section({
   children,
   className,
   panel = true,
+  sx,
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -53,24 +76,40 @@ export function Section({
   children: ReactNode;
   className?: string;
   panel?: boolean;
-}) {
+} & Sx) {
+  const header = (title || actions) && (
+    <Box sx={{ mb: 1.5, display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 1 }}>
+      <div>
+        {title && (
+          <Box component="h2" sx={{ m: 0, typography: "h2", color: "text.primary" }}>
+            {title}
+          </Box>
+        )}
+        {description && (
+          <Box component="p" sx={{ mt: 0.25, mb: 0, typography: "body2", color: "text.secondary" }}>
+            {description}
+          </Box>
+        )}
+      </div>
+      {actions && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{actions}</Box>}
+    </Box>
+  );
+  if (!panel)
+    return (
+      <Box component="section" className={className} sx={[{ minWidth: 0 }, ...list(sx)]}>
+        {header}
+        {children}
+      </Box>
+    );
   return (
-    <section className={cn("min-w-0", panel && "rounded-lg border border-rule bg-surface px-4 py-4 sm:px-5", className)}>
-      {(title || actions) && (
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-          <div>
-            {title && <h2 className="text-lg font-semibold text-ink">{title}</h2>}
-            {description && <p className="mt-0.5 text-sm text-ink-2">{description}</p>}
-          </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
-      )}
+    <Card component="section" className={className} sx={[{ minWidth: 0, px: { xs: 2, sm: 2.5 }, py: 2 }, ...list(sx)]}>
+      {header}
       {children}
-    </section>
+    </Card>
   );
 }
 
-/** Space kept clear of the sticky header when lifting a field into view (h-14 plus a gap). */
+/** Space kept clear of the sticky app bar when lifting a field into view (56px plus a gap). */
 const HEADER_CLEARANCE = 72;
 
 /**
@@ -92,12 +131,13 @@ export function StickyActionBar({
   context,
   children,
   className,
+  sx,
 }: {
   status?: ReactNode;
   context?: ReactNode;
   children: ReactNode;
   className?: string;
-}) {
+} & Sx) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -121,7 +161,11 @@ export function StickyActionBar({
       if (Date.now() - pointerAt < 500) return;
       const t = e.target;
       // Fields in dialogs and popovers don't scroll with the page.
-      if (!(t instanceof HTMLElement) || el.contains(t) || t.closest("[role=dialog],[role=alertdialog],[data-radix-popper-content-wrapper]")) {
+      if (
+        !(t instanceof HTMLElement) ||
+        el.contains(t) ||
+        t.closest("[role=dialog],[role=alertdialog],.MuiPopover-root,.MuiPopper-root")
+      ) {
         return;
       }
       cancelAnimationFrame(frame);
@@ -148,81 +192,177 @@ export function StickyActionBar({
     };
   }, []);
   return (
-    <div
+    <Box
       ref={ref}
-      className={cn(
-        "sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule bg-surface px-4 py-3 sm:px-5",
-        className,
-      )}
+      className={className}
+      sx={[
+        {
+          position: "sticky",
+          bottom: 0,
+          zIndex: 10,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 1.5,
+          rowGap: 1,
+          borderTop: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          boxShadow: "0 -2px 8px -2px rgb(0 0 0 / 0.12)",
+          px: { xs: 2, sm: 2.5 },
+          py: 1.5,
+        },
+        ...list(sx),
+      ]}
     >
-      {context && <div className="w-full min-w-0 text-sm">{context}</div>}
-      <div className="min-w-0 text-sm" aria-live="polite">
+      {context && <Box sx={{ width: "100%", minWidth: 0, typography: "body2" }}>{context}</Box>}
+      <Box sx={{ minWidth: 0, typography: "body2" }} aria-live="polite">
         {status}
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
-    </div>
+      </Box>
+      <Box sx={{ ml: "auto", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{children}</Box>
+    </Box>
   );
 }
 
-export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mb-4 flex flex-wrap items-end gap-3", className)}>{children}</div>;
+export function Toolbar({ children, className, sx }: { children: ReactNode; className?: string } & Sx) {
+  return (
+    <Box className={className} sx={[{ mb: 2, display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 1.5 }, ...list(sx)]}>
+      {children}
+    </Box>
+  );
 }
 
 export function KeyValues({
   items,
   columns = 2,
   className,
+  sx,
 }: {
   items: { label: ReactNode; value: ReactNode; wide?: boolean }[];
   columns?: 1 | 2 | 3;
   className?: string;
-}) {
-  const cols = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3" }[columns];
+} & Sx) {
+  const cols = { 1: { xs: "1fr" }, 2: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, 3: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }[columns];
   return (
-    <dl className={cn("grid grid-cols-1 gap-x-8 gap-y-3", cols, className)}>
+    <Box component="dl" className={className} sx={[{ m: 0, display: "grid", gridTemplateColumns: cols, columnGap: 4, rowGap: 1.5 }, ...list(sx)]}>
       {items.map((it, i) => (
-        <div key={i} className={cn("min-w-0", it.wide && "sm:col-span-full")}>
-          <dt className="text-xs text-ink-3">{it.label}</dt>
-          <dd className="mt-0.5 break-words text-ink">
+        <Box key={i} sx={{ minWidth: 0, ...(it.wide && { gridColumn: { sm: "1 / -1" } }) }}>
+          <Box component="dt" sx={{ typography: "caption", color: "text.muted" }}>
+            {it.label}
+          </Box>
+          <Box component="dd" sx={{ m: 0, mt: 0.25, overflowWrap: "break-word", color: "text.primary" }}>
             {it.value === null || it.value === undefined || it.value === "" ? (
-              <span className="text-ink-3">Not recorded</span>
+              <Box component="span" sx={{ color: "text.muted" }}>
+                Not recorded
+              </Box>
             ) : (
               it.value
             )}
-          </dd>
-        </div>
+          </Box>
+        </Box>
       ))}
-    </dl>
+    </Box>
   );
 }
 
-export const Tabs = T.Root;
+/*
+ * Tabs keep the API the screens already use (`<Tabs value onValueChange>`, `<Tab value>`,
+ * `<TabPanel value>`): a small context drives MUI's Tabs, panels render only while
+ * active, and arrow keys select as they move (as before).
+ */
+const TabsContext = createContext<{ value: string; select: (v: string) => void; baseId: string } | null>(null);
+
+function useTabs() {
+  const ctx = useContext(TabsContext);
+  if (!ctx) throw new Error("Tab components must be inside <Tabs>.");
+  return ctx;
+}
+
+const slug = (v: string) => v.replace(/[^A-Za-z0-9_-]/g, "_");
+
+export function Tabs({
+  value,
+  defaultValue,
+  onValueChange,
+  className,
+  children,
+  sx,
+}: {
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  className?: string;
+  children: ReactNode;
+} & Sx) {
+  const [inner, setInner] = useState(defaultValue ?? "");
+  const baseId = useId();
+  const current = value ?? inner;
+  const select = (v: string) => {
+    if (value === undefined) setInner(v);
+    onValueChange?.(v);
+  };
+  return (
+    <TabsContext.Provider value={{ value: current, select, baseId }}>
+      <Box className={className} sx={sx}>
+        {children}
+      </Box>
+    </TabsContext.Provider>
+  );
+}
 
 export function TabList({ children, label }: { children: ReactNode; label: string }) {
+  const { value, select } = useTabs();
   return (
-    <T.List aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-rule">
-      {children}
-    </T.List>
-  );
-}
-
-export function Tab({ value, children }: { value: string; children: ReactNode }) {
-  return (
-    <T.Trigger
-      value={value}
-      className={cn(
-        "-mb-px whitespace-nowrap border-b-2 border-transparent px-3 pb-2.5 pt-1 text-sm font-semibold text-ink-2",
-        "hover:text-ink data-[state=active]:border-scrub data-[state=active]:text-ink",
-      )}
+    <MuiTabs
+      value={value || false}
+      onChange={(_, v: string) => select(v)}
+      aria-label={label}
+      variant="scrollable"
+      scrollButtons={false}
+      selectionFollowsFocus
+      sx={{ mb: 2.5, borderBottom: 1, borderColor: "divider" }}
     >
       {children}
-    </T.Trigger>
+    </MuiTabs>
   );
 }
 
-export const TabPanel = T.Content;
+/** MUI's Tabs passes selection props to its children; they go straight to MUI's Tab. */
+export function Tab({ value, children, ...injected }: { value: string; children: ReactNode } & Omit<MuiTabProps, "value" | "children">) {
+  const { baseId } = useTabs();
+  return (
+    <MuiTab
+      {...injected}
+      value={value}
+      label={children}
+      id={`${baseId}-tab-${slug(value)}`}
+      aria-controls={`${baseId}-panel-${slug(value)}`}
+    />
+  );
+}
 
-/** Link-based tabs for sections that are their own routes. */
+export function TabPanel({ value, children, className, sx }: { value: string; children: ReactNode; className?: string } & Sx) {
+  const ctx = useTabs();
+  if (ctx.value !== value) return null;
+  return (
+    <Box
+      role="tabpanel"
+      id={`${ctx.baseId}-panel-${slug(value)}`}
+      aria-labelledby={`${ctx.baseId}-tab-${slug(value)}`}
+      tabIndex={0}
+      className={className}
+      sx={[{ "&:focus-visible": { outline: "none" } }, ...list(sx)]}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/**
+ * Link-based tabs for sections that are their own routes: links in a nav (not a
+ * tablist), drawn like Material tabs, the current one with `aria-current="page"`.
+ */
 export function LinkTabs({
   items,
   current,
@@ -233,20 +373,36 @@ export function LinkTabs({
   label: string;
 }) {
   return (
-    <nav aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-rule">
-      {items.map((it) => (
-        <Link
-          key={it.key}
-          href={it.href}
-          aria-current={current === it.key ? "page" : undefined}
-          className={cn(
-            "-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-semibold",
-            current === it.key ? "border-scrub text-ink" : "border-transparent text-ink-2 hover:text-ink",
-          )}
-        >
-          {it.label}
-        </Link>
-      ))}
-    </nav>
+    <Box component="nav" aria-label={label} sx={{ mb: 2.5, display: "flex", overflowX: "auto", borderBottom: 1, borderColor: "divider" }}>
+      {items.map((it) => {
+        const active = current === it.key;
+        return (
+          <Box
+            component={NextLink}
+            key={it.key}
+            href={it.href}
+            aria-current={active ? "page" : undefined}
+            sx={{
+              position: "relative",
+              px: 2,
+              minHeight: 44,
+              display: "inline-flex",
+              alignItems: "center",
+              whiteSpace: "nowrap",
+              typography: "body2",
+              fontWeight: 500,
+              textDecoration: "none",
+              color: active ? "primary.main" : "text.secondary",
+              "&:hover": { color: active ? "primary.main" : "text.primary", bgcolor: "action.hover" },
+              "&::after": active
+                ? { content: '""', position: "absolute", left: 0, right: 0, bottom: 0, height: 2, bgcolor: "primary.main" }
+                : undefined,
+            }}
+          >
+            {it.label}
+          </Box>
+        );
+      })}
+    </Box>
   );
 }
