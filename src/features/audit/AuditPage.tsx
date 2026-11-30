@@ -29,10 +29,11 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { usePatient } from "@/features/patients/api";
-import { cn } from "@/lib/cn";
 import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { auditAreas, humanize } from "@/lib/labels";
 import { isValidDay } from "@/lib/time";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
 import { useAuditEvents, usePatientMatches, type AuditFilters } from "./api";
 
 const LIMIT = 50;
@@ -68,7 +69,6 @@ const EMPTY: AuditFilters = {
   occurred_from: "",
   occurred_to: "",
 };
-
 
 /** Guide 8: action and resource type up to 60, resource id up to 64, days 1900 to 2999. */
 function validate(f: AuditFilters): Partial<Record<keyof AuditFilters, string>> {
@@ -160,8 +160,20 @@ function AuditLog() {
         description="Who did what and when, newest first. Each search you run here is itself recorded in the log."
       />
 
-      <form onSubmit={submit} noValidate aria-label="Filter the audit log" className="mb-5 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Box
+        component="form"
+        onSubmit={submit}
+        noValidate
+        aria-label="Filter the audit log"
+        sx={{ mb: 2.5, "& > :not(:last-child)": { mb: 1.5 } }}
+      >
+        <Box
+          sx={{
+            display: "grid",
+            gap: 1.5,
+            gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+          }}
+        >
           {can("users:read") ? (
             <ActorPicker value={draft.actor_id} onChange={(v) => set("actor_id", v)} error={errors.actor_id} />
           ) : (
@@ -172,7 +184,11 @@ function AuditLog() {
                 onChange={(e) => set("actor_id", e.target.value)}
                 placeholder="Paste an account id"
                 spellCheck={false}
-                className="font-mono text-sm"
+                sx={{
+                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                }}
               />
             </Field>
           )}
@@ -187,7 +203,11 @@ function AuditLog() {
                 onChange={(e) => set("patient_id", e.target.value)}
                 placeholder="Paste a patient id"
                 spellCheck={false}
-                className="font-mono text-sm"
+                sx={{
+                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                }}
               />
             </Field>
           )}
@@ -230,12 +250,21 @@ function AuditLog() {
                 onChange={(e) => set("action", e.target.value)}
                 maxLength={60}
                 spellCheck={false}
-                className="font-mono text-sm"
+                sx={{
+                  fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                }}
               />
             </Field>
           )}
 
-          <Field label="Resource type" htmlFor="f-rtype" error={errors.resource_type} hint="Like invoice, patient or batch">
+          <Field
+            label="Resource type"
+            htmlFor="f-rtype"
+            error={errors.resource_type}
+            hint="Like invoice, patient or batch"
+          >
             <Input
               {...fieldAria("f-rtype", errors.resource_type, true)}
               value={draft.resource_type}
@@ -251,7 +280,11 @@ function AuditLog() {
               onChange={(e) => set("resource_id", e.target.value)}
               maxLength={64}
               spellCheck={false}
-              className="font-mono text-sm"
+              sx={{
+                fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+                fontSize: "0.875rem",
+                lineHeight: "1.3rem",
+              }}
             />
           </Field>
           <Field label="From" htmlFor="f-from" error={errors.occurred_from}>
@@ -272,8 +305,8 @@ function AuditLog() {
               onChange={(e) => set("occurred_to", e.target.value)}
             />
           </Field>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
           <Button type="submit" variant="primary">
             Search the log
           </Button>
@@ -290,9 +323,11 @@ function AuditLog() {
               Clear filters
             </Button>
           )}
-          <p className="text-xs text-ink-3">Every filter is optional. Days are hospital days, both ends included.</p>
-        </div>
-      </form>
+          <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+            Every filter is optional. Days are hospital days, both ends included.
+          </Box>
+        </Box>
+      </Box>
 
       {!appliedValid ? (
         <ErrorNotice error={new Error("Some filters in the address aren't valid. Correct them and search again.")} />
@@ -305,11 +340,11 @@ function AuditLog() {
           {hasFilters ? "Widen the days or remove a filter." : undefined}
         </EmptyState>
       ) : (
-        <div className={cn(isFetching && "opacity-70 transition-opacity")}>
-          {error && <ErrorNotice error={error} onRetry={() => refetch()} compact className="mb-3" />}
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+          {error && <ErrorNotice error={error} onRetry={() => refetch()} compact sx={{ mb: 1.5 }} />}
           <EventsTable events={data.items} canOpenPatients={can("patients:read")} />
           <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="events" />
-        </div>
+        </Box>
       )}
     </>
   );
@@ -317,8 +352,7 @@ function AuditLog() {
 
 /* --------------------------------------------------------------- pickers */
 
-const personLabel = (u: Pick<User, "full_name" | "email">) =>
-  u.full_name ? `${u.full_name} (${u.email})` : u.email;
+const personLabel = (u: Pick<User, "full_name" | "email">) => (u.full_name ? `${u.full_name} (${u.email})` : u.email);
 
 function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
   const { data: users, isPending, error: loadError } = useAllUsers();
@@ -331,7 +365,11 @@ function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: 
           onChange={(e) => onChange(e.target.value)}
           placeholder="Paste an account id"
           spellCheck={false}
-          className="font-mono text-sm"
+          sx={{
+            fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)",
+            fontSize: "0.875rem",
+            lineHeight: "1.3rem",
+          }}
         />
       </Field>
     );
@@ -367,35 +405,74 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
   if (value) {
     return (
       <Field label="Patient" htmlFor="f-patient" error={error}>
-        <div className="flex h-10 items-center justify-between gap-2 rounded-md border border-rule-strong bg-surface px-3">
-          <span className="min-w-0 truncate text-sm">
+        <Box
+          sx={{
+            display: "flex",
+            height: "40px",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+            borderRadius: "4px",
+            border: 1,
+            borderColor: "outline.strong",
+            bgcolor: "background.paper",
+            px: 1.5,
+          }}
+        >
+          <Box
+            component="span"
+            sx={{
+              minWidth: "0px",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+            }}
+          >
             {chosen.data ? (
               <>
-                <Ident>{chosen.data.patient_number}</Ident> <span className="ml-1">{chosen.data.full_name}</span>
+                <Ident>{chosen.data.patient_number}</Ident>{" "}
+                <Box component="span" sx={{ ml: 0.5 }}>
+                  {chosen.data.full_name}
+                </Box>
               </>
             ) : chosen.isPending && UUID.test(value) ? (
-              <span className="text-ink-3">Loading patient</span>
+              <Box component="span" sx={{ color: "text.muted" }}>
+                Loading patient
+              </Box>
             ) : (
               <Ident>{value}</Ident>
             )}
-          </span>
-          <button
+          </Box>
+          <Box
+            component="button"
             id="f-patient"
             type="button"
             onClick={() => onChange("")}
-            className="shrink-0 rounded px-1.5 py-0.5 text-sm font-semibold text-scrub hover:bg-scrub-soft"
+            sx={{
+              flexShrink: 0,
+              borderRadius: "4px",
+              px: 0.75,
+              py: 0.25,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              fontWeight: 500,
+              color: "primary.main",
+              "&:hover": { bgcolor: "primary.container" },
+            }}
           >
             Change
-          </button>
-        </div>
+          </Box>
+        </Box>
       </Field>
     );
   }
 
-  const results = search.length >= 2 ? matches.data?.items ?? [] : [];
+  const results = search.length >= 2 ? (matches.data?.items ?? []) : [];
   return (
     <Field label="Patient" htmlFor="f-patient" error={error} hint="Name, patient number or phone">
-      <div className="relative">
+      <Box sx={{ position: "relative" }}>
         <Input
           {...fieldAria("f-patient", error, true)}
           type="search"
@@ -406,40 +483,93 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
           aria-controls="f-patient-results"
         />
         {search.length >= 2 && (
-          <div
+          <Box
             id="f-patient-results"
-            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border border-rule bg-surface p-1 shadow-pop"
+            sx={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: "100%",
+              zIndex: 20,
+              mt: 0.5,
+              maxHeight: "288px",
+              overflowY: "auto",
+              borderRadius: "4px",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              p: 0.5,
+              boxShadow: 3,
+            }}
           >
             {matches.isFetching && results.length === 0 ? (
-              <p className="flex items-center gap-2 px-2.5 py-2 text-sm text-ink-3">
-                <Spinner className="size-3.5" /> Searching
-              </p>
+              <Box
+                component="p"
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  px: 1.25,
+                  py: 1,
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                  color: "text.muted",
+                }}
+              >
+                <Spinner sx={{ width: "14px", height: "14px" }} /> Searching
+              </Box>
             ) : matches.error ? (
               <ErrorNotice error={matches.error} compact />
             ) : results.length === 0 ? (
-              <p className="px-2.5 py-2 text-sm text-ink-3">No patient matches.</p>
+              <Box
+                component="p"
+                sx={{ px: 1.25, py: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}
+              >
+                No patient matches.
+              </Box>
             ) : (
               <ul aria-label="Matching patients">
                 {results.map((p) => (
                   <li key={p.id}>
-                    <button
-                      type="button"
+                    <ButtonBase
                       onClick={() => {
                         onChange(p.id);
                         setText("");
                       }}
-                      className="flex w-full items-baseline gap-2 rounded px-2.5 py-1.5 text-left text-sm hover:bg-scrub-soft focus-visible:bg-scrub-soft focus-visible:shadow-[inset_3px_0_0_var(--color-scrub)] focus-visible:outline-none"
+                      sx={{
+                        display: "flex",
+                        width: "100%",
+                        justifyContent: "flex-start",
+                        alignItems: "baseline",
+                        gap: 1,
+                        borderRadius: "8px",
+                        px: 1.25,
+                        py: 0.75,
+                        textAlign: "left",
+                        typography: "body2",
+                        // Same as the combobox's active option: a tint plus a primary bar.
+                        "&:hover, &.Mui-focusVisible": {
+                          bgcolor: "primary.container",
+                          boxShadow: (t) => `inset 3px 0 0 ${t.palette.primary.main}`,
+                          outline: "none",
+                        },
+                      }}
                     >
                       <Ident>{p.patient_number}</Ident>
-                      <span className="min-w-0 truncate">{p.full_name}</span>
-                    </button>
+                      <Box
+                        component="span"
+                        sx={{ minWidth: "0px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      >
+                        {p.full_name}
+                      </Box>
+                    </ButtonBase>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </Box>
         )}
-      </div>
+      </Box>
     </Field>
   );
 }
@@ -449,7 +579,22 @@ function PatientPicker({ value, onChange, error }: { value: string; onChange: (v
 function EventsTable({ events, canOpenPatients }: { events: AuditEvent[]; canOpenPatients: boolean }) {
   return (
     <Table>
-      <caption className="sr-only">Audit events, newest first</caption>
+      <Box
+        component="caption"
+        sx={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          p: 0,
+          m: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
+        Audit events, newest first
+      </Box>
       <THead>
         <tr>
           <TH>When</TH>
@@ -468,16 +613,25 @@ function EventsTable({ events, canOpenPatients }: { events: AuditEvent[]; canOpe
             <TD>
               <DateTimeText iso={e.at} />
             </TD>
-            <TD className="min-w-40">
+            <TD sx={{ minWidth: "160px" }}>
               {e.actor ? (
                 <>
-                  <span className="block">{e.actor.full_name || e.actor.email || "Unnamed account"}</span>
+                  <Box component="span" sx={{ display: "block" }}>
+                    {e.actor.full_name || e.actor.email || "Unnamed account"}
+                  </Box>
                   {e.actor.full_name && e.actor.email && (
-                    <span className="block text-xs text-ink-3">{e.actor.email}</span>
+                    <Box
+                      component="span"
+                      sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                    >
+                      {e.actor.email}
+                    </Box>
                   )}
                 </>
               ) : (
-                <span className="text-ink-3">System or failed sign-in</span>
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  System or failed sign-in
+                </Box>
               )}
             </TD>
             <TD>
@@ -486,33 +640,65 @@ function EventsTable({ events, canOpenPatients }: { events: AuditEvent[]; canOpe
             <TD>
               {e.resource_type || e.resource_id ? (
                 <>
-                  {e.resource_type && <span className="block">{humanize(e.resource_type)}</span>}
-                  {e.resource_id && <Ident copy className="text-xs text-ink-2">{e.resource_id}</Ident>}
+                  {e.resource_type && (
+                    <Box component="span" sx={{ display: "block" }}>
+                      {humanize(e.resource_type)}
+                    </Box>
+                  )}
+                  {e.resource_id && (
+                    <Ident copy sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.secondary" }}>
+                      {e.resource_id}
+                    </Ident>
+                  )}
                 </>
               ) : (
-                <span className="text-ink-3">–</span>
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  –
+                </Box>
               )}
             </TD>
             <TD>
               {e.patient_id ? (
                 canOpenPatients ? (
-                  <Link href={`/patients/${e.patient_id}`} className="whitespace-nowrap text-scrub hover:underline">
+                  <Box
+                    component={Link}
+                    href={`/patients/${e.patient_id}`}
+                    sx={{ whiteSpace: "nowrap", color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+                  >
                     Open chart
-                  </Link>
+                  </Box>
                 ) : (
-                  <Ident copy className="text-xs">{e.patient_id}</Ident>
+                  <Ident copy sx={{ fontSize: "0.78rem", lineHeight: "1.1rem" }}>
+                    {e.patient_id}
+                  </Ident>
                 )
               ) : (
-                <span className="text-ink-3">–</span>
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  –
+                </Box>
               )}
             </TD>
-            <TD className="min-w-48">
+            <TD sx={{ minWidth: "192px" }}>
               <EventDetails details={e.details} />
             </TD>
             <TD>
-              {e.request_id ? <Ident copy className="text-xs">{e.request_id}</Ident> : <span className="text-ink-3">–</span>}
+              {e.request_id ? (
+                <Ident copy sx={{ fontSize: "0.78rem", lineHeight: "1.1rem" }}>
+                  {e.request_id}
+                </Ident>
+              ) : (
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  –
+                </Box>
+              )}
             </TD>
-            <TD className="tabular whitespace-nowrap">{e.ip ?? <span className="text-ink-3">–</span>}</TD>
+            <TD sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+              {e.ip ?? (
+                <Box component="span" sx={{ color: "text.muted" }}>
+                  –
+                </Box>
+              )}
+            </TD>
           </TR>
         ))}
       </TBody>
@@ -523,58 +709,105 @@ function EventsTable({ events, canOpenPatients }: { events: AuditEvent[]; canOpe
 /** Details hold ids, numbers, amounts and field names only (guide 3.13). */
 function EventDetails({ details }: { details: Record<string, unknown> | null }) {
   const entries = details ? Object.entries(details) : [];
-  if (entries.length === 0) return <span className="text-ink-3">–</span>;
+  if (entries.length === 0)
+    return (
+      <Box component="span" sx={{ color: "text.muted" }}>
+        –
+      </Box>
+    );
   return (
-    <details className="group">
-      <summary className="cursor-pointer list-none text-sm text-scrub hover:underline [&::-webkit-details-marker]:hidden">
-        <span className="group-open:hidden">Show {entries.length === 1 ? "1 detail" : `${entries.length} details`}</span>
-        <span className="hidden group-open:inline">Hide details</span>
-      </summary>
-      <dl className="mt-2 space-y-1.5 text-sm">
+    <Box
+      component="details"
+      sx={{ "&[open] .when-closed": { display: "none" }, "&:not([open]) .when-open": { display: "none" } }}
+    >
+      <Box
+        component="summary"
+        sx={{
+          cursor: "pointer",
+          listStyle: "none",
+          typography: "body2",
+          color: "primary.main",
+          "&:hover": { textDecoration: "underline" },
+          "&::-webkit-details-marker": { display: "none" },
+        }}
+      >
+        <span className="when-closed">Show {entries.length === 1 ? "1 detail" : `${entries.length} details`}</span>
+        <span className="when-open">Hide details</span>
+      </Box>
+      <Box
+        component="dl"
+        sx={{ mt: 1, "& > :not(:last-child)": { mb: 0.75 }, fontSize: "0.875rem", lineHeight: "1.3rem" }}
+      >
         {entries.map(([k, v]) => (
-          <div key={k} className="min-w-0">
-            <dt className="text-xs text-ink-3">{humanize(k)}</dt>
-            <dd className="break-words text-ink">
+          <Box key={k} sx={{ minWidth: "0px" }}>
+            <Box component="dt" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              {humanize(k)}
+            </Box>
+            <Box component="dd" sx={{ overflowWrap: "break-word", color: "text.primary" }}>
               <DetailValue value={v} />
-            </dd>
-          </div>
+            </Box>
+          </Box>
         ))}
-      </dl>
-    </details>
+      </Box>
+    </Box>
   );
 }
 
 function DetailValue({ value }: { value: unknown }): ReactNode {
-  if (value === null || value === undefined || value === "") return <span className="text-ink-3">–</span>;
+  if (value === null || value === undefined || value === "")
+    return (
+      <Box component="span" sx={{ color: "text.muted" }}>
+        –
+      </Box>
+    );
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "number") return <span className="tabular">{value}</span>;
+  if (typeof value === "number")
+    return (
+      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+        {value}
+      </Box>
+    );
   if (typeof value === "string") {
     if (UUID.test(value) || /^[A-Z]{1,5}-\d{3,}$/.test(value)) return <Ident copy>{value}</Ident>;
-    return <span className="tabular">{value}</span>;
+    return (
+      <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+        {value}
+      </Box>
+    );
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-ink-3">None</span>;
+    if (value.length === 0)
+      return (
+        <Box component="span" sx={{ color: "text.muted" }}>
+          None
+        </Box>
+      );
     return (
-      <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", columnGap: 1, rowGap: 0.25 }}>
         {value.map((v, i) => (
           <span key={i}>
             <DetailValue value={v} />
             {i < value.length - 1 ? "," : ""}
           </span>
         ))}
-      </span>
+      </Box>
     );
   }
   if (typeof value === "object") {
     return (
-      <span className="block space-y-0.5 border-l border-rule pl-2">
+      <Box
+        component="span"
+        sx={{ display: "block", "& > :not(:last-child)": { mb: 0.25 }, borderLeft: 1, borderColor: "divider", pl: 1 }}
+      >
         {Object.entries(value as Record<string, unknown>).map(([k, v]) => (
-          <span key={k} className="block">
-            <span className="text-ink-3">{humanize(k)}: </span>
+          <Box component="span" key={k} sx={{ display: "block" }}>
+            <Box component="span" sx={{ color: "text.muted" }}>
+              {humanize(k)}:{" "}
+            </Box>
             <DetailValue value={v} />
-          </span>
+          </Box>
         ))}
-      </span>
+      </Box>
     );
   }
   return String(value);
