@@ -1,11 +1,19 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { AlertDialog as AD, Dialog as D } from "radix-ui";
-import { X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import Box from "@mui/material/Box";
+import MuiDialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import MuiIconButton from "@mui/material/IconButton";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import { Button } from "./button";
 import { Field, FormError, Textarea, fieldAria } from "./form";
+
+const widths = { sm: 448, md: 512, lg: 672, xl: 896 } as const;
 
 export function Dialog({
   open,
@@ -40,11 +48,39 @@ export function Dialog({
    */
   returnFocusTo?: () => HTMLElement | null;
 }) {
-  const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down("sm"));
+  const titleId = useId();
+  const descId = useId();
   const [asking, setAsking] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const askedFromRef = useRef<HTMLElement | null>(null);
+  const openRef = useRef(open);
+  const returnRef = useRef(returnFocusTo);
+
+  // Remember who opened it. A layout effect runs before MUI's focus trap moves focus in.
+  useLayoutEffect(() => {
+    openRef.current = open;
+    returnRef.current = returnFocusTo;
+    if (!open) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !active.closest(".MuiDialog-root")) openerRef.current = active;
+  });
+
+  // Focus goes back by hand once the dialog has gone: to the opener while it's still on
+  // the page, else to `returnFocusTo`, else the browser keeps it.
+  const restoreFocus = () => {
+    const opener = openerRef.current;
+    const target = opener && opener.isConnected ? opener : (returnRef.current?.() ?? null);
+    target?.focus();
+  };
+  // Many callers unmount the dialog instead of closing it ({open && <XDialog />}): no exit
+  // transition runs then, so restore on unmount too.
+  useEffect(() => {
+    return () => {
+      if (openRef.current) setTimeout(restoreFocus, 0);
+    };
+  }, []);
 
   const requestClose = () => {
     if (!dismissable) return;
@@ -54,123 +90,114 @@ export function Dialog({
     } else onOpenChange(false);
   };
 
+  const onClose = (event: SyntheticEvent | object, reason: "backdropClick" | "escapeKeyDown") => {
+    if (reason === "escapeKeyDown") {
+      // Escape in an open combobox closes its list, not the dialog.
+      const t = (event as SyntheticEvent).target;
+      if (t instanceof HTMLElement && t.getAttribute("aria-expanded") === "true") return;
+    }
+    requestClose();
+  };
+
   return (
-    <D.Root open={open} onOpenChange={(o) => (o ? onOpenChange(true) : requestClose())}>
-      <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-ink/35" />
-        <D.Content
-          className={cn(
-            "fixed left-1/2 top-[6vh] z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col",
-            "rounded-lg border border-rule bg-surface shadow-pop focus:outline-none",
-            widths[size],
-          )}
-          // Without a description, say so explicitly rather than repeating the title.
-          {...(description ? {} : { "aria-describedby": undefined })}
-          ref={contentRef}
-          onOpenAutoFocus={() => {
-            // Remember who opened it (ignore a second call from inside, in Strict Mode).
-            const active = document.activeElement;
-            if (active instanceof HTMLElement && !contentRef.current?.contains(active)) openerRef.current = active;
-          }}
-          onCloseAutoFocus={(e) => {
-            // Return focus ourselves: to the opener while it's still on the page, else
-            // to `returnFocusTo`, else let the browser have it.
-            const opener = openerRef.current;
-            const target = opener && opener.isConnected ? opener : (returnFocusTo?.() ?? null);
-            if (target) {
-              e.preventDefault();
-              target.focus();
-            }
-          }}
-          onPointerDownOutside={(e) => !dismissable && e.preventDefault()}
-          onEscapeKeyDown={(e) => {
-            if (!dismissable) return e.preventDefault();
-            // Escape in an open combobox closes its list, not the dialog.
-            const t = e.target;
-            if (t instanceof HTMLElement && t.getAttribute("aria-expanded") === "true") e.preventDefault();
-          }}
-        >
-          <div className="flex items-start justify-between gap-4 border-b border-rule px-5 pb-3 pt-4">
-            <div className="min-w-0">
-              <D.Title className="text-lg font-semibold text-ink">{title}</D.Title>
-              {description && <D.Description className="mt-0.5 text-sm text-ink-2">{description}</D.Description>}
-            </div>
-            {dismissable && (
-              <D.Close
-                className="-mr-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-paper-2 hover:text-ink"
-                aria-label="Close"
-              >
-                <X className="size-4" aria-hidden />
-              </D.Close>
+    <>
+      <MuiDialog
+        open={open}
+        onClose={onClose}
+        fullScreen={phone}
+        fullWidth
+        maxWidth={false}
+        disableRestoreFocus
+        onTransitionExited={restoreFocus}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
+        slotProps={{ paper: { sx: { maxWidth: phone ? undefined : widths[size], m: phone ? 0 : 2 } } }}
+      >
+        {/* Not DialogTitle: it copies the dialog's aria-labelledby id onto itself. */}
+        <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, px: 3, pt: 2.5, pb: 1.5 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Box component="h2" id={titleId} sx={{ m: 0, typography: "h2" }}>
+              {title}
+            </Box>
+            {description && (
+              <Box id={descId} sx={{ mt: 0.25, typography: "body2", color: "text.secondary" }}>
+                {description}
+              </Box>
             )}
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-rule px-5 py-3">{footer}</div>}
-        </D.Content>
-      </D.Portal>
+          </Box>
+          {dismissable && (
+            <MuiIconButton onClick={requestClose} aria-label="Close" sx={{ mr: -1, mt: -0.5, color: "text.muted" }}>
+              <CloseRounded fontSize="small" aria-hidden />
+            </MuiIconButton>
+          )}
+        </Box>
+        <DialogContent dividers sx={{ px: 3, py: 2 }}>
+          {children}
+        </DialogContent>
+        {footer && <DialogActions sx={{ px: 3, py: 1.5, flexWrap: "wrap", gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 } }}>{footer}</DialogActions>}
+      </MuiDialog>
       <DiscardPrompt
         open={asking}
         message={typeof confirmDiscard === "string" ? confirmDiscard : undefined}
-        returnTo={askedFromRef}
         onKeep={() => setAsking(false)}
         onDiscard={() => {
           setAsking(false);
           onOpenChange(false);
         }}
       />
-    </D.Root>
+    </>
   );
 }
 
-/** The second question before typed work is thrown away. Focus starts on "Keep editing". */
+/**
+ * The second question before typed work is thrown away. Focus starts on "Keep editing";
+ * on "Keep editing" MUI returns it to the field the person was in.
+ */
 function DiscardPrompt({
   open,
   message,
-  returnTo,
   onKeep,
   onDiscard,
 }: {
   open: boolean;
   message?: string;
-  /** The field the person was in, to go back to on "Keep editing". */
-  returnTo: RefObject<HTMLElement | null>;
   onKeep: () => void;
   onDiscard: () => void;
 }) {
+  const titleId = useId();
+  const descId = useId();
   return (
-    <AD.Root open={open} onOpenChange={(o) => !o && onKeep()}>
-      <AD.Portal>
-        <AD.Overlay className="fixed inset-0 z-50 bg-ink/20" />
-        <AD.Content
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
-            const el = returnTo.current;
-            if (el?.isConnected) el.focus();
-          }}
-          className="fixed left-1/2 top-[18vh] z-50 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 rounded-lg border border-rule bg-surface p-5 shadow-pop focus:outline-none">
-          <AD.Title className="text-lg font-semibold text-ink">Discard what you&apos;ve entered?</AD.Title>
-          <AD.Description className="mt-1 text-sm text-ink-2">
-            {message ?? "Nothing here has been saved yet. Closing throws it away."}
-          </AD.Description>
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <AD.Cancel asChild>
-              <Button variant="secondary">Keep editing</Button>
-            </AD.Cancel>
-            <AD.Action asChild>
-              <Button variant="danger" onClick={onDiscard}>
-                Discard
-              </Button>
-            </AD.Action>
-          </div>
-        </AD.Content>
-      </AD.Portal>
-    </AD.Root>
+    <MuiDialog
+      open={open}
+      onClose={onKeep}
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      slotProps={{ paper: { sx: { maxWidth: 384, m: 2 } } }}
+    >
+      <DialogTitle sx={{ px: 3, pt: 2.5, pb: 0.5 }}>
+        Discard what you&apos;ve entered?
+      </DialogTitle>
+      <DialogContent sx={{ px: 3, pb: 1 }}>
+        <Box id={descId} sx={{ typography: "body2", color: "text.secondary" }}>
+          {message ?? "Nothing here has been saved yet. Closing throws it away."}
+        </Box>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 } }}>
+        <Button variant="secondary" onClick={onKeep} autoFocus>
+          Keep editing
+        </Button>
+        <Button variant="danger" onClick={onDiscard}>
+          Discard
+        </Button>
+      </DialogActions>
+    </MuiDialog>
   );
 }
 
 /** The consequence of a confirm: what will happen, to whom, and whether it can be undone. */
 function Consequence({ children }: { children: ReactNode }) {
-  return <div className="text-sm text-ink">{children}</div>;
+  return <Box sx={{ typography: "body2", color: "text.primary" }}>{children}</Box>;
 }
 
 /**
@@ -256,7 +283,7 @@ export function ReasonDialog({
         </>
       }
     >
-      <div className="space-y-3">
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         {consequence && <Consequence>{consequence}</Consequence>}
         {children}
         <FormError error={error} />
@@ -271,7 +298,7 @@ export function ReasonDialog({
             autoFocus
           />
         </Field>
-      </div>
+      </Box>
     </Dialog>
   );
 }
@@ -344,11 +371,11 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="space-y-3 text-sm text-ink-2">
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, typography: "body2", color: "text.secondary" }}>
         {consequence && <Consequence>{consequence}</Consequence>}
         <FormError error={error} />
         {children}
-      </div>
+      </Box>
     </Dialog>
   );
 }

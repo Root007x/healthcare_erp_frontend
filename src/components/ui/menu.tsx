@@ -1,23 +1,75 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { DropdownMenu as M } from "radix-ui";
-import { cn } from "@/lib/cn";
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import Divider from "@mui/material/Divider";
+import ListSubheader from "@mui/material/ListSubheader";
+import MuiMenu from "@mui/material/Menu";
+import MuiMenuItem from "@mui/material/MenuItem";
 
+const CloseMenu = createContext<() => void>(() => undefined);
+
+type TriggerProps = {
+  onClick?: (e: MouseEvent<HTMLElement>) => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
+  "aria-haspopup"?: "menu";
+  "aria-expanded"?: boolean;
+  "aria-controls"?: string;
+};
+
+/** A menu opened by `trigger` (a Button or IconButton element): click, Enter, Space or ArrowDown. */
 export function Menu({ trigger, children, align = "end" }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end" }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const id = useId();
+  const open = Boolean(anchor);
+  const close = () => setAnchor(null);
+  const side = align === "end" ? "right" : "left";
+
+  const el = isValidElement(trigger) ? (trigger as ReactElement<TriggerProps>) : null;
+  const button = el
+    ? cloneElement(el, {
+        "aria-haspopup": "menu",
+        "aria-expanded": open,
+        "aria-controls": open ? id : undefined,
+        onClick: (e: MouseEvent<HTMLElement>) => {
+          el.props.onClick?.(e);
+          setAnchor(e.currentTarget);
+        },
+        onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+          el.props.onKeyDown?.(e);
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setAnchor(e.currentTarget);
+          }
+        },
+      })
+    : trigger;
+
   return (
-    <M.Root>
-      <M.Trigger asChild>{trigger}</M.Trigger>
-      <M.Portal>
-        <M.Content
-          align={align}
-          sideOffset={6}
-          className="z-50 min-w-48 rounded-md border border-rule bg-surface p-1 shadow-pop"
-        >
-          {children}
-        </M.Content>
-      </M.Portal>
-    </M.Root>
+    <>
+      {button}
+      <MuiMenu
+        id={id}
+        anchorEl={anchor}
+        open={open}
+        onClose={close}
+        anchorOrigin={{ vertical: "bottom", horizontal: side }}
+        transformOrigin={{ vertical: "top", horizontal: side }}
+        slotProps={{ paper: { sx: { mt: 0.75 } } }}
+      >
+        <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
+      </MuiMenu>
+    </>
   );
 }
 
@@ -34,26 +86,41 @@ export function MenuItem({
   disabled?: boolean;
   icon?: ReactNode;
 }) {
+  const close = useContext(CloseMenu);
   return (
-    <M.Item
+    <MuiMenuItem
       disabled={disabled}
-      onSelect={onSelect}
-      className={cn(
-        "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none",
-        // Same as the Combobox's active option: a tint plus a scrub bar, visible at a glance.
-        "data-[highlighted]:bg-scrub-soft data-[highlighted]:shadow-[inset_3px_0_0_var(--color-scrub)]",
-        "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-        danger ? "text-alert" : "text-ink",
-      )}
+      onClick={() => {
+        close();
+        onSelect();
+      }}
+      sx={{
+        gap: 1,
+        mx: 0.5,
+        px: 1.25,
+        borderRadius: 1,
+        color: danger ? "error.main" : "text.primary",
+        // Same as the Combobox's active option: a tint plus a primary bar, visible at a glance.
+        "&:hover, &.Mui-focusVisible": {
+          bgcolor: "primary.container",
+          boxShadow: (t) => `inset 3px 0 0 ${t.palette.primary.main}`,
+          outline: "none",
+        },
+        "& svg": { flexShrink: 0 },
+      }}
     >
       {icon}
       {children}
-    </M.Item>
+    </MuiMenuItem>
   );
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return <M.Label className="px-2.5 pb-1 pt-1.5 text-xs text-ink-3">{children}</M.Label>;
+  return (
+    <ListSubheader disableSticky sx={{ lineHeight: "20px", px: 1.75, pt: 0.75, pb: 0.5, typography: "caption", color: "text.muted", bgcolor: "transparent" }}>
+      {children}
+    </ListSubheader>
+  );
 }
 
-export const MenuSeparator = () => <M.Separator className="my-1 h-px bg-rule" />;
+export const MenuSeparator = () => <Divider sx={{ my: 0.5 }} />;
