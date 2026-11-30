@@ -1,33 +1,57 @@
 "use client";
 
-import Link from "next/link";
+import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Dialog as D } from "radix-ui";
-import { ChevronDown, LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
+import AppBar from "@mui/material/AppBar";
+import Avatar from "@mui/material/Avatar";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import Drawer from "@mui/material/Drawer";
+import MuiIconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import OutlinedInput from "@mui/material/OutlinedInput";
+import Toolbar from "@mui/material/Toolbar";
+import CloseRounded from "@mui/icons-material/CloseRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import MenuRounded from "@mui/icons-material/MenuRounded";
+import PersonRounded from "@mui/icons-material/PersonRounded";
 import { api, isApiError } from "@/api/client";
 import { hasSession } from "@/api/client";
 import type { Patient } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { config } from "@/config";
-import { cn } from "@/lib/cn";
 import { useHospitalZone, useMounted, useNow } from "@/lib/hooks";
 import { hospitalClock, zoneShortName } from "@/lib/time";
-import { LoadingBlock, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner, controlClass } from "@/components/ui";
+import { visuallyHidden } from "@/theme/visuallyHidden";
+import { LoadingBlock, Menu, MenuItem, MenuLabel, MenuSeparator, Spinner } from "@/components/ui";
 import { visibleNav } from "./nav";
+
+const DRAWER_WIDTH = 264;
+const noPrint = { displayPrint: "none" } as const;
 
 function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-4 py-4">
-      <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden>
-        <rect width="32" height="32" rx="7" fill="var(--color-scrub)" />
-        <path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="var(--color-paper)" />
-      </svg>
-      <span className="text-base font-semibold leading-tight text-ink">{config.hospitalName}</span>
-    </Link>
+    <Box
+      component={NextLink}
+      href="/"
+      sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 2.5, py: 2, color: "text.primary", textDecoration: "none" }}
+    >
+      <Box component="svg" viewBox="0 0 32 32" aria-hidden sx={{ width: 28, height: 28, flexShrink: 0 }}>
+        <rect width="32" height="32" rx="8" fill="var(--mui-palette-primary-main)" />
+        <path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="var(--mui-palette-primary-contrastText)" />
+      </Box>
+      <Box component="span" sx={{ typography: "body1", fontWeight: 500, lineHeight: 1.25 }}>
+        {config.hospitalName}
+      </Box>
+    </Box>
   );
 }
 
+/** The Material navigation drawer's list: group labels and pill-shaped items. */
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { canAll, canAny, doctorId } = useAuth();
@@ -41,40 +65,50 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
     .sort((a, b) => b.length - a.length)[0];
 
   return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-6">
-      {groups.map((g) => (
-        <div key={g.label} className="mt-4 first:mt-1">
-          <p id={`${navId}-${g.label}`} className="px-2 pb-1 text-xs font-semibold text-ink-3">
+    <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: "auto", px: 1.5, pb: 3 }}>
+      {groups.map((g, gi) => (
+        <Box key={g.label} sx={{ mt: gi === 0 ? 0.5 : 2 }}>
+          <Box
+            component="p"
+            id={`${navId}-${g.label}`}
+            sx={{ m: 0, px: 2, pb: 0.5, typography: "caption", fontWeight: 500, color: "text.muted" }}
+          >
             {g.label}
-          </p>
-          <ul aria-labelledby={`${navId}-${g.label}`}>
+          </Box>
+          <List disablePadding aria-labelledby={`${navId}-${g.label}`}>
             {g.items.map((item) => {
               const isActive = item.href === active;
               const Icon = item.icon;
               return (
                 <li key={item.href}>
-                  <Link
+                  <ListItemButton
+                    component={NextLink}
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "relative flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm",
-                      isActive
-                        ? "bg-surface font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]"
-                        : "text-ink-2 hover:bg-paper-2 hover:text-ink",
-                    )}
+                    sx={{
+                      minHeight: 40,
+                      px: 2,
+                      gap: 1.5,
+                      borderRadius: 999,
+                      typography: "body2",
+                      fontWeight: 500,
+                      color: isActive ? "primary.onContainer" : "text.secondary",
+                      bgcolor: isActive ? "primary.container" : "transparent",
+                      "&:hover": { bgcolor: isActive ? "primary.container" : "action.hover", color: isActive ? "primary.onContainer" : "text.primary" },
+                      "&.Mui-focusVisible": { bgcolor: isActive ? "primary.container" : "action.hover", outlineOffset: -2 },
+                    }}
                   >
-                    {isActive && <span className="absolute -left-2 top-1.5 bottom-1.5 w-[3px] rounded-r bg-scrub" aria-hidden />}
-                    <Icon className={cn("size-4 shrink-0", isActive ? "text-scrub" : "text-ink-3")} aria-hidden />
+                    <Icon sx={{ fontSize: 20, color: isActive ? "primary.onContainer" : "text.muted" }} aria-hidden />
                     {item.label}
-                  </Link>
+                  </ListItemButton>
                 </li>
               );
             })}
-          </ul>
-        </div>
+          </List>
+        </Box>
       ))}
-    </nav>
+    </Box>
   );
 }
 
@@ -83,12 +117,14 @@ function HospitalClock() {
   const now = useNow(15_000);
   const { day, time } = hospitalClock(now);
   return (
-    <div className="hidden text-right leading-tight sm:block" title="Hospital time">
-      <p className="text-sm font-semibold tabular text-ink">
+    <Box sx={{ display: { xs: "none", sm: "block" }, textAlign: "right", lineHeight: 1.25 }} title="Hospital time">
+      <Box component="p" sx={{ m: 0, typography: "body2", fontWeight: 500, fontVariantNumeric: "tabular-nums", color: "text.primary" }}>
         {day}, {time}
-      </p>
-      <p className="text-xs text-ink-3">{zoneShortName()} time</p>
-    </div>
+      </Box>
+      <Box component="p" sx={{ m: 0, typography: "caption", color: "text.muted" }}>
+        {zoneShortName()} time
+      </Box>
+    </Box>
   );
 }
 
@@ -117,36 +153,62 @@ function PatientJump() {
   };
 
   return (
-    <form onSubmit={submit} className="relative w-full max-w-64" role="search">
-      <label htmlFor="patient-jump" className="sr-only">
+    <Box component="form" onSubmit={submit} role="search" sx={{ position: "relative", width: "100%", maxWidth: 256 }}>
+      <Box component="label" htmlFor="patient-jump" sx={visuallyHidden}>
         Open patient by number
-      </label>
-      <input
-        id="patient-jump"
+      </Box>
+      <OutlinedInput
+        fullWidth
         value={value}
         onChange={(e) => {
           setValue(e.target.value);
           setError(null);
         }}
-        placeholder="Patient number, e.g. P-000123"
-        autoComplete="off"
-        spellCheck={false}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "patient-jump-error" : undefined}
-        // The shared control look (boundary, focus, invalid), at the controls' 40px height.
-        className={cn(controlClass, "h-10 pr-8 font-mono text-sm placeholder:font-sans")}
+        error={!!error}
+        endAdornment={
+          busy ? (
+            <InputAdornment position="end">
+              <Spinner sx={{ width: 16, height: 16, color: "text.muted" }} />
+            </InputAdornment>
+          ) : null
+        }
+        sx={{ "& input": { fontFamily: "var(--font-mono, 'Roboto Mono', monospace)", fontSize: "0.875rem" }, "& input::placeholder": { fontFamily: "Roboto, sans-serif" } }}
+        slotProps={{
+          input: {
+            id: "patient-jump",
+            placeholder: "Patient number, e.g. P-000123",
+            autoComplete: "off",
+            spellCheck: false,
+            "aria-invalid": error ? true : undefined,
+            "aria-describedby": error ? "patient-jump-error" : undefined,
+          },
+        }}
       />
-      {busy && <Spinner className="absolute right-2.5 top-3 size-4 text-ink-3" />}
       {error && (
-        <p
+        <Box
+          component="p"
           id="patient-jump-error"
           role="alert"
-          className="absolute left-0 top-full z-30 mt-1 rounded-md bg-ink px-2.5 py-1 text-xs text-white shadow-pop"
+          sx={{
+            position: "absolute",
+            left: 0,
+            top: "100%",
+            zIndex: 1200,
+            mt: 0.5,
+            mb: 0,
+            borderRadius: "4px",
+            bgcolor: "surfaces.inverse",
+            color: "surfaces.onInverse",
+            px: 1.25,
+            py: 0.5,
+            typography: "caption",
+            boxShadow: 3,
+          }}
         >
           {error}
-        </p>
+        </Box>
       )}
-    </form>
+    </Box>
   );
 }
 
@@ -158,30 +220,31 @@ function UserMenu() {
   return (
     <Menu
       trigger={
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-md py-1 pl-1 pr-1.5 text-left hover:bg-paper-2"
+        <ButtonBase
           aria-label="Account menu"
+          sx={{ display: "flex", alignItems: "center", gap: 1, borderRadius: 999, py: 0.5, pl: 0.5, pr: 1, textAlign: "left", "&:hover": { bgcolor: "action.hover" } }}
         >
-          <span className="flex size-8 items-center justify-center rounded-full bg-scrub-soft text-sm font-semibold text-scrub-ink">
+          <Avatar sx={{ width: 32, height: 32, fontSize: "0.875rem", fontWeight: 500, bgcolor: "primary.container", color: "primary.onContainer" }}>
             {initials(name)}
-          </span>
-          <span className="hidden leading-tight md:block">
-            <span className="block max-w-40 truncate text-sm font-semibold text-ink">{name}</span>
-            <span className="block max-w-40 truncate text-xs text-ink-3">
+          </Avatar>
+          <Box component="span" sx={{ display: { xs: "none", md: "block" }, lineHeight: 1.25 }}>
+            <Box component="span" sx={{ display: "block", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", typography: "body2", fontWeight: 500, color: "text.primary" }}>
+              {name}
+            </Box>
+            <Box component="span" sx={{ display: "block", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", typography: "caption", color: "text.muted" }}>
               {staff?.designation || user.roles.map((r) => r.name.replace(/_/g, " ")).join(", ") || "No role"}
-            </span>
-          </span>
-          <ChevronDown className="size-4 text-ink-3" aria-hidden />
-        </button>
+            </Box>
+          </Box>
+          <ExpandMoreRounded sx={{ fontSize: 18, color: "text.muted" }} aria-hidden />
+        </ButtonBase>
       }
     >
       <MenuLabel>{user.email}</MenuLabel>
       <MenuSeparator />
-      <MenuItem icon={<UserRound className="size-4" />} onSelect={() => router.push("/account")}>
+      <MenuItem icon={<PersonRounded fontSize="small" />} onSelect={() => router.push("/account")}>
         My account
       </MenuItem>
-      <MenuItem icon={<LogOut className="size-4" />} onSelect={() => void signOut()}>
+      <MenuItem icon={<LogoutRounded fontSize="small" />} onSelect={() => void signOut()}>
         Sign out
       </MenuItem>
     </Menu>
@@ -207,62 +270,112 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!mounted || loading || !user) {
     return (
-      <div className="grid min-h-dvh place-items-center">
+      <Box sx={{ display: "grid", minHeight: "100dvh", placeItems: "center" }}>
         <LoadingBlock label="Opening your workspace" />
-      </div>
+      </Box>
     );
   }
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
-      <a
+    <Box sx={{ minHeight: "100dvh", display: { lg: "grid" }, gridTemplateColumns: { lg: `${DRAWER_WIDTH}px minmax(0, 1fr)` } }}>
+      <Box
+        component="a"
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-pop"
+        sx={{
+          ...visuallyHidden,
+          "&:focus": {
+            position: "fixed",
+            left: 16,
+            top: 12,
+            width: "auto",
+            height: "auto",
+            clip: "auto",
+            m: 0,
+            zIndex: 1500,
+            bgcolor: "background.paper",
+            color: "text.primary",
+            px: 1.5,
+            py: 1,
+            borderRadius: "8px",
+            boxShadow: 3,
+            typography: "body2",
+            fontWeight: 500,
+          },
+        }}
       >
         Skip to content
-      </a>
-      <aside className="sticky top-0 hidden h-dvh print:!hidden flex-col border-r border-rule bg-paper lg:flex">
+      </Box>
+
+      {/* The permanent navigation drawer, from lg. */}
+      <Box
+        component="aside"
+        sx={{
+          position: "sticky",
+          top: 0,
+          height: "100dvh",
+          display: { xs: "none", lg: "flex" },
+          flexDirection: "column",
+          borderRight: 1,
+          borderColor: "divider",
+          bgcolor: "background.default",
+          ...noPrint,
+        }}
+      >
         <Brand />
         <SideNav />
-      </aside>
+      </Box>
 
-      <D.Root open={drawer} onOpenChange={setDrawer}>
-        <D.Portal>
-          <D.Overlay className="fixed inset-0 z-40 bg-ink/35 lg:hidden" />
-          <D.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-paper shadow-pop lg:hidden">
-            <D.Title className="sr-only">Navigation</D.Title>
-            <D.Description className="sr-only">Main navigation</D.Description>
-            <div className="flex items-center justify-between pr-2">
-              <Brand />
-              <D.Close className="rounded-md p-2 text-ink-2 hover:bg-paper-2" aria-label="Close navigation">
-                <X className="size-5" />
-              </D.Close>
-            </div>
-            <SideNav onNavigate={() => setDrawer(false)} />
-          </D.Content>
-        </D.Portal>
-      </D.Root>
+      {/* The modal navigation drawer, below lg. */}
+      <Drawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        sx={{ display: { lg: "none" }, ...noPrint }}
+        slotProps={{
+          paper: {
+            role: "dialog",
+            "aria-label": "Navigation",
+            sx: { width: 288, maxWidth: "85vw", bgcolor: "background.default", borderTopRightRadius: 16, borderBottomRightRadius: 16 },
+          },
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pr: 1 }}>
+          <Brand />
+          <MuiIconButton onClick={() => setDrawer(false)} aria-label="Close navigation">
+            <CloseRounded />
+          </MuiIconButton>
+        </Box>
+        <SideNav onNavigate={() => setDrawer(false)} />
+      </Drawer>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center gap-3 border-b border-rule bg-paper px-4 sm:px-6">
-          <button
-            type="button"
-            className="-ml-1 rounded-md p-2 text-ink-2 hover:bg-paper-2 lg:hidden"
-            onClick={() => setDrawer(true)}
-            aria-label="Open navigation"
-          >
-            <MenuIcon className="size-5" />
-          </button>
-          {can("patients:read") ? <PatientJump /> : <div className="flex-1" />}
-          <div className="ml-auto flex items-center gap-4">
-            <HospitalClock />
-            <UserMenu />
-          </div>
-        </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+      <Box sx={{ minWidth: 0 }}>
+        <AppBar
+          position="sticky"
+          sx={{ top: 0, zIndex: 1100, bgcolor: "background.default", borderBottom: 1, borderColor: "divider", ...noPrint }}
+        >
+          <Toolbar disableGutters sx={{ minHeight: { xs: 56 }, gap: 1.5, px: { xs: 2, sm: 3 } }}>
+            <MuiIconButton
+              onClick={() => setDrawer(true)}
+              aria-label="Open navigation"
+              sx={{ ml: -1, display: { lg: "none" }, color: "text.secondary" }}
+            >
+              <MenuRounded />
+            </MuiIconButton>
+            {can("patients:read") ? <PatientJump /> : <Box sx={{ flex: 1 }} />}
+            <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: 2 }}>
+              <HospitalClock />
+              <UserMenu />
+            </Box>
+          </Toolbar>
+        </AppBar>
+        <Box
+          component="main"
+          id="main"
+          tabIndex={-1}
+          sx={{ mx: "auto", width: "100%", maxWidth: 1280, px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 3, lg: 4 }, outline: "none" }}
+        >
           {children}
-        </main>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 }

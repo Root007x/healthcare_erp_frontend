@@ -98,7 +98,7 @@ export function MenuItem({
         gap: 1,
         mx: 0.5,
         px: 1.25,
-        borderRadius: 1,
+        borderRadius: "8px",
         color: danger ? "error.main" : "text.primary",
         // Same as the Combobox's active option: a tint plus a primary bar, visible at a glance.
         "&:hover, &.Mui-focusVisible": {

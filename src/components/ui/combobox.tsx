@@ -269,7 +269,7 @@ export function Combobox<T>({
           when settled. It sits in the page flow, so a dialog's scroll area never clips it. */}
       <Paper
         elevation={3}
-        sx={{ mt: 0.5, overflow: "hidden", borderRadius: 1, display: expanded ? "block" : "none" }}
+        sx={{ mt: 0.5, overflow: "hidden", borderRadius: "8px", display: expanded ? "block" : "none" }}
         onMouseDown={(e) => e.preventDefault()}
       >
         {expanded && error ? (

@@ -128,6 +128,8 @@ export const theme = createTheme({
         table: tabular,
         "button, [role='button'], a[href], summary, label[for], select": { cursor: "pointer" },
         "button:disabled": { cursor: "not-allowed" },
+        // Toasts never print (the shell's bars hide themselves with displayPrint).
+        "@media print": { "[data-sonner-toaster]": { display: "none !important" } },
         "@media (prefers-reduced-motion: reduce)": {
           "*, *::before, *::after": {
             animationDuration: "0.01ms !important",

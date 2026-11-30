@@ -29,16 +29,6 @@ import { visuallyHidden } from "@/theme/visuallyHidden";
 import { DayText } from "./data";
 import { ErrorNotice } from "./feedback";
 
-/**
- * Tailwind look of a text control, for the few hand-built controls not yet on MUI
- * (the shell's patient search until it moves). Delete with its last caller.
- */
-export const controlClass =
-  "w-full rounded-md border bg-surface px-3 text-ink placeholder:text-ink-3 " +
-  "border-control hover:border-ink-3 focus:border-scrub focus:outline-none focus:ring-1 focus:ring-scrub " +
-  "disabled:bg-paper disabled:text-ink-3 disabled:border-rule-strong " +
-  "aria-[invalid=true]:border-alert aria-[invalid=true]:focus:border-alert aria-[invalid=true]:focus:ring-alert";
-
 type Sx = { sx?: SxProps<Theme> };
 
 /**

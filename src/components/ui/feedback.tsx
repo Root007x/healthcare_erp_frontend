@@ -93,7 +93,7 @@ function noticeSx(tone: NoticeTone, compact?: boolean): SxProps<Theme> {
     color: "text.primary",
     border: 1,
     borderColor: tone === "info" ? "divider" : "transparent",
-    borderRadius: 3,
+    borderRadius: "12px",
     alignItems: "flex-start",
     px: compact ? 1.5 : 2,
     py: compact ? 0.25 : 0.75,

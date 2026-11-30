@@ -1,25 +1,23 @@
-import {
-  BarChart3,
-  BookOpenCheck,
-  Building2,
-  CalendarClock,
-  CalendarDays,
-  ClipboardList,
-  FileSearch,
-  HandCoins,
-  IdCard,
-  LayoutDashboard,
-  ListChecks,
-  ListOrdered,
-  Pill,
-  Receipt,
-  ShieldCheck,
-  Stethoscope,
-  Tags,
-  UserCog,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import type { SvgIconComponent } from "@mui/icons-material";
+import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRounded";
+import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
+import BadgeRounded from "@mui/icons-material/BadgeRounded";
+import BarChartRounded from "@mui/icons-material/BarChartRounded";
+import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
+import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
+import FormatListNumberedRounded from "@mui/icons-material/FormatListNumberedRounded";
+import InventoryRounded from "@mui/icons-material/InventoryRounded";
+import LocalPharmacyRounded from "@mui/icons-material/LocalPharmacyRounded";
+import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
+import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
+import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
+import MedicationRounded from "@mui/icons-material/MedicationRounded";
+import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
+import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
+import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
+import ScheduleRounded from "@mui/icons-material/ScheduleRounded";
+import SellRounded from "@mui/icons-material/SellRounded";
+import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
 
 /**
  * The sidebar is built from permissions only (guide 5.2), never from role names.
@@ -29,7 +27,7 @@ import {
 export interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: SvgIconComponent;
   all?: string[];
   any?: string[];
   doctor?: boolean;
@@ -44,34 +42,34 @@ export const NAV: NavGroup[] = [
   {
     label: "Today",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, all: ["reports:operational"] },
-      { href: "/my-queue", label: "My queue", icon: ListChecks, doctor: true },
-      { href: "/queue", label: "Queue board", icon: ListOrdered, all: ["appointments:read"] },
-      { href: "/appointments", label: "Appointments", icon: CalendarDays, all: ["appointments:read"] },
-      { href: "/my-schedule", label: "My schedule", icon: CalendarClock, doctor: true },
+      { href: "/dashboard", label: "Dashboard", icon: SpaceDashboardRounded, all: ["reports:operational"] },
+      { href: "/my-queue", label: "My queue", icon: ChecklistRounded, doctor: true },
+      { href: "/queue", label: "Queue board", icon: FormatListNumberedRounded, all: ["appointments:read"] },
+      { href: "/appointments", label: "Appointments", icon: CalendarMonthRounded, all: ["appointments:read"] },
+      { href: "/my-schedule", label: "My schedule", icon: ScheduleRounded, doctor: true },
     ],
   },
   {
     label: "People",
     items: [
-      { href: "/patients", label: "Patients", icon: Users, all: ["patients:read"] },
-      { href: "/doctors", label: "Doctors", icon: Stethoscope, all: ["staff:read"] },
+      { href: "/patients", label: "Patients", icon: PeopleAltRounded, all: ["patients:read"] },
+      { href: "/doctors", label: "Doctors", icon: MedicalServicesRounded, all: ["staff:read"] },
     ],
   },
   {
     label: "Billing",
     items: [
-      { href: "/billing", label: "Billing desk", icon: HandCoins, all: ["billing:read"] },
-      { href: "/billing/invoices", label: "Invoices", icon: Receipt, all: ["billing:read"] },
-      { href: "/services", label: "Price list", icon: Tags, all: ["services:read"] },
+      { href: "/billing", label: "Billing desk", icon: PointOfSaleRounded, all: ["billing:read"] },
+      { href: "/billing/invoices", label: "Invoices", icon: ReceiptLongRounded, all: ["billing:read"] },
+      { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },
     ],
   },
   {
     label: "Pharmacy",
     items: [
-      { href: "/pharmacy/dispense", label: "Dispensing", icon: BookOpenCheck, all: ["pharmacy:dispense"] },
-      { href: "/pharmacy", label: "Stock", icon: Pill, all: ["pharmacy:read"] },
-      { href: "/pharmacy/medicines", label: "Medicines", icon: ClipboardList, all: ["medicines:read"] },
+      { href: "/pharmacy/dispense", label: "Dispensing", icon: MedicationRounded, all: ["pharmacy:dispense"] },
+      { href: "/pharmacy", label: "Stock", icon: InventoryRounded, all: ["pharmacy:read"] },
+      { href: "/pharmacy/medicines", label: "Medicines", icon: LocalPharmacyRounded, all: ["medicines:read"] },
     ],
   },
   {
@@ -80,19 +78,19 @@ export const NAV: NavGroup[] = [
       {
         href: "/reports",
         label: "Reports",
-        icon: BarChart3,
+        icon: BarChartRounded,
         any: ["reports:financial", "reports:operational", "pharmacy:manage"],
       },
-      { href: "/audit", label: "Audit log", icon: FileSearch, all: ["audit:read"] },
+      { href: "/audit", label: "Audit log", icon: ManageSearchRounded, all: ["audit:read"] },
     ],
   },
   {
     label: "Administration",
     items: [
-      { href: "/admin/users", label: "Accounts", icon: UserCog, all: ["users:read"] },
-      { href: "/admin/roles", label: "Roles", icon: ShieldCheck, all: ["roles:read"] },
-      { href: "/admin/staff", label: "Staff register", icon: IdCard, all: ["staff:read"] },
-      { href: "/admin/departments", label: "Departments", icon: Building2, all: ["departments:read"] },
+      { href: "/admin/users", label: "Accounts", icon: ManageAccountsRounded, all: ["users:read"] },
+      { href: "/admin/roles", label: "Roles", icon: AdminPanelSettingsRounded, all: ["roles:read"] },
+      { href: "/admin/staff", label: "Staff register", icon: BadgeRounded, all: ["staff:read"] },
+      { href: "/admin/departments", label: "Departments", icon: ApartmentRounded, all: ["departments:read"] },
     ],
   },
 ];
