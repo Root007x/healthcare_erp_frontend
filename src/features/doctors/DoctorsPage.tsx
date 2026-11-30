@@ -24,6 +24,7 @@ import {
   TR,
 } from "@/components/ui";
 import { useDebounced, useSearchParamState } from "@/lib/hooks";
+import Box from "@mui/material/Box";
 
 export function DoctorsPage() {
   return (
@@ -70,11 +71,11 @@ function Directory() {
           value={draft}
           onChange={setDraft}
           placeholder="Name"
-          className="w-full sm:w-72"
+          sx={{ width: { xs: "100%", sm: "288px" } }}
         />
         {can("departments:read") && (
           <>
-            <Field label="Specialization" htmlFor="doc-spec" className="w-full sm:w-56">
+            <Field label="Specialization" htmlFor="doc-spec" sx={{ width: { xs: "100%", sm: "224px" } }}>
               <Select id="doc-spec" value={specialization} onChange={(e) => setSpecialization(e.target.value)}>
                 <option value="">Any specialization</option>
                 {specs.data?.map((s) => (
@@ -84,7 +85,7 @@ function Directory() {
                 ))}
               </Select>
             </Field>
-            <Field label="Practice department" htmlFor="doc-dept" className="w-full sm:w-56">
+            <Field label="Practice department" htmlFor="doc-dept" sx={{ width: { xs: "100%", sm: "224px" } }}>
               <Select id="doc-dept" value={department} onChange={(e) => setDepartment(e.target.value)}>
                 <option value="">Any department</option>
                 {depts.data?.map((d) => (
@@ -109,10 +110,19 @@ function Directory() {
             : "Doctors are staff records with a doctor profile. An administrator adds them in the staff register."}
         </EmptyState>
       ) : (
-        <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-          <p className="mb-2 tabular text-sm text-ink-3">
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+          <Box
+            component="p"
+            sx={{
+              mb: 1,
+              fontVariantNumeric: "tabular-nums",
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.muted",
+            }}
+          >
             {data.length} {data.length === 1 ? "doctor" : "doctors"}
-          </p>
+          </Box>
           <Table>
             <THead>
               <tr>
@@ -120,7 +130,22 @@ function Directory() {
                 <TH>Specializations</TH>
                 <TH>Practice departments</TH>
                 <TH>
-                  <span className="sr-only">Actions</span>
+                  <Box
+                    component="span"
+                    sx={{
+                      position: "absolute",
+                      width: "1px",
+                      height: "1px",
+                      p: 0,
+                      m: "-1px",
+                      overflow: "hidden",
+                      clip: "rect(0, 0, 0, 0)",
+                      whiteSpace: "nowrap",
+                      border: 0,
+                    }}
+                  >
+                    Actions
+                  </Box>
                 </TH>
               </tr>
             </THead>
@@ -128,39 +153,49 @@ function Directory() {
               {data.map((d) => (
                 <TR key={d.id}>
                   <TD>
-                    <span className="flex flex-col">
+                    <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
                       {canSchedule ? (
-                        <Link href={`/doctors/${d.id}/schedule`} className="font-semibold hover:underline">
+                        <Box
+                          component={Link}
+                          href={`/doctors/${d.id}/schedule`}
+                          sx={{ fontWeight: 500, "&:hover": { textDecoration: "underline" } }}
+                        >
                           {d.full_name}
-                        </Link>
+                        </Box>
                       ) : (
-                        <span className="font-semibold">{d.full_name}</span>
+                        <Box component="span" sx={{ fontWeight: 500 }}>
+                          {d.full_name}
+                        </Box>
                       )}
                       {(d.designation || d.employee_number) && (
-                        <span className="text-xs text-ink-3">
+                        <Box component="span" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
                           {d.designation}
                           {d.designation && d.employee_number ? ", " : ""}
                           {d.employee_number && <Ident>{d.employee_number}</Ident>}
-                        </span>
+                        </Box>
                       )}
-                    </span>
+                    </Box>
                   </TD>
                   <TD>
                     {d.specializations.length ? (
                       d.specializations.map((s) => s.name).join(", ")
                     ) : (
-                      <span className="text-ink-3">–</span>
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
                     )}
                   </TD>
                   <TD>
                     {d.departments.length ? (
                       d.departments.map((x) => x.name).join(", ")
                     ) : (
-                      <span className="text-ink-3">–</span>
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        –
+                      </Box>
                     )}
                   </TD>
                   <TD>
-                    <div className="flex justify-end gap-1.5">
+                    <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.75 }}>
                       {canSchedule && (
                         <ButtonLink href={`/doctors/${d.id}/schedule`} size="sm" variant="ghost">
                           Schedule
@@ -171,13 +206,13 @@ function Directory() {
                           Book
                         </ButtonLink>
                       )}
-                    </div>
+                    </Box>
                   </TD>
                 </TR>
               ))}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
     </>
   );

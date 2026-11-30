@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
 import { api, isApiError } from "@/api/client";
 import { useDepartments } from "@/api/lookups";
 import type { DepartmentRef, Leave, LeaveClash, Schedule, ScheduleBlock } from "@/api/types";
@@ -45,7 +44,6 @@ import {
 import { applyServerErrors, serverFormError, TIME_HHMM } from "@/lib/forms";
 import { useHospitalToday, useHospitalZone } from "@/lib/hooks";
 import { daysBetween, formatDay, WEEKDAYS, zoneShortName } from "@/lib/time";
-import { cn } from "@/lib/cn";
 import {
   hhmm,
   scheduleKeys,
@@ -58,6 +56,9 @@ import {
   weekdayOf,
   type DoctorInfo,
 } from "./api";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 
 /**
  * A doctor's weekly schedule and leave. Shared by /doctors/[doctorId]/schedule and
@@ -77,17 +78,19 @@ export function ScheduleView({ doctorId, mine = false }: { doctorId: string; min
     <>
       <PageHeader
         title={title}
-        back={mine ? undefined : can("staff:read") ? { href: `/admin/staff/${doctorId}`, label: "Staff record" } : undefined}
+        back={
+          mine ? undefined : can("staff:read") ? { href: `/admin/staff/${doctorId}`, label: "Staff record" } : undefined
+        }
         description={`Weekly clinic hours and leave. Times are hospital time (${zoneShortName(zone)}), wherever you are.`}
       />
 
       {info.isActive === false && (
-        <Notice tone="caution" className="mb-5" title="This doctor's staff record is deactivated">
+        <Notice tone="caution" sx={{ mb: 2.5 }} title="This doctor's staff record is deactivated">
           They can&apos;t be booked whatever the schedule says.
         </Notice>
       )}
 
-      <div className="space-y-6">
+      <Box sx={{ "& > :not(:last-child)": { mb: 3 } }}>
         <Section
           title="Weekly schedule"
           description="The same every week. Patients can be booked into these hours, in slots of the length shown."
@@ -106,19 +109,14 @@ export function ScheduleView({ doctorId, mine = false }: { doctorId: string; min
           ) : !schedule.data ? (
             <LoadingBlock label="Loading the schedule" />
           ) : editing ? (
-            <WeekEditor
-              doctorId={doctorId}
-              schedule={schedule.data}
-              info={info}
-              onDone={() => setEditing(false)}
-            />
+            <WeekEditor doctorId={doctorId} schedule={schedule.data} info={info} onDone={() => setEditing(false)} />
           ) : (
             <WeekGrid blocks={schedule.data.blocks} />
           )}
         </Section>
 
         <LeaveSection doctorId={doctorId} />
-      </div>
+      </Box>
     </>
   );
 }
@@ -132,49 +130,124 @@ function sortBlocks<T extends { weekday: number; start_time: string }>(blocks: T
 function WeekGrid({ blocks }: { blocks: ScheduleBlock[] }) {
   if (blocks.length === 0) {
     return (
-      <EmptyState title="No weekly hours set" className="py-8">
+      <EmptyState title="No weekly hours set" sx={{ py: 4 }}>
         Nobody can book this doctor until clinic hours are added.
       </EmptyState>
     );
   }
   const sorted = sortBlocks(blocks);
   return (
-    <div className="grid overflow-hidden rounded-md border border-rule lg:grid-cols-7">
+    <Box
+      sx={{
+        display: "grid",
+        overflow: "hidden",
+        borderRadius: "4px",
+        border: 1,
+        borderColor: "divider",
+        gridTemplateColumns: { lg: "repeat(7, minmax(0, 1fr))" },
+      }}
+    >
       {WEEKDAYS.map((d) => {
         const day = sorted.filter((b) => b.weekday === d.value);
         return (
-          <div
+          <Box
             key={d.value}
-            className="flex gap-3 border-b border-rule px-3 py-2.5 last:border-b-0 lg:block lg:border-b-0 lg:border-r lg:last:border-r-0"
+            sx={{
+              display: { xs: "flex", lg: "block" },
+              gap: 1.5,
+              borderBottom: { xs: 1, lg: 0 },
+              borderRight: { lg: 1 },
+              borderColor: "divider",
+              px: 1.5,
+              py: 1.25,
+              "&:last-of-type": { borderBottom: 0, borderRight: 0 },
+            }}
           >
-            <h3 className="w-12 shrink-0 text-sm font-semibold text-ink lg:mb-2 lg:w-auto">
-              <span className="lg:hidden">{d.short}</span>
-              <span className="hidden lg:inline">{d.label}</span>
-            </h3>
+            <Box
+              component="h3"
+              sx={{
+                width: { xs: "48px", lg: "auto" },
+                flexShrink: 0,
+                fontSize: "0.875rem",
+                lineHeight: "1.3rem",
+                fontWeight: 500,
+                color: "text.primary",
+                mb: { lg: 1 },
+              }}
+            >
+              <Box component="span" sx={{ display: { lg: "none" } }}>
+                {d.short}
+              </Box>
+              <Box component="span" sx={{ display: { xs: "none", lg: "inline" } }}>
+                {d.label}
+              </Box>
+            </Box>
             {day.length === 0 ? (
-              <p className="text-sm text-ink-3">No clinic</p>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+                No clinic
+              </Box>
             ) : (
-              <ul className="flex flex-1 flex-wrap gap-2 lg:block lg:space-y-2">
+              <Box
+                component="ul"
+                sx={{
+                  display: { xs: "flex", lg: "block" },
+                  flex: 1,
+                  flexWrap: "wrap",
+                  gap: 1,
+                  "@media (min-width:1024px)": { "& > :not(:last-child)": { mb: 1 } },
+                }}
+              >
                 {day.map((b, i) => {
                   const length = toMinutes(hhmm(b.end_time)) - toMinutes(hhmm(b.start_time));
                   return (
-                    <li key={b.id ?? i} className="min-w-36 rounded border-l-[3px] border-scrub bg-paper px-2 py-1.5">
-                      <p className="tabular text-sm font-semibold">
+                    <Box
+                      component="li"
+                      key={b.id ?? i}
+                      sx={{
+                        minWidth: "144px",
+                        borderRadius: "4px",
+                        borderLeftWidth: "3px",
+                        borderLeftStyle: "solid",
+                        borderColor: "primary.main",
+                        bgcolor: "background.default",
+                        px: 1,
+                        py: 0.75,
+                      }}
+                    >
+                      <Box
+                        component="p"
+                        sx={{
+                          fontVariantNumeric: "tabular-nums",
+                          fontSize: "0.875rem",
+                          lineHeight: "1.3rem",
+                          fontWeight: 500,
+                        }}
+                      >
                         {hhmm(b.start_time)} to {hhmm(b.end_time)}
-                      </p>
-                      <p className="text-sm text-ink-2">{b.department.name}</p>
-                      <p className="text-xs text-ink-3 tabular">
+                      </Box>
+                      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                        {b.department.name}
+                      </Box>
+                      <Box
+                        component="p"
+                        sx={{
+                          fontSize: "0.78rem",
+                          lineHeight: "1.1rem",
+                          color: "text.muted",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
                         {b.slot_minutes}-minute slots, {Math.floor(length / b.slot_minutes)} in all
-                      </p>
-                    </li>
+                      </Box>
+                    </Box>
                   );
                 })}
-              </ul>
+              </Box>
             )}
-          </div>
+          </Box>
         );
       })}
-    </div>
+    </Box>
   );
 }
 
@@ -196,68 +269,70 @@ function makeSchema(allowed: Set<string> | null, names: Map<string, string>) {
     slot_minutes: z.string(),
     department_id: z.string(),
   });
-  return z
-    .object({ blocks: z.array(row).max(50, "A week can have at most 50 blocks.") })
-    .superRefine((v, ctx) => {
-      const issue = (i: number, field: keyof BlockRow, message: string) =>
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["blocks", i, field], message });
-      const valid: { i: number; weekday: number; start: number; end: number }[] = [];
-      v.blocks.forEach((b, i) => {
-        let ok = true;
-        const wd = Number(b.weekday);
-        if (!Number.isInteger(wd) || wd < 1 || wd > 7) {
-          issue(i, "weekday", "Choose a day.");
-          ok = false;
-        }
-        if (!TIME_HHMM.test(b.start_time)) {
-          issue(i, "start_time", "Use HH:MM.");
-          ok = false;
-        }
-        if (!TIME_HHMM.test(b.end_time)) {
-          issue(i, "end_time", "Use HH:MM.");
-          ok = false;
-        }
-        const slot = Number(b.slot_minutes);
-        if (!Number.isInteger(slot) || slot < 5 || slot > 240) {
-          issue(i, "slot_minutes", "5 to 240 minutes.");
-          ok = false;
-        }
-        if (!b.department_id) {
-          issue(i, "department_id", "Choose a department.");
-          ok = false;
-        } else if (allowed && !allowed.has(b.department_id)) {
+  return z.object({ blocks: z.array(row).max(50, "A week can have at most 50 blocks.") }).superRefine((v, ctx) => {
+    const issue = (i: number, field: keyof BlockRow, message: string) =>
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["blocks", i, field], message });
+    const valid: { i: number; weekday: number; start: number; end: number }[] = [];
+    v.blocks.forEach((b, i) => {
+      let ok = true;
+      const wd = Number(b.weekday);
+      if (!Number.isInteger(wd) || wd < 1 || wd > 7) {
+        issue(i, "weekday", "Choose a day.");
+        ok = false;
+      }
+      if (!TIME_HHMM.test(b.start_time)) {
+        issue(i, "start_time", "Use HH:MM.");
+        ok = false;
+      }
+      if (!TIME_HHMM.test(b.end_time)) {
+        issue(i, "end_time", "Use HH:MM.");
+        ok = false;
+      }
+      const slot = Number(b.slot_minutes);
+      if (!Number.isInteger(slot) || slot < 5 || slot > 240) {
+        issue(i, "slot_minutes", "5 to 240 minutes.");
+        ok = false;
+      }
+      if (!b.department_id) {
+        issue(i, "department_id", "Choose a department.");
+        ok = false;
+      } else if (allowed && !allowed.has(b.department_id)) {
+        issue(
+          i,
+          "department_id",
+          `${names.get(b.department_id) ?? "This department"} isn't one of the doctor's active practice departments.`,
+        );
+        ok = false;
+      }
+      if (!ok) return;
+      const start = toMinutes(b.start_time);
+      const end = toMinutes(b.end_time);
+      if (start >= end) {
+        issue(i, "end_time", "Must be after the start.");
+        return;
+      }
+      if ((end - start) % slot !== 0) {
+        issue(i, "end_time", `The length (${end - start} minutes) must be a whole number of ${slot}-minute slots.`);
+        return;
+      }
+      valid.push({ i, weekday: wd, start, end });
+    });
+    // No overlaps on the same weekday, whatever the department.
+    for (let a = 0; a < valid.length; a++) {
+      for (let b = a + 1; b < valid.length; b++) {
+        const x = valid[a];
+        const y = valid[b];
+        if (x.weekday === y.weekday && x.start < y.end && y.start < x.end) {
+          const day = WEEKDAYS[x.weekday - 1].label;
           issue(
-            i,
-            "department_id",
-            `${names.get(b.department_id) ?? "This department"} isn't one of the doctor's active practice departments.`,
+            y.i,
+            "start_time",
+            `Overlaps another ${day} block (${v.blocks[x.i].start_time} to ${v.blocks[x.i].end_time}).`,
           );
-          ok = false;
-        }
-        if (!ok) return;
-        const start = toMinutes(b.start_time);
-        const end = toMinutes(b.end_time);
-        if (start >= end) {
-          issue(i, "end_time", "Must be after the start.");
-          return;
-        }
-        if ((end - start) % slot !== 0) {
-          issue(i, "end_time", `The length (${end - start} minutes) must be a whole number of ${slot}-minute slots.`);
-          return;
-        }
-        valid.push({ i, weekday: wd, start, end });
-      });
-      // No overlaps on the same weekday, whatever the department.
-      for (let a = 0; a < valid.length; a++) {
-        for (let b = a + 1; b < valid.length; b++) {
-          const x = valid[a];
-          const y = valid[b];
-          if (x.weekday === y.weekday && x.start < y.end && y.start < x.end) {
-            const day = WEEKDAYS[x.weekday - 1].label;
-            issue(y.i, "start_time", `Overlaps another ${day} block (${v.blocks[x.i].start_time} to ${v.blocks[x.i].end_time}).`);
-          }
         }
       }
-    });
+    }
+  });
 }
 
 type WeekForm = { blocks: BlockRow[] };
@@ -350,11 +425,16 @@ function WeekEditor({
   const rootError = errors.blocks?.root?.message ?? errors.blocks?.message;
 
   return (
-    <form onSubmit={handleSubmit((v) => setPending(v))} noValidate className="space-y-4">
+    <Box
+      component="form"
+      onSubmit={handleSubmit((v) => setPending(v))}
+      noValidate
+      sx={{ "& > :not(:last-child)": { mb: 2 } }}
+    >
       {!info.practiceDepartments && (
         <Notice tone="caution">
-          The doctor&apos;s practice departments couldn&apos;t be read (it needs staff:read), so every active department is
-          offered. The server refuses blocks outside the doctor&apos;s practice departments.
+          The doctor&apos;s practice departments couldn&apos;t be read (it needs staff:read), so every active department
+          is offered. The server refuses blocks outside the doctor&apos;s practice departments.
         </Notice>
       )}
       {info.practiceDepartments && info.practiceDepartments.length === 0 && (
@@ -365,9 +445,23 @@ function WeekEditor({
       {rootError && <FormError message={rootError} />}
 
       {fields.length === 0 ? (
-        <p className="rounded-md border border-dashed border-rule-strong px-4 py-6 text-center text-sm text-ink-2">
+        <Box
+          component="p"
+          sx={{
+            borderRadius: "4px",
+            border: 1,
+            borderStyle: "dashed",
+            borderColor: "outline.strong",
+            px: 2,
+            py: 3,
+            textAlign: "center",
+            fontSize: "0.875rem",
+            lineHeight: "1.3rem",
+            color: "text.secondary",
+          }}
+        >
           No blocks. Saving an empty week clears the doctor&apos;s hours, so nobody can book them.
-        </p>
+        </Box>
       ) : (
         <Table>
           <THead>
@@ -378,7 +472,22 @@ function WeekEditor({
               <TH>Slot length (minutes)</TH>
               <TH>Department</TH>
               <TH>
-                <span className="sr-only">Remove</span>
+                <Box
+                  component="span"
+                  sx={{
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    p: 0,
+                    m: "-1px",
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                    border: 0,
+                  }}
+                >
+                  Remove
+                </Box>
               </TH>
             </tr>
           </THead>
@@ -387,9 +496,12 @@ function WeekEditor({
               const id = (k: string) => `block-${i}-${k}`;
               return (
                 <TR key={f.id}>
-                  <TD className="min-w-32">
+                  <TD sx={{ minWidth: "128px" }}>
                     <Cell label="Day" id={id("weekday")} error={blockError(i, "weekday")}>
-                      <Select {...fieldAria(id("weekday"), blockError(i, "weekday"))} {...register(`blocks.${i}.weekday`)}>
+                      <Select
+                        {...fieldAria(id("weekday"), blockError(i, "weekday"))}
+                        {...register(`blocks.${i}.weekday`)}
+                      >
                         {WEEKDAYS.map((d) => (
                           <option key={d.value} value={String(d.value)}>
                             {d.label}
@@ -398,17 +510,27 @@ function WeekEditor({
                       </Select>
                     </Cell>
                   </TD>
-                  <TD className="min-w-28">
+                  <TD sx={{ minWidth: "112px" }}>
                     <Cell label="Starts" id={id("start")} error={blockError(i, "start_time")}>
-                      <Input type="time" step={60} {...fieldAria(id("start"), blockError(i, "start_time"))} {...register(`blocks.${i}.start_time`)} />
+                      <Input
+                        type="time"
+                        step={60}
+                        {...fieldAria(id("start"), blockError(i, "start_time"))}
+                        {...register(`blocks.${i}.start_time`)}
+                      />
                     </Cell>
                   </TD>
-                  <TD className="min-w-28">
+                  <TD sx={{ minWidth: "112px" }}>
                     <Cell label="Ends" id={id("end")} error={blockError(i, "end_time")}>
-                      <Input type="time" step={60} {...fieldAria(id("end"), blockError(i, "end_time"))} {...register(`blocks.${i}.end_time`)} />
+                      <Input
+                        type="time"
+                        step={60}
+                        {...fieldAria(id("end"), blockError(i, "end_time"))}
+                        {...register(`blocks.${i}.end_time`)}
+                      />
                     </Cell>
                   </TD>
-                  <TD className="min-w-24">
+                  <TD sx={{ minWidth: "96px" }}>
                     <Cell label="Slot length in minutes" id={id("slot")} error={blockError(i, "slot_minutes")}>
                       <Input
                         type="number"
@@ -421,9 +543,12 @@ function WeekEditor({
                       />
                     </Cell>
                   </TD>
-                  <TD className="min-w-48">
+                  <TD sx={{ minWidth: "192px" }}>
                     <Cell label="Department" id={id("dept")} error={blockError(i, "department_id")}>
-                      <Select {...fieldAria(id("dept"), blockError(i, "department_id"))} {...register(`blocks.${i}.department_id`)}>
+                      <Select
+                        {...fieldAria(id("dept"), blockError(i, "department_id"))}
+                        {...register(`blocks.${i}.department_id`)}
+                      >
                         <option value="">Choose</option>
                         {options.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -436,7 +561,7 @@ function WeekEditor({
                   </TD>
                   <TD>
                     <IconButton label={`Remove block ${i + 1}`} onClick={() => remove(i)}>
-                      <Trash2 className="size-4" />
+                      <DeleteOutlineRounded sx={{ fontSize: 16 }} />
                     </IconButton>
                   </TD>
                 </TR>
@@ -446,12 +571,18 @@ function WeekEditor({
         </Table>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           <Button
-            icon={<Plus className="size-4" />}
+            icon={<AddRounded sx={{ fontSize: 16 }} />}
             onClick={() =>
-              append({ weekday: "1", start_time: "09:00", end_time: "13:00", slot_minutes: "15", department_id: firstDept })
+              append({
+                weekday: "1",
+                start_time: "09:00",
+                end_time: "13:00",
+                slot_minutes: "15",
+                department_id: firstDept,
+              })
             }
             disabled={fields.length >= 50}
           >
@@ -462,20 +593,20 @@ function WeekEditor({
               Remove all blocks
             </Button>
           )}
-        </div>
-        <div className="flex gap-2">
+        </Box>
+        <Box sx={{ display: "flex", gap: 1 }}>
           <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!isDirty}>
             Save week
           </Button>
-        </div>
-      </div>
-      <p className="text-xs text-ink-3">
-        Up to 50 blocks. Each block is a whole number of slots long and can&apos;t overlap another block that day, even in
-        another department.
-      </p>
+        </Box>
+      </Box>
+      <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+        Up to 50 blocks. Each block is a whole number of slots long and can&apos;t overlap another block that day, even
+        in another department.
+      </Box>
 
       <ConfirmDialog
         open={!!pending}
@@ -486,26 +617,45 @@ function WeekEditor({
         onConfirm={() => save(pending!)}
       >
         <p>
-          Existing bookings are not moved or cancelled. Appointments that fall outside the new hours stay booked; reschedule
-          or cancel them from the appointment if needed.
+          Existing bookings are not moved or cancelled. Appointments that fall outside the new hours stay booked;
+          reschedule or cancel them from the appointment if needed.
         </p>
         {pending && <UpcomingList query={upcoming} blocks={pending.blocks} names={names} />}
       </ConfirmDialog>
-    </form>
+    </Box>
   );
 }
 
 function Cell({ label, id, error, children }: { label: string; id: string; error?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="sr-only">
+      <Box
+        component="label"
+        htmlFor={id}
+        sx={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          p: 0,
+          m: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
         {label}
-      </label>
+      </Box>
       {children}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs text-alert" role="alert">
+        <Box
+          component="p"
+          id={`${id}-error`}
+          sx={{ mt: 0.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "error.main" }}
+          role="alert"
+        >
           {error}
-        </p>
+        </Box>
       )}
     </div>
   );
@@ -522,12 +672,21 @@ function UpcomingList({
 }) {
   const { can } = useAuth();
   if (!can("appointments:read")) {
-    return <Notice tone="caution">You can&apos;t see appointments (appointments:read), so existing bookings can&apos;t be checked here.</Notice>;
+    return (
+      <Notice tone="caution">
+        You can&apos;t see appointments (appointments:read), so existing bookings can&apos;t be checked here.
+      </Notice>
+    );
   }
   if (query.error) return <ErrorNotice error={query.error} compact onRetry={() => query.refetch()} />;
-  if (!query.data) return <LoadingBlock label="Checking upcoming bookings" className="py-4" />;
+  if (!query.data) return <LoadingBlock label="Checking upcoming bookings" sx={{ py: 2 }} />;
   const list = query.data;
-  if (list.length === 0) return <p className="text-ink">The doctor has no upcoming bookings.</p>;
+  if (list.length === 0)
+    return (
+      <Box component="p" sx={{ color: "text.primary" }}>
+        The doctor has no upcoming bookings.
+      </Box>
+    );
 
   const outside = (a: (typeof list)[number]) => {
     if (!a.start_at) return false;
@@ -545,12 +704,12 @@ function UpcomingList({
   const shown = list.slice(0, 30);
 
   return (
-    <div className="space-y-2">
-      <p className="font-semibold text-ink">
+    <Box sx={{ "& > :not(:last-child)": { mb: 1 } }}>
+      <Box component="p" sx={{ fontWeight: 500, color: "text.primary" }}>
         {list.length} upcoming booking{list.length === 1 ? "" : "s"}
         {outsideCount > 0 ? `, ${outsideCount} outside the new hours` : ", all inside the new hours"}.
-      </p>
-      <div className="max-h-64 overflow-y-auto">
+      </Box>
+      <Box sx={{ maxHeight: "256px", overflowY: "auto" }}>
         <Table>
           <THead>
             <tr>
@@ -559,7 +718,22 @@ function UpcomingList({
               <TH>Patient</TH>
               <TH>Department</TH>
               <TH>
-                <span className="sr-only">Fits</span>
+                <Box
+                  component="span"
+                  sx={{
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    p: 0,
+                    m: "-1px",
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                    border: 0,
+                  }}
+                >
+                  Fits
+                </Box>
               </TH>
             </tr>
           </THead>
@@ -567,11 +741,16 @@ function UpcomingList({
             {shown.map((a) => (
               <TR key={a.id}>
                 <TD>
-                  <Link href={`/appointments/${a.id}`} target="_blank" className="text-scrub hover:underline">
+                  <Box
+                    component={Link}
+                    href={`/appointments/${a.id}`}
+                    target="_blank"
+                    sx={{ color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+                  >
                     {formatDay(a.queue_date)}
-                  </Link>
+                  </Box>
                 </TD>
-                <TD className="tabular">{a.start_at ? wallTime(a.start_at) : "–"}</TD>
+                <TD sx={{ fontVariantNumeric: "tabular-nums" }}>{a.start_at ? wallTime(a.start_at) : "–"}</TD>
                 <TD>
                   <Ident>{a.patient.patient_number}</Ident>
                 </TD>
@@ -581,9 +760,13 @@ function UpcomingList({
             ))}
           </TBody>
         </Table>
-      </div>
-      {list.length > shown.length && <p className="text-xs text-ink-3">And {list.length - shown.length} more.</p>}
-    </div>
+      </Box>
+      {list.length > shown.length && (
+        <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+          And {list.length - shown.length} more.
+        </Box>
+      )}
+    </Box>
   );
 }
 
@@ -621,9 +804,11 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
       ) : !data ? (
         <LoadingBlock label="Loading leave" />
       ) : rows.length === 0 ? (
-        <p className="py-4 text-sm text-ink-2">{includePast ? "No leave recorded." : "No current or upcoming leave."}</p>
+        <Box component="p" sx={{ py: 2, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          {includePast ? "No leave recorded." : "No current or upcoming leave."}
+        </Box>
       ) : (
-        <div className={cn(isFetching && "opacity-70 transition-opacity")}>
+        <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           <Table>
             <THead>
               <tr>
@@ -635,7 +820,22 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
                 <TH>Recorded</TH>
                 {manage && (
                   <TH>
-                    <span className="sr-only">Actions</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
                   </TH>
                 )}
               </tr>
@@ -653,7 +853,13 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
                       <DayText day={l.end_date} />
                     </TD>
                     <TD align="right">{daysBetween(l.start_date, l.end_date) + 1}</TD>
-                    <TD>{l.reason ?? <span className="text-ink-3">–</span>}</TD>
+                    <TD>
+                      {l.reason ?? (
+                        <Box component="span" sx={{ color: "text.muted" }}>
+                          –
+                        </Box>
+                      )}
+                    </TD>
                     <TD>
                       {ended ? (
                         <StatusMark tone="muted">Over</StatusMark>
@@ -663,12 +869,12 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
                         <StatusMark tone="calm">Upcoming</StatusMark>
                       )}
                     </TD>
-                    <TD className="text-ink-2">
+                    <TD sx={{ color: "text.secondary" }}>
                       {l.created_at ? <DateTimeText iso={l.created_at} /> : null}
                       {l.created_by !== undefined && (
-                        <span className="block text-xs">
+                        <Box component="span" sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem" }}>
                           <Person person={l.created_by} />
-                        </span>
+                        </Box>
                       )}
                     </TD>
                     {manage && (
@@ -685,7 +891,7 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
               })}
             </TBody>
           </Table>
-        </div>
+        </Box>
       )}
 
       {manage && <LeaveDialog doctorId={doctorId} open={adding} onOpenChange={setAdding} />}
@@ -707,8 +913,8 @@ function LeaveSection({ doctorId }: { doctorId: string }) {
       >
         {cancelling && (
           <p>
-            Leave from {formatDay(cancelling.start_date)} to {formatDay(cancelling.end_date)} is removed and the doctor can be
-            booked on those days again, within their weekly hours.
+            Leave from {formatDay(cancelling.start_date)} to {formatDay(cancelling.end_date)} is removed and the doctor
+            can be booked on those days again, within their weekly hours.
           </p>
         )}
       </ConfirmDialog>
@@ -737,7 +943,15 @@ const leaveSchema = z
 type LeaveIn = z.input<typeof leaveSchema>;
 type LeaveOut = z.output<typeof leaveSchema>;
 
-function LeaveDialog({ doctorId, open, onOpenChange }: { doctorId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+function LeaveDialog({
+  doctorId,
+  open,
+  onOpenChange,
+}: {
+  doctorId: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const qc = useQueryClient();
   const today = useHospitalToday();
   const [topError, setTopError] = useState<unknown>(null);
@@ -818,13 +1032,20 @@ function LeaveDialog({ doctorId, open, onOpenChange }: { doctorId: string; open:
         </>
       }
     >
-      <form id="leave-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box
+        component="form"
+        id="leave-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError error={topError} />
         {clashes && (
-          <div className="space-y-2">
-            <p className="text-sm text-ink-2">
-              Open each appointment to reschedule or cancel it, then try again. They open in a new tab so this form stays here.
-            </p>
+          <Box sx={{ "& > :not(:last-child)": { mb: 1 } }}>
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              Open each appointment to reschedule or cancel it, then try again. They open in a new tab so this form
+              stays here.
+            </Box>
             <Table>
               <THead>
                 <tr>
@@ -832,7 +1053,22 @@ function LeaveDialog({ doctorId, open, onOpenChange }: { doctorId: string; open:
                   <TH>Day</TH>
                   <TH>Time</TH>
                   <TH>
-                    <span className="sr-only">Open</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Open
+                    </Box>
                   </TH>
                 </tr>
               </THead>
@@ -845,49 +1081,65 @@ function LeaveDialog({ doctorId, open, onOpenChange }: { doctorId: string; open:
                     <TD>
                       <DayText day={a.queue_date} />
                     </TD>
-                    <TD className="tabular">{a.start_at ? wallTime(a.start_at) : "Walk-in"}</TD>
+                    <TD sx={{ fontVariantNumeric: "tabular-nums" }}>{a.start_at ? wallTime(a.start_at) : "Walk-in"}</TD>
                     <TD>
-                      <Link
+                      <Box
+                        component={Link}
                         href={`/appointments/${a.id}`}
                         target="_blank"
                         rel="noopener"
-                        className="text-sm font-semibold text-scrub hover:underline"
+                        sx={{
+                          fontSize: "0.875rem",
+                          lineHeight: "1.3rem",
+                          fontWeight: 500,
+                          color: "primary.main",
+                          "&:hover": { textDecoration: "underline" },
+                        }}
                       >
                         Open appointment
-                      </Link>
+                      </Box>
                     </TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
-          </div>
+          </Box>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field label="First day" htmlFor="leave-start" error={e.start_date?.message} required>
             <DateInput {...fieldAria("leave-start", e.start_date?.message)} {...register("start_date")} />
           </Field>
           <Field label="Last day" htmlFor="leave-end" error={e.end_date?.message} required>
-            <DateInput {...fieldAria("leave-end", e.end_date?.message)} min={start || undefined} {...register("end_date")} />
+            <DateInput
+              {...fieldAria("leave-end", e.end_date?.message)}
+              min={start || undefined}
+              {...register("end_date")}
+            />
           </Field>
-          <Field label="Reason" htmlFor="leave-reason" error={e.reason?.message} hint="Like Conference or Annual leave." optional className="sm:col-span-2">
+          <Field
+            label="Reason"
+            htmlFor="leave-reason"
+            error={e.reason?.message}
+            hint="Like Conference or Annual leave."
+            optional
+            sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+          >
             <Input {...fieldAria("leave-reason", e.reason?.message, true)} maxLength={200} {...register("reason")} />
           </Field>
-        </div>
+        </Box>
         {askPast && start && start < today && (
           <Notice tone="caution" title="This leave starts in the past">
-            <p>
-              It starts on {formatDay(start)}, before today. Leave that has ended can&apos;t be cancelled later.
-            </p>
-            <div className="mt-2">
+            <p>It starts on {formatDay(start)}, before today. Leave that has ended can&apos;t be cancelled later.</p>
+            <Box sx={{ mt: 1 }}>
               <Checkbox
                 label="Yes, record leave for these past days"
                 checked={pastConfirmed === start}
                 onChange={(ev) => setPastConfirmed(ev.target.checked ? start : null)}
               />
-            </div>
+            </Box>
           </Notice>
         )}
-      </form>
+      </Box>
     </Dialog>
   );
 }

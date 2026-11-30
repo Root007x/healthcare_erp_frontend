@@ -17,9 +17,12 @@ export function DoctorSchedulePage() {
   const allowed = can("schedules:read") || myDoctorId === doctorId;
   if (!allowed) {
     return (
-      <EmptyState title="You don't have access to this page" action={<ButtonLink href="/">Go to your start page</ButtonLink>}>
-        A doctor&apos;s schedule needs the permission schedules:read, unless it&apos;s your own. Ask an administrator if you
-        need it.
+      <EmptyState
+        title="You don't have access to this page"
+        action={<ButtonLink href="/">Go to your start page</ButtonLink>}
+      >
+        A doctor&apos;s schedule needs the permission schedules:read, unless it&apos;s your own. Ask an administrator if
+        you need it.
       </EmptyState>
     );
   }

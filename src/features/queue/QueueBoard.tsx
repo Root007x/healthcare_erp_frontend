@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, UserPlus } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   AppointmentStatusMark,
@@ -30,6 +29,9 @@ import { useQueue } from "./api";
 import { NowServing } from "./NowServing";
 import { byNumber } from "./order";
 import { useQueueAnnouncer } from "./useQueueAnnouncer";
+import Box from "@mui/material/Box";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 
 const TO_ARRIVE_POLL_MS = 45_000;
 
@@ -81,8 +83,23 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
   ].filter(Boolean);
 
   return (
-    <div className="space-y-6">
-      <div ref={liveRef} aria-live="polite" aria-atomic="true" className="sr-only" />
+    <Box sx={{ "& > :not(:last-child)": { mb: 3 } }}>
+      <Box
+        ref={liveRef}
+        aria-live="polite"
+        aria-atomic="true"
+        sx={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          p: 0,
+          m: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      />
 
       {earlier.length > 0 && (
         <Notice
@@ -96,16 +113,28 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
           }
         >
           <p>The hourly job doesn&apos;t close visits left with the doctor. Complete them so the record is right.</p>
-          <ul className="mt-2 space-y-1.5">
+          <Box component="ul" sx={{ mt: 1, "& > :not(:last-child)": { mb: 0.75 } }}>
             {earlier.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Link href={`/appointments/${a.id}`} className="font-semibold text-ink hover:underline">
+              <Box
+                component="li"
+                key={a.id}
+                sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}
+              >
+                <Box
+                  component={Link}
+                  href={`/appointments/${a.id}`}
+                  sx={{ fontWeight: 500, color: "text.primary", "&:hover": { textDecoration: "underline" } }}
+                >
                   {a.patient.full_name}
-                </Link>
-                <span className="text-sm">
+                </Box>
+                <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem" }}>
                   <DayText day={a.queue_date} />
-                  {a.queue_number != null && <span className="tabular">, number {a.queue_number}</span>}
-                </span>
+                  {a.queue_number != null && (
+                    <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                      , number {a.queue_number}
+                    </Box>
+                  )}
+                </Box>
                 {canQueue && (
                   <Button
                     size="sm"
@@ -116,26 +145,38 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                     Complete visit
                   </Button>
                 )}
-              </li>
+              </Box>
             ))}
-          </ul>
+          </Box>
         </Notice>
       )}
 
       {queue.error && <ErrorNotice error={queue.error} onRetry={() => queue.refetch()} compact />}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">
+      <Box
+        sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 1.5 }}
+      >
+        <Box sx={{ minWidth: "0px" }}>
+          <Box component="p" sx={{ fontWeight: 500, color: "text.primary" }}>
             <DayText day={q.date} long />
-          </p>
-          <p className="tabular text-sm text-ink-2">{counts.join(", ")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+          </Box>
+          <Box
+            component="p"
+            sx={{
+              fontVariantNumeric: "tabular-nums",
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+            }}
+          >
+            {counts.join(", ")}
+          </Box>
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           {mode === "desk" && canManage && (
             <ButtonLink
               href={`/appointments/new?mode=walk-in&doctor=${doctorId}`}
-              icon={<UserPlus className="size-4" aria-hidden />}
+              icon={<PersonAddRounded sx={{ fontSize: 16 }} aria-hidden />}
             >
               Add walk-in
             </ButtonLink>
@@ -153,8 +194,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
               </Button>
             </WithReason>
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       <NowServing
         current={current}
@@ -168,37 +209,128 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
       />
 
       <section aria-labelledby="waiting-heading">
-        <h2 id="waiting-heading" className="mb-2 flex items-baseline gap-2 text-lg font-semibold">
-          Waiting <span className="tabular text-base font-semibold text-ink-3">{waiting.length}</span>
-        </h2>
+        <Box
+          component="h2"
+          id="waiting-heading"
+          sx={{
+            mb: 1,
+            display: "flex",
+            alignItems: "baseline",
+            gap: 1,
+            fontSize: "1.075rem",
+            lineHeight: "1.5rem",
+            fontWeight: 500,
+          }}
+        >
+          Waiting{" "}
+          <Box
+            component="span"
+            sx={{
+              fontVariantNumeric: "tabular-nums",
+              fontSize: "0.95rem",
+              lineHeight: "1.45rem",
+              fontWeight: 500,
+              color: "text.muted",
+            }}
+          >
+            {waiting.length}
+          </Box>
+        </Box>
         {waiting.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule-strong px-4 py-5 text-sm text-ink-2">
+          <Box
+            component="p"
+            sx={{
+              borderRadius: "12px",
+              border: 1,
+              borderStyle: "dashed",
+              borderColor: "outline.strong",
+              px: 2,
+              py: 2.5,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+            }}
+          >
             Nobody is waiting. Checked-in patients and walk-ins appear here in queue order.
-          </p>
+          </Box>
         ) : (
-          <ol className="divide-y divide-rule rounded-lg border border-rule bg-surface">
+          <Box
+            component="ol"
+            sx={{
+              "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+              borderRadius: "12px",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+            }}
+          >
             {waiting.map((a, i) => {
               // No wait time: the queue's appointments don't say when they checked in
               // (only GET /appointments/{id} does, one appointment per request).
               return (
-                <li
+                <Box
+                  component="li"
                   key={a.id}
                   data-appt-row={a.id}
-                  className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:px-5"
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "3.75rem minmax(0,1fr)", sm: "5.5rem minmax(0,1fr) auto" },
+                    alignItems: "center",
+                    columnGap: 2,
+                    rowGap: 1,
+                    px: { xs: 2, sm: 2.5 },
+                    py: 1.5,
+                  }}
                 >
-                  <span className="text-numeral font-extrabold tabular-nums text-ink sm:text-numeral-lg">
-                    <span className="sr-only">Queue number </span>
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: { xs: "2.25rem", sm: "3rem" },
+                      lineHeight: { xs: 1, sm: 1 },
+                      fontWeight: 800,
+                      fontVariantNumeric: "tabular-nums",
+                      color: "text.primary",
+                    }}
+                  >
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Queue number{" "}
+                    </Box>
                     {a.queue_number ?? "–"}
-                  </span>
-                  <div className="min-w-0">
+                  </Box>
+                  <Box sx={{ minWidth: "0px" }}>
                     <PatientIdentity patient={a.patient} href={`/appointments/${a.id}`} copy={false} />
-                    <p className="tabular text-sm text-ink-2">
+                    <Box
+                      component="p"
+                      sx={{
+                        fontVariantNumeric: "tabular-nums",
+                        fontSize: "0.875rem",
+                        lineHeight: "1.3rem",
+                        color: "text.secondary",
+                      }}
+                    >
                       {/* "Next" leads the booking line: beside a two-line identity it floated free. */}
-                      {i === 0 && <span className="font-semibold text-ink">Next · </span>}
+                      {i === 0 && (
+                        <Box component="span" sx={{ fontWeight: 500, color: "text.primary" }}>
+                          Next ·{" "}
+                        </Box>
+                      )}
                       {a.kind === "walk_in" || !a.start_at ? "Walk-in" : `Booked for ${formatTime(a.start_at)}`}
-                    </p>
-                  </div>
-                  <div className="col-start-2 sm:col-start-auto">
+                    </Box>
+                  </Box>
+                  <Box sx={{ gridColumnStart: { xs: 2, sm: "auto" } }}>
                     <RowActions
                       appointment={a}
                       permits={appointmentPermits(a, ctx)}
@@ -206,26 +338,53 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                       ask={ask}
                       callBlockedReason={callBlocked}
                     />
-                  </div>
-                </li>
+                  </Box>
+                </Box>
               );
             })}
-          </ol>
+          </Box>
         )}
       </section>
 
       {canRead && (
         <section aria-labelledby="arriving-heading">
-          <h2 id="arriving-heading" className="mb-2 flex items-baseline gap-2 text-lg font-semibold">
+          <Box
+            component="h2"
+            id="arriving-heading"
+            sx={{
+              mb: 1,
+              display: "flex",
+              alignItems: "baseline",
+              gap: 1,
+              fontSize: "1.075rem",
+              lineHeight: "1.5rem",
+              fontWeight: 500,
+            }}
+          >
             Booked, not arrived yet{" "}
-            {toArrive.data && <span className="tabular text-base font-semibold text-ink-3">{arriving.length}</span>}
-          </h2>
+            {toArrive.data && (
+              <Box
+                component="span"
+                sx={{
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: "0.95rem",
+                  lineHeight: "1.45rem",
+                  fontWeight: 500,
+                  color: "text.muted",
+                }}
+              >
+                {arriving.length}
+              </Box>
+            )}
+          </Box>
           {toArrive.error && !toArrive.data ? (
             <ErrorNotice error={toArrive.error} onRetry={() => toArrive.refetch()} compact />
           ) : !toArrive.data ? (
-            <LoadingBlock label="Loading bookings" className="py-6" />
+            <LoadingBlock label="Loading bookings" sx={{ py: 3 }} />
           ) : arriving.length === 0 ? (
-            <p className="text-sm text-ink-2">Everyone booked for today has arrived or been dealt with.</p>
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              Everyone booked for today has arrived or been dealt with.
+            </Box>
           ) : (
             <Table>
               <THead>
@@ -234,7 +393,22 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                   <TH>Patient</TH>
                   <TH>Department</TH>
                   <TH>
-                    <span className="sr-only">Actions</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
                   </TH>
                 </tr>
               </THead>
@@ -243,18 +417,15 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                   .sort((x, y) => Date.parse(x.start_at ?? "") - Date.parse(y.start_at ?? ""))
                   .map((a) => (
                     <TR key={a.id} data-appt-row={a.id}>
-                      <TD className="tabular whitespace-nowrap">{formatTime(a.start_at)}</TD>
+                      <TD sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                        {formatTime(a.start_at)}
+                      </TD>
                       <TD>
                         <PatientCell a={a} />
                       </TD>
                       <TD>{a.department.name}</TD>
                       <TD>
-                        <RowActions
-                          appointment={a}
-                          permits={appointmentPermits(a, ctx)}
-                          actions={actions}
-                          ask={ask}
-                        />
+                        <RowActions appointment={a} permits={appointmentPermits(a, ctx)} actions={actions} ask={ask} />
                       </TD>
                     </TR>
                   ))}
@@ -264,40 +435,126 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
         </section>
       )}
 
-      <details className="group rounded-lg border border-rule bg-surface">
-        <summary className="flex items-center justify-between gap-3 px-4 py-3 font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">
+      <Box
+        component="details"
+        sx={{
+          borderRadius: "12px",
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          "&[open] .disclosure": { transform: "rotate(180deg)" },
+        }}
+      >
+        <Box
+          component="summary"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1.5,
+            px: { xs: 2, sm: 2.5 },
+            py: 1.5,
+            fontWeight: 500,
+            cursor: "pointer",
+            listStyle: "none",
+            "&::-webkit-details-marker": { display: "none" },
+          }}
+        >
           <span>
-            Done today <span className="tabular font-semibold text-ink-3">{done.length}</span>
+            Done today{" "}
+            <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 500, color: "text.muted" }}>
+              {done.length}
+            </Box>
           </span>
-          <ChevronDown className="size-4 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
-        </summary>
+          <ExpandMoreRounded
+            className="disclosure"
+            sx={{ fontSize: 18, color: "text.muted", transition: "transform 150ms" }}
+            aria-hidden
+          />
+        </Box>
         {done.length === 0 ? (
-          <p className="border-t border-rule px-4 py-3 text-sm text-ink-2 sm:px-5">Completed visits and no-shows appear here.</p>
+          <Box
+            component="p"
+            sx={{
+              borderTop: 1,
+              borderColor: "divider",
+              px: { xs: 2, sm: 2.5 },
+              py: 1.5,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+            }}
+          >
+            Completed visits and no-shows appear here.
+          </Box>
         ) : (
-          <ol className="divide-y divide-rule border-t border-rule">
+          <Box
+            component="ol"
+            sx={{
+              "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+              borderTop: 1,
+              borderColor: "divider",
+            }}
+          >
             {done.map((a) => (
-              <li
+              <Box
+                component="li"
                 key={a.id}
-                className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:px-5"
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "3rem minmax(0,1fr)", sm: "3rem minmax(0,1fr) auto" },
+                  alignItems: "center",
+                  columnGap: 2,
+                  rowGap: 0.5,
+                  px: { xs: 2, sm: 2.5 },
+                  py: 1.25,
+                }}
               >
-                <span className="text-xl font-bold tabular-nums text-ink-3">
-                  <span className="sr-only">Queue number </span>
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: "1.35rem",
+                    lineHeight: "1.8rem",
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    color: "text.muted",
+                  }}
+                >
+                  <Box
+                    component="span"
+                    sx={{
+                      position: "absolute",
+                      width: "1px",
+                      height: "1px",
+                      p: 0,
+                      m: "-1px",
+                      overflow: "hidden",
+                      clip: "rect(0, 0, 0, 0)",
+                      whiteSpace: "nowrap",
+                      border: 0,
+                    }}
+                  >
+                    Queue number{" "}
+                  </Box>
                   {a.queue_number ?? "–"}
-                </span>
-                <Link href={`/appointments/${a.id}`} className="min-w-0 break-words hover:underline">
+                </Box>
+                <Box
+                  component={Link}
+                  href={`/appointments/${a.id}`}
+                  sx={{ minWidth: "0px", overflowWrap: "break-word", "&:hover": { textDecoration: "underline" } }}
+                >
                   {a.patient.full_name}
-                </Link>
-                <span className="col-start-2 sm:col-start-auto">
+                </Box>
+                <Box component="span" sx={{ gridColumnStart: { xs: 2, sm: "auto" } }}>
                   <AppointmentStatusMark status={a.status} />
-                </span>
-              </li>
+                </Box>
+              </Box>
             ))}
-          </ol>
+          </Box>
         )}
-      </details>
+      </Box>
 
       {dialogs}
-    </div>
+    </Box>
   );
 }
-

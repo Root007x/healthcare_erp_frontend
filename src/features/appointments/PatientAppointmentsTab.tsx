@@ -24,6 +24,7 @@ import { useAppointments } from "./api";
 import { RowActions, useAppointmentDialogs } from "./actions";
 import { appointmentPermits, useActionContext } from "./permits";
 import { useAppointmentAction } from "./useAppointmentAction";
+import Box from "@mui/material/Box";
 
 const LIMIT = 20;
 
@@ -57,8 +58,8 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
   }
 
   return (
-    <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact className="mb-3" />}
+    <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact sx={{ mb: 1.5 }} />}
       <Table>
         <THead>
           <tr>
@@ -68,7 +69,22 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
             <TH>Department</TH>
             <TH>Status</TH>
             <TH>
-              <span className="sr-only">Actions</span>
+              <Box
+                component="span"
+                sx={{
+                  position: "absolute",
+                  width: "1px",
+                  height: "1px",
+                  p: 0,
+                  m: "-1px",
+                  overflow: "hidden",
+                  clip: "rect(0, 0, 0, 0)",
+                  whiteSpace: "nowrap",
+                  border: 0,
+                }}
+              >
+                Actions
+              </Box>
             </TH>
           </tr>
         </THead>
@@ -79,14 +95,32 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
               data-appt-row={a.id}
               onClick={() => router.push(`/appointments/${a.id}`)}
               muted={a.status === "cancelled"}
-              className={a.status === "in_consultation" ? "bg-marker-soft hover:bg-marker-soft [&_.border-control]:border-ink-3" : undefined}
+              sx={
+                a.status === "in_consultation"
+                  ? {
+                      bgcolor: "marker.container",
+                      "&.MuiTableRow-hover:hover": { bgcolor: "marker.container" },
+                      "& .MuiOutlinedInput-notchedOutline, & .MuiButton-outlined": { borderColor: "text.muted" },
+                    }
+                  : undefined
+              }
             >
               <TD>
                 <DayText day={a.queue_date} />
               </TD>
-              <TD className="tabular whitespace-nowrap">
-                {a.start_at ? formatTime(a.start_at) : <span className="text-ink-2">{appointmentKindLabel[a.kind]}</span>}
-                {a.queue_number != null && <span className="ml-2 text-xs text-ink-3">No. {a.queue_number}</span>}
+              <TD sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                {a.start_at ? (
+                  formatTime(a.start_at)
+                ) : (
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {appointmentKindLabel[a.kind]}
+                  </Box>
+                )}
+                {a.queue_number != null && (
+                  <Box component="span" sx={{ ml: 1, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+                    No. {a.queue_number}
+                  </Box>
+                )}
               </TD>
               <TD>{a.doctor.full_name}</TD>
               <TD>{a.department.name}</TD>
@@ -102,6 +136,6 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
       </Table>
       <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="appointments" />
       {dialogs}
-    </div>
+    </Box>
   );
 }

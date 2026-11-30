@@ -7,6 +7,7 @@ import { Button, ButtonLink, ErrorNotice, Ident, Notice, SearchInput, Spinner } 
 import { useDebounced } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
 import { usePatientLookup } from "./api";
+import Box from "@mui/material/Box";
 
 /** Choose the patient: search by name, number, phone or national ID. */
 export function PatientPicker({
@@ -26,24 +27,40 @@ export function PatientPicker({
 
   if (value) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="font-semibold">{value.full_name}</p>
-          <Ident className="text-sm text-ink-2">{value.patient_number}</Ident>
-        </div>
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1.5,
+          borderRadius: "4px",
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.default",
+          px: 1.5,
+          py: 1.25,
+        }}
+      >
+        <Box sx={{ minWidth: "0px" }}>
+          <Box component="p" sx={{ fontWeight: 500 }}>
+            {value.full_name}
+          </Box>
+          <Ident sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+            {value.patient_number}
+          </Ident>
+        </Box>
         {!locked && (
           <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
             Change patient
           </Button>
         )}
-      </div>
+      </Box>
     );
   }
 
   if (!can("patients:read")) {
-    return (
-      <Notice tone="caution">Finding patients needs the permission patients:read. Ask an administrator.</Notice>
-    );
+    return <Notice tone="caution">Finding patients needs the permission patients:read. Ask an administrator.</Notice>;
   }
 
   return (
@@ -55,51 +72,115 @@ export function PatientPicker({
         placeholder="Name, P-000123, phone or national ID"
         autoFocus
       />
-      <div className="mt-2" aria-live="polite">
+      <Box sx={{ mt: 1 }} aria-live="polite">
         {error ? (
           <ErrorNotice error={error} onRetry={() => refetch()} compact />
         ) : !search ? (
-          <p className="text-sm text-ink-3">Type to search. Patients must be registered before booking.</p>
+          <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+            Type to search. Patients must be registered before booking.
+          </Box>
         ) : !data ? (
-          <p className="flex items-center gap-2 text-sm text-ink-3">
-            <Spinner className="size-4" /> Searching
-          </p>
+          <Box
+            component="p"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.muted",
+            }}
+          >
+            <Spinner sx={{ width: "16px", height: "16px" }} /> Searching
+          </Box>
         ) : data.items.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 1.5,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+            }}
+          >
             <span>No patient matches “{search}”.</span>
             <Can perm="patients:manage">
               <ButtonLink href="/patients/new" size="sm">
                 Register patient
               </ButtonLink>
             </Can>
-          </div>
+          </Box>
         ) : (
-          <ul className={`divide-y divide-rule rounded-md border border-rule bg-surface ${isFetching ? "opacity-70" : ""}`}>
+          <Box
+            component="ul"
+            sx={{
+              borderRadius: "12px",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              overflow: "hidden",
+              opacity: isFetching ? 0.7 : 1,
+              "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+            }}
+          >
             {data.items.map((p) => (
               <li key={p.id}>
-                <button
+                <Box
+                  component="button"
                   type="button"
                   onClick={() => onChange({ id: p.id, patient_number: p.patient_number, full_name: p.full_name })}
-                  className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2 text-left hover:bg-paper"
+                  sx={{
+                    display: "flex",
+                    width: "100%",
+                    flexWrap: "wrap",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    columnGap: 2,
+                    rowGap: 0.25,
+                    px: 1.5,
+                    py: 1,
+                    textAlign: "left",
+                    "&:hover": { bgcolor: "background.default" },
+                  }}
                 >
-                  <span className="min-w-0">
-                    <span className="font-semibold">{p.full_name}</span>{" "}
-                    <span className="ident text-sm text-ink-2">{p.patient_number}</span>
-                  </span>
-                  <span className="tabular text-sm text-ink-3">
+                  <Box component="span" sx={{ minWidth: "0px" }}>
+                    <Box component="span" sx={{ fontWeight: 500 }}>
+                      {p.full_name}
+                    </Box>{" "}
+                    <Box
+                      component="span"
+                      sx={{ typography: "mono", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                    >
+                      {p.patient_number}
+                    </Box>
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{
+                      fontVariantNumeric: "tabular-nums",
+                      fontSize: "0.875rem",
+                      lineHeight: "1.3rem",
+                      color: "text.muted",
+                    }}
+                  >
                     {[sexLabel[p.sex], p.age != null ? `${p.age} years` : null, p.phone].filter(Boolean).join(", ")}
-                  </span>
-                </button>
+                  </Box>
+                </Box>
               </li>
             ))}
             {data.total > data.items.length && (
-              <li className="px-3 py-2 text-xs text-ink-3">
+              <Box
+                component="li"
+                sx={{ px: 1.5, py: 1, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+              >
                 {data.total - data.items.length} more. Narrow the search to find them.
-              </li>
+              </Box>
             )}
-          </ul>
+          </Box>
         )}
-      </div>
+      </Box>
     </div>
   );
 }

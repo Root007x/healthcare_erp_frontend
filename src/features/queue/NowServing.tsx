@@ -1,12 +1,13 @@
 "use client";
 
-import { FileText } from "lucide-react";
 import type { Appointment } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button, ButtonLink, PatientIdentity } from "@/components/ui";
 import { formatTime } from "@/lib/time";
 import { useAppointment } from "@/features/appointments/api";
 import type { AppointmentActions } from "@/features/appointments/useAppointmentAction";
+import Box from "@mui/material/Box";
+import DescriptionRounded from "@mui/icons-material/DescriptionRounded";
 
 /**
  * When the patient with the doctor was called in. Queue entries don't carry it; the
@@ -40,34 +41,93 @@ export function NowServing({
 }) {
   const calledAt = useCalledAt(current?.id);
   return (
-    <section aria-labelledby="now-heading" className="rounded-lg border border-rule bg-surface px-4 py-5 sm:px-6">
-      <h2 id="now-heading" tabIndex={-1} className="text-lg font-semibold text-ink">
+    <Box
+      component="section"
+      aria-labelledby="now-heading"
+      sx={{
+        borderRadius: "12px",
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        px: { xs: 2, sm: 3 },
+        py: 2.5,
+      }}
+    >
+      <Box
+        component="h2"
+        id="now-heading"
+        tabIndex={-1}
+        sx={{ fontSize: "1.075rem", lineHeight: "1.5rem", fontWeight: 500, color: "text.primary" }}
+      >
         With the doctor now
-      </h2>
+      </Box>
       {current ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <Box sx={{ mt: 1.5, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 3, rowGap: 2 }}>
           {/* Keyed by appointment so the highlighter sweeps once per newly called patient. */}
-          <p
+          <Box
+            component="p"
             key={current.id}
-            className="marker-sweep inline-block rounded-sm px-3 py-1.5 text-numeral-now font-extrabold tabular-nums text-ink sm:text-numeral-now-lg"
+            sx={{
+              display: "inline-block",
+              borderRadius: "4px",
+              px: 1.5,
+              py: 0.75,
+              typography: "numeralNow",
+              fontSize: { xs: "3.75rem", sm: "4.5rem" },
+              color: "text.primary",
+              // The one orchestrated motion: the called-in number gets its highlighter stroke.
+              backgroundImage: "linear-gradient(var(--mui-palette-marker-main), var(--mui-palette-marker-main))",
+              backgroundRepeat: "no-repeat",
+              backgroundSize: "100% 100%",
+              animation: "marker-sweep 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both",
+            }}
           >
-            <span className="sr-only">Queue number </span>
+            <Box
+              component="span"
+              sx={{
+                position: "absolute",
+                width: "1px",
+                height: "1px",
+                p: 0,
+                m: "-1px",
+                overflow: "hidden",
+                clip: "rect(0, 0, 0, 0)",
+                whiteSpace: "nowrap",
+                border: 0,
+              }}
+            >
+              Queue number{" "}
+            </Box>
             {current.queue_number ?? "–"}
-          </p>
-          <div className="min-w-0 flex-1 basis-48">
+          </Box>
+          <Box sx={{ minWidth: "0px", flex: 1, flexBasis: "192px" }}>
             <PatientIdentity patient={current.patient} size="lg" href={`/appointments/${current.id}`} copy={false} />
-            {calledAt && <p className="tabular text-sm text-ink-2">Called in at {formatTime(calledAt)}</p>}
-            {current.reason_for_visit && mode === "doctor" && (
-              <p className="mt-1 text-sm text-ink-2">{current.reason_for_visit}</p>
+            {calledAt && (
+              <Box
+                component="p"
+                sx={{
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: "0.875rem",
+                  lineHeight: "1.3rem",
+                  color: "text.secondary",
+                }}
+              >
+                Called in at {formatTime(calledAt)}
+              </Box>
             )}
-          </div>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {current.reason_for_visit && mode === "doctor" && (
+              <Box component="p" sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                {current.reason_for_visit}
+              </Box>
+            )}
+          </Box>
+          <Box sx={{ display: "flex", width: { xs: "100%", sm: "auto" }, flexWrap: "wrap", gap: 1 }}>
             {mode === "doctor" && canOpenConsultation && (
               <ButtonLink
                 href={`/appointments/${current.id}/consultation`}
                 variant="primary"
                 data-row-action=""
-                icon={<FileText className="size-4" aria-hidden />}
+                icon={<DescriptionRounded sx={{ fontSize: 16 }} aria-hidden />}
               >
                 Open consultation
               </ButtonLink>
@@ -81,14 +141,14 @@ export function NowServing({
                 Complete visit
               </Button>
             )}
-          </div>
-        </div>
+          </Box>
+        </Box>
       ) : (
-        <p className="mt-2 text-ink-2">
+        <Box component="p" sx={{ mt: 1, color: "text.secondary" }}>
           Nobody is with the doctor.
           {waitingCount > 0 ? " Call the next patient when ready." : ""}
-        </p>
+        </Box>
       )}
-    </section>
+    </Box>
   );
 }

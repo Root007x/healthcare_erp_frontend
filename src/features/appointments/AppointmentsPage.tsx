@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
 import type { AppointmentStatus } from "@/api/types";
 import { useDoctors } from "@/api/lookups";
 import { Can, useAuth } from "@/auth/AuthProvider";
@@ -35,6 +34,11 @@ import { useAppointments } from "./api";
 import { PatientCell, RowActions, useAppointmentDialogs } from "./actions";
 import { appointmentPermits, useActionContext } from "./permits";
 import { useAppointmentAction } from "./useAppointmentAction";
+import Box from "@mui/material/Box";
+import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import EventAvailableRounded from "@mui/icons-material/EventAvailableRounded";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 
 const LIMIT = 50;
 const POLL_TODAY_MS = 45_000;
@@ -84,10 +88,17 @@ function AppointmentsList() {
         title="Appointments"
         actions={
           <Can perm="appointments:manage">
-            <ButtonLink href="/appointments/new?mode=walk-in" icon={<UserPlus className="size-4" aria-hidden />}>
+            <ButtonLink
+              href="/appointments/new?mode=walk-in"
+              icon={<PersonAddRounded sx={{ fontSize: 16 }} aria-hidden />}
+            >
               Add walk-in
             </ButtonLink>
-            <ButtonLink href="/appointments/new" variant="primary" icon={<CalendarPlus className="size-4" aria-hidden />}>
+            <ButtonLink
+              href="/appointments/new"
+              variant="primary"
+              icon={<EventAvailableRounded sx={{ fontSize: 16 }} aria-hidden />}
+            >
               Book appointment
             </ButtonLink>
           </Can>
@@ -96,9 +107,9 @@ function AppointmentsList() {
 
       <Toolbar>
         <Field label="Day" htmlFor="appt-day">
-          <div className="flex items-center gap-1">
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
             <IconButton label="Previous day" onClick={() => goTo(addDays(date, -1))}>
-              <ChevronLeft className="size-4" />
+              <ChevronLeftRounded sx={{ fontSize: 16 }} />
             </IconButton>
             <DateInput
               id="appt-day"
@@ -107,20 +118,20 @@ function AppointmentsList() {
               min="1900-01-01"
               max="2999-12-31"
               onChange={(e) => e.target.value && goTo(e.target.value)}
-              className="w-auto"
+              sx={{ width: "auto" }}
             />
             <IconButton label="Next day" onClick={() => goTo(addDays(date, 1))}>
-              <ChevronRight className="size-4" />
+              <ChevronRightRounded sx={{ fontSize: 16 }} />
             </IconButton>
             {!isToday && (
               <Button variant="ghost" size="sm" onClick={() => goTo(today)}>
                 Today
               </Button>
             )}
-          </div>
+          </Box>
         </Field>
         {can("staff:read") && (
-          <Field label="Doctor" htmlFor="appt-doctor" className="w-full sm:w-60">
+          <Field label="Doctor" htmlFor="appt-doctor" sx={{ width: { xs: "100%", sm: "240px" } }}>
             <Select id="appt-doctor" value={doctorId} onChange={(e) => setDoctorId(e.target.value, { offset: null })}>
               <option value="">All doctors</option>
               {doctors.data?.map((d) => (
@@ -131,7 +142,7 @@ function AppointmentsList() {
             </Select>
           </Field>
         )}
-        <Field label="Status" htmlFor="appt-status" className="w-full sm:w-48">
+        <Field label="Status" htmlFor="appt-status" sx={{ width: { xs: "100%", sm: "192px" } }}>
           <Select id="appt-status" value={status} onChange={(e) => setStatus(e.target.value, { offset: null })}>
             <option value="">Any status</option>
             {options(appointmentStatusLabel).map((o) => (
@@ -144,16 +155,26 @@ function AppointmentsList() {
       </Toolbar>
 
       <section aria-labelledby="appt-day-heading">
-        <h2 id="appt-day-heading" tabIndex={-1} className="mb-2 text-sm font-normal text-ink-2">
+        <Box
+          component="h2"
+          id="appt-day-heading"
+          tabIndex={-1}
+          sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 400, color: "text.secondary" }}
+        >
           <DayText day={date} long />
-          {isToday && <span className="text-ink-3"> (today)</span>}
+          {isToday && (
+            <Box component="span" sx={{ color: "text.muted" }}>
+              {" "}
+              (today)
+            </Box>
+          )}
           {data && (
-            <span className="tabular">
+            <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
               {" "}
               · {data.total} {data.total === 1 ? "appointment" : "appointments"}
-            </span>
+            </Box>
           )}
-        </h2>
+        </Box>
 
         {error && !data ? (
           <ErrorNotice error={error} onRetry={() => refetch()} />
@@ -173,21 +194,51 @@ function AppointmentsList() {
             {status || doctorId ? "Try another doctor or status." : "Bookings and walk-ins for this day appear here."}
           </EmptyState>
         ) : (
-          <div className={isFetching ? "opacity-70 transition-opacity" : undefined}>
-            {error && <ErrorNotice error={error} onRetry={() => refetch()} compact className="mb-3" />}
+          <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
+            {error && <ErrorNotice error={error} onRetry={() => refetch()} compact sx={{ mb: 1.5 }} />}
             <Table label="Appointments">
               <THead>
                 <tr>
                   <TH>Time</TH>
                   <TH>
                     <span aria-hidden>No.</span>
-                    <span className="sr-only">Queue number</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Queue number
+                    </Box>
                   </TH>
                   <TH>Patient</TH>
                   <TH>Doctor</TH>
                   <TH>Status</TH>
                   <TH>
-                    <span className="sr-only">Actions</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        position: "absolute",
+                        width: "1px",
+                        height: "1px",
+                        p: 0,
+                        m: "-1px",
+                        overflow: "hidden",
+                        clip: "rect(0, 0, 0, 0)",
+                        whiteSpace: "nowrap",
+                        border: 0,
+                      }}
+                    >
+                      Actions
+                    </Box>
                   </TH>
                 </tr>
               </THead>
@@ -198,38 +249,55 @@ function AppointmentsList() {
                     data-appt-row={a.id}
                     onClick={() => router.push(`/appointments/${a.id}`)}
                     muted={a.status === "cancelled"}
-                    className={a.status === "in_consultation" ? "bg-marker-soft hover:bg-marker-soft [&_.border-control]:border-ink-3" : undefined}
+                    sx={
+                      a.status === "in_consultation"
+                        ? {
+                            bgcolor: "marker.container",
+                            "&.MuiTableRow-hover:hover": { bgcolor: "marker.container" },
+                            "& .MuiOutlinedInput-notchedOutline, & .MuiButton-outlined": { borderColor: "text.muted" },
+                          }
+                        : undefined
+                    }
                   >
-                    <TD className="tabular whitespace-nowrap">
-                      {a.start_at ? formatTime(a.start_at) : <span className="text-ink-2">Walk-in</span>}
+                    <TD sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                      {a.start_at ? (
+                        formatTime(a.start_at)
+                      ) : (
+                        <Box component="span" sx={{ color: "text.secondary" }}>
+                          Walk-in
+                        </Box>
+                      )}
                     </TD>
-                    <TD className="tabular font-bold">{a.queue_number ?? <span className="text-ink-3">–</span>}</TD>
+                    <TD sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>
+                      {a.queue_number ?? (
+                        <Box component="span" sx={{ color: "text.muted" }}>
+                          –
+                        </Box>
+                      )}
+                    </TD>
                     <TD>
                       <PatientCell a={a} />
                     </TD>
                     <TD>
-                      <span className="flex flex-col">
+                      <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
                         <span>{a.doctor.full_name}</span>
-                        <span className="text-xs text-ink-3">{a.department.name}</span>
-                      </span>
+                        <Box component="span" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+                          {a.department.name}
+                        </Box>
+                      </Box>
                     </TD>
                     <TD>
                       <AppointmentStatusMark status={a.status} />
                     </TD>
                     <TD onClick={(e) => e.stopPropagation()}>
-                      <RowActions
-                        appointment={a}
-                        permits={appointmentPermits(a, ctx)}
-                        actions={actions}
-                        ask={ask}
-                      />
+                      <RowActions appointment={a} permits={appointmentPermits(a, ctx)} actions={actions} ask={ask} />
                     </TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
             <Pagination offset={offset} limit={LIMIT} total={data.total} onChange={setOffset} noun="appointments" />
-          </div>
+          </Box>
         )}
       </section>
 

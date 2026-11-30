@@ -31,7 +31,7 @@ function DeskBoard() {
         description="Today's queue for one doctor, in queue order. It refreshes every few seconds."
         actions={
           can("staff:read") ? (
-            <Field label="Doctor" htmlFor="queue-doctor" className="w-full sm:w-72">
+            <Field label="Doctor" htmlFor="queue-doctor" sx={{ width: { xs: "100%", sm: "288px" } }}>
               <Select id="queue-doctor" value={effective} onChange={(e) => setDoctor(e.target.value)}>
                 <option value="" disabled>
                   Choose a doctor
@@ -48,9 +48,9 @@ function DeskBoard() {
         }
       />
 
-      {doctors.error && <ErrorNotice error={doctors.error} onRetry={() => doctors.refetch()} compact className="mb-4" />}
+      {doctors.error && <ErrorNotice error={doctors.error} onRetry={() => doctors.refetch()} compact sx={{ mb: 2 }} />}
       {!can("staff:read") && !effective && (
-        <Notice tone="caution" className="mb-4">
+        <Notice tone="caution" sx={{ mb: 2 }}>
           Choosing a doctor needs the permission staff:read. Ask an administrator, or open a link to a doctor&apos;s
           board.
         </Notice>
@@ -59,7 +59,9 @@ function DeskBoard() {
       {effective ? (
         <QueueBoard key={effective} doctorId={effective} mode="desk" />
       ) : (
-        <EmptyState title="Choose a doctor">Their queue for today appears here: who is with them, who is waiting, and who is still to arrive.</EmptyState>
+        <EmptyState title="Choose a doctor">
+          Their queue for today appears here: who is with them, who is waiting, and who is still to arrive.
+        </EmptyState>
       )}
     </>
   );

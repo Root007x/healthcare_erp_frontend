@@ -6,16 +6,11 @@ import { useDepartments, useDoctors, useSpecializations } from "@/api/lookups";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button, ErrorNotice, Field, LoadingBlock, Notice, SearchInput, Select } from "@/components/ui";
 import { useDebounced } from "@/lib/hooks";
-import { cn } from "@/lib/cn";
+import Box from "@mui/material/Box";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 /** Choose an active doctor, narrowing by specialization, practice department or name. */
-export function DoctorPicker({
-  value,
-  onChange,
-}: {
-  value: Doctor | null;
-  onChange: (d: Doctor | null) => void;
-}) {
+export function DoctorPicker({ value, onChange }: { value: Doctor | null; onChange: (d: Doctor | null) => void }) {
   const { can } = useAuth();
   const [draft, setDraft] = useState("");
   const search = useDebounced(draft.trim(), 300);
@@ -37,8 +32,15 @@ export function DoctorPicker({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+    <Box sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 1.5,
+          gridTemplateColumns: { sm: "repeat(3, minmax(0, 1fr))" },
+          alignItems: { sm: "flex-end" },
+        }}
+      >
         <SearchInput label="Search doctors by name" value={draft} onChange={setDraft} placeholder="Doctor's name" />
         {can("departments:read") && (
           <>
@@ -64,55 +66,104 @@ export function DoctorPicker({
             </Field>
           </>
         )}
-      </div>
+      </Box>
 
       {doctors.error ? (
         <ErrorNotice error={doctors.error} onRetry={() => doctors.refetch()} compact />
       ) : doctors.isPending ? (
-        <LoadingBlock label="Loading doctors" className="py-6" />
+        <LoadingBlock label="Loading doctors" sx={{ py: 3 }} />
       ) : doctors.data.length === 0 ? (
-        <p className="text-sm text-ink-2">No active doctor matches. Clear a filter to see more.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          No active doctor matches. Clear a filter to see more.
+        </Box>
       ) : (
-        <ul className="max-h-80 divide-y divide-rule overflow-y-auto rounded-md border border-rule bg-surface">
+        <Box
+          component="ul"
+          sx={{
+            maxHeight: "320px",
+            "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" },
+            overflowY: "auto",
+            borderRadius: "4px",
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+          }}
+        >
           {doctors.data.map((d) => (
             <li key={d.id}>
-              <button
+              <Box
+                component="button"
                 type="button"
                 onClick={() => onChange(d)}
-                className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-paper"
+                sx={{
+                  display: "flex",
+                  width: "100%",
+                  flexDirection: "column",
+                  gap: 0.25,
+                  px: 1.5,
+                  py: 1,
+                  textAlign: "left",
+                  "&:hover": { bgcolor: "background.default" },
+                }}
               >
-                <span className="font-semibold">{d.full_name}</span>
+                <Box component="span" sx={{ fontWeight: 500 }}>
+                  {d.full_name}
+                </Box>
                 <DoctorFacts doctor={d} />
-              </button>
+              </Box>
             </li>
           ))}
-        </ul>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }
 
-export function DoctorFacts({ doctor, className }: { doctor: Doctor; className?: string }) {
+export function DoctorFacts({ doctor, className, sx }: { doctor: Doctor; className?: string; sx?: SxProps<Theme> }) {
   const facts = [
     doctor.specializations.map((s) => s.name).join(", "),
     doctor.departments.map((d) => d.name).join(", "),
   ].filter(Boolean);
   if (facts.length === 0) return null;
-  return <span className={cn("text-sm text-ink-2", className)}>{facts.join(". ")}</span>;
+  return (
+    <Box
+      component="span"
+      className={className}
+      sx={[{ typography: "body2", color: "text.secondary" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+    >
+      {facts.join(". ")}
+    </Box>
+  );
 }
 
 export function DoctorSummary({ doctor, onChange }: { doctor: Doctor; onChange?: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper px-3 py-2.5">
-      <div className="flex min-w-0 flex-col">
-        <span className="font-semibold">{doctor.full_name}</span>
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1.5,
+        borderRadius: "4px",
+        border: 1,
+        borderColor: "divider",
+        bgcolor: "background.default",
+        px: 1.5,
+        py: 1.25,
+      }}
+    >
+      <Box sx={{ display: "flex", minWidth: "0px", flexDirection: "column" }}>
+        <Box component="span" sx={{ fontWeight: 500 }}>
+          {doctor.full_name}
+        </Box>
         <DoctorFacts doctor={doctor} />
-      </div>
+      </Box>
       {onChange && (
         <Button size="sm" variant="ghost" onClick={onChange}>
           Change doctor
         </Button>
       )}
-    </div>
+    </Box>
   );
 }

@@ -2,11 +2,40 @@
 
 import type { DepartmentRef, Slot } from "@/api/types";
 import { DateInput, ErrorNotice, Field, LoadingBlock, Select } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { addDays, formatTime, formatWeekdayDay } from "@/lib/time";
 import { useAvailability } from "./api";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 /** Hospital days from today through the booking limit (guide 3.3). */
+/**
+ * A day or time to pick: a Material filter chip shape (8px corners, 40px tall). The
+ * chosen one is filled primary; the rest outlined. `aria-pressed` carries the state.
+ */
+function choiceSx(chosen: boolean, minWidth?: number): SxProps<Theme> {
+  return {
+    height: 40,
+    minWidth,
+    px: 1.5,
+    borderRadius: "8px",
+    border: 1,
+    typography: "body2",
+    fontWeight: 500,
+    fontVariantNumeric: "tabular-nums",
+    transition: "background-color 150ms, border-color 150ms",
+    ...(chosen
+      ? { borderColor: "primary.main", bgcolor: "primary.main", color: "primary.contrastText" }
+      : {
+          borderColor: "outline.main",
+          bgcolor: "background.paper",
+          color: "text.primary",
+          "&:hover": { borderColor: "text.primary", bgcolor: "action.hover" },
+        }),
+    "&.Mui-focusVisible": { outline: (t) => `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+  };
+}
+
 export function DayPicker({
   value,
   onChange,
@@ -20,26 +49,15 @@ export function DayPicker({
 }) {
   const quick = Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => d <= max);
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div role="group" aria-label="Next seven days" className="flex flex-wrap gap-1.5 pb-5">
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 1.5 }}>
+      <Box role="group" aria-label="Next seven days" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, pb: 2.5 }}>
         {quick.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            aria-pressed={value === d}
-            onClick={() => onChange(d)}
-            className={cn(
-              "h-10 rounded-md border px-3 text-sm font-semibold tabular transition-colors",
-              value === d
-                ? "border-scrub bg-scrub text-white"
-                : "border-control bg-surface text-ink hover:border-ink-3",
-            )}
-          >
+          <ButtonBase key={d} aria-pressed={value === d} onClick={() => onChange(d)} sx={choiceSx(value === d)}>
             {i === 0 ? "Today" : i === 1 ? "Tomorrow" : formatWeekdayDay(d)}
-          </button>
+          </ButtonBase>
         ))}
-      </div>
-      <Field label="Or another day" htmlFor="pick-day" className="w-44">
+      </Box>
+      <Field label="Or another day" htmlFor="pick-day" sx={{ width: "176px" }}>
         <DateInput
           id="pick-day"
           min={today}
@@ -48,7 +66,7 @@ export function DayPicker({
           onChange={(e) => e.target.value && onChange(e.target.value)}
         />
       </Field>
-    </div>
+    </Box>
   );
 }
 
@@ -82,9 +100,9 @@ export function SlotPicker({
   const same = (s: Slot) => value?.start_at === s.start_at && value.department.id === s.department.id;
 
   return (
-    <div className="space-y-4">
+    <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
       {departments.length > 1 && (
-        <Field label="Department" htmlFor="slot-dept" className="max-w-xs">
+        <Field label="Department" htmlFor="slot-dept" sx={{ maxWidth: "320px" }}>
           <Select id="slot-dept" value={department} onChange={(e) => onDepartmentChange(e.target.value)}>
             <option value="">All of the doctor&apos;s departments</option>
             {departments.map((d) => (
@@ -99,40 +117,39 @@ export function SlotPicker({
       {error ? (
         <ErrorNotice error={error} onRetry={() => refetch()} compact />
       ) : isPending ? (
-        <LoadingBlock label="Finding free times" className="py-6" />
+        <LoadingBlock label="Finding free times" sx={{ py: 3 }} />
       ) : groups.size === 0 ? (
-        <p className="text-sm text-ink-2">
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
           No free times on {formatWeekdayDay(day)}. The doctor may not work that day, be on leave, or be fully booked.
           Try another day.
-        </p>
+        </Box>
       ) : (
-        <div className={cn("space-y-4", isFetching && "opacity-70 transition-opacity")}>
+        <Box sx={{ "& > :not(:last-child)": { mb: 2 }, opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
           {[...groups.values()].map((g) => (
             <fieldset key={g.department.id}>
-              <legend className="mb-2 text-sm font-semibold text-ink">{g.department.name}</legend>
-              <div className="flex flex-wrap gap-1.5">
+              <Box
+                component="legend"
+                sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+              >
+                {g.department.name}
+              </Box>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
                 {g.slots.map((s) => (
-                  <button
+                  <ButtonBase
                     key={s.start_at}
-                    type="button"
                     aria-pressed={same(s)}
                     aria-label={`${formatTime(s.start_at)} to ${formatTime(s.end_at)}, ${g.department.name}`}
                     onClick={() => onChange(s)}
-                    className={cn(
-                      "h-10 min-w-[4.5rem] rounded-md border px-3 text-sm font-semibold tabular transition-colors",
-                      same(s)
-                        ? "border-scrub bg-scrub text-white"
-                        : "border-control bg-surface text-ink hover:border-ink-3",
-                    )}
+                    sx={choiceSx(same(s), 72)}
                   >
                     {formatTime(s.start_at)}
-                  </button>
+                  </ButtonBase>
                 ))}
-              </div>
+              </Box>
             </fieldset>
           ))}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

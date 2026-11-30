@@ -3,13 +3,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { MoreHorizontal } from "lucide-react";
 import type { Appointment } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button, ConfirmDialog, Menu, MenuItem, MenuSeparator, PatientIdentity, ReasonDialog, WithReason } from "@/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  PatientIdentity,
+  ReasonDialog,
+  WithReason,
+} from "@/components/ui";
 import { formatTime, formatWeekdayDay } from "@/lib/time";
 import { completeNeedsConfirm, type Permits } from "./permits";
 import { planRowFocus, type AppointmentActions } from "./useAppointmentAction";
+import Box from "@mui/material/Box";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 
 /* ---------------------------------------------------------------- display */
 
@@ -21,16 +31,24 @@ export function describeWhen(a: Pick<Appointment, "queue_date" | "start_at" | "k
 
 export function PatientCell({ a, link = true }: { a: Appointment; link?: boolean }) {
   return (
-    <span className="flex flex-col">
+    <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
       {link ? (
-        <Link href={`/appointments/${a.id}`} className="font-semibold hover:underline">
+        <Box
+          component={Link}
+          href={`/appointments/${a.id}`}
+          sx={{ fontWeight: 500, "&:hover": { textDecoration: "underline" } }}
+        >
           {a.patient.full_name}
-        </Link>
+        </Box>
       ) : (
-        <span className="font-semibold">{a.patient.full_name}</span>
+        <Box component="span" sx={{ fontWeight: 500 }}>
+          {a.patient.full_name}
+        </Box>
       )}
-      <span className="ident text-ink-3">{a.patient.patient_number}</span>
-    </span>
+      <Box component="span" sx={{ typography: "mono", color: "text.muted" }}>
+        {a.patient.patient_number}
+      </Box>
+    </Box>
   );
 }
 
@@ -86,7 +104,9 @@ export function useAppointmentDialogs(actions: AppointmentActions) {
         onOpenChange={close}
         title={a ? `Cancel ${a.patient.full_name}'s appointment?` : "Cancel appointment"}
         description={who}
-        consequence={a ? `${describeWhen(a)}, with ${a.doctor.full_name}. The time becomes free for others.` : undefined}
+        consequence={
+          a ? `${describeWhen(a)}, with ${a.doctor.full_name}. The time becomes free for others.` : undefined
+        }
         label="Reason for cancelling"
         confirmLabel="Cancel appointment"
         returnFocusTo={returnFocusTo}
@@ -124,9 +144,7 @@ export function useAppointmentDialogs(actions: AppointmentActions) {
         description={who}
         consequence={
           a ? (
-            <p>
-              With {a.doctor.full_name}. They leave &ldquo;With the doctor&rdquo;. This can&apos;t be undone.
-            </p>
+            <p>With {a.doctor.full_name}. They leave &ldquo;With the doctor&rdquo;. This can&apos;t be undone.</p>
           ) : undefined
         }
         confirmLabel="Complete visit"
@@ -176,7 +194,25 @@ export function RowActions({
   const complete = useCompleteVisit(actions, ask);
   const moreRef = useRef<HTMLButtonElement>(null);
   const busy = actions.isBusy(a.id);
-  const who = <span className="sr-only"> {a.patient.full_name}</span>;
+  const who = (
+    <Box
+      component="span"
+      sx={{
+        position: "absolute",
+        width: "1px",
+        height: "1px",
+        p: 0,
+        m: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        whiteSpace: "nowrap",
+        border: 0,
+      }}
+    >
+      {" "}
+      {a.patient.full_name}
+    </Box>
+  );
 
   let primary: ReactNode = null;
   if (p.checkIn.show) {
@@ -225,12 +261,18 @@ export function RowActions({
   const hasMenuActions = p.reschedule.show || p.noShow.show || p.cancel.show;
 
   return (
-    <div className="flex items-center justify-end gap-1.5">
+    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.75 }}>
       {primary}
       <Menu
         trigger={
-          <Button ref={moreRef} size="sm" variant="ghost" aria-label={`More actions for ${a.patient.full_name}`} disabled={busy}>
-            <MoreHorizontal className="size-4" aria-hidden />
+          <Button
+            ref={moreRef}
+            size="sm"
+            variant="ghost"
+            aria-label={`More actions for ${a.patient.full_name}`}
+            disabled={busy}
+          >
+            <MoreHorizRounded sx={{ fontSize: 16 }} aria-hidden />
           </Button>
         }
       >
@@ -255,15 +297,22 @@ export function RowActions({
           </MenuItem>
         )}
       </Menu>
-    </div>
+    </Box>
   );
 }
 
 function MenuText({ label, reason }: { label: string; reason?: string }) {
   return (
-    <span className="flex flex-col">
+    <Box component="span" sx={{ display: "flex", flexDirection: "column" }}>
       <span>{label}</span>
-      {reason && <span className="max-w-60 text-xs text-ink-3">{reason}</span>}
-    </span>
+      {reason && (
+        <Box
+          component="span"
+          sx={{ maxWidth: "240px", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+        >
+          {reason}
+        </Box>
+      )}
+    </Box>
   );
 }

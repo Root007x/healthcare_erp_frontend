@@ -35,6 +35,7 @@ import { appointmentKeys, invalidateFrontDesk, useAppointment } from "./api";
 import { describeWhen } from "./actions";
 import { PatientPicker } from "./PatientPicker";
 import { DayPicker, SlotPicker } from "./SlotPicker";
+import Box from "@mui/material/Box";
 
 const TEXT_MAX = 500;
 
@@ -140,9 +141,22 @@ function SubmitBar({
 }) {
   const router = useRouter();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
-      <p className="min-w-0 text-sm text-ink-2">{summary}</p>
-      <div className="flex flex-wrap gap-2">
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1.5,
+        borderTop: 1,
+        borderColor: "divider",
+        pt: 2,
+      }}
+    >
+      <Box component="p" sx={{ minWidth: "0px", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+        {summary}
+      </Box>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         <Button variant="ghost" onClick={() => router.back()} disabled={busy}>
           Back
         </Button>
@@ -151,8 +165,8 @@ function SubmitBar({
             {label}
           </Button>
         </WithReason>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
@@ -160,18 +174,22 @@ function SubmitError({ error, checkHref, checkLabel }: { error: unknown; checkHr
   if (!error) return null;
   const lost = isApiError(error) && error.networkError;
   return (
-    <div className="space-y-2">
+    <Box sx={{ "& > :not(:last-child)": { mb: 1 } }}>
       <FormError error={error} />
       {lost && checkHref && (
-        <p className="text-sm text-ink-2">
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
           It may have gone through.{" "}
-          <Link href={checkHref} className="font-semibold text-scrub hover:underline">
+          <Box
+            component={Link}
+            href={checkHref}
+            sx={{ fontWeight: 500, color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+          >
             {checkLabel}
-          </Link>{" "}
+          </Box>{" "}
           before trying again.
-        </p>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -255,13 +273,13 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
           </ButtonLink>
         }
       />
-      <div className="max-w-4xl space-y-5">
+      <Box sx={{ maxWidth: "896px", "& > :not(:last-child)": { mb: 2.5 } }}>
         <Section title="Patient">
           {patient.loading ? (
-            <LoadingBlock label="Loading the patient" className="py-4" />
+            <LoadingBlock label="Loading the patient" sx={{ py: 2 }} />
           ) : (
             <>
-              {patient.presetError ? <ErrorNotice error={patient.presetError} compact className="mb-3" /> : null}
+              {patient.presetError ? <ErrorNotice error={patient.presetError} compact sx={{ mb: 1.5 }} /> : null}
               <PatientPicker value={patient.value} onChange={patient.set} />
             </>
           )}
@@ -269,7 +287,7 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
 
         <Section title="Doctor">
           {doctor.loading ? (
-            <LoadingBlock label="Loading doctors" className="py-4" />
+            <LoadingBlock label="Loading doctors" sx={{ py: 2 }} />
           ) : (
             <DoctorPicker value={doctor.value} onChange={chooseDoctor} />
           )}
@@ -277,7 +295,7 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
 
         {doctor.value && (
           <Section title="Day and time">
-            <div className="space-y-5">
+            <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
               <DayPicker value={day} onChange={chooseDay} today={today} max={max} />
               {inRange(day) ? (
                 <SlotPicker
@@ -293,11 +311,11 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
                   onChange={setSlot}
                 />
               ) : (
-                <p className="text-sm text-alert">
+                <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}>
                   Choose a day from today up to {config.bookingDaysAhead} days ahead.
-                </p>
+                </Box>
               )}
-            </div>
+            </Box>
           </Section>
         )}
 
@@ -319,14 +337,17 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
             patient.value && doctor.value && slot ? (
               <>
                 {patient.value.full_name} with {doctor.value.full_name}, {formatWeekdayDay(day)} at{" "}
-                <span className="tabular">{formatTime(slot.start_at)}</span>, {slot.department.name}
+                <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                  {formatTime(slot.start_at)}
+                </Box>
+                , {slot.department.name}
               </>
             ) : (
               missing
             )
           }
         />
-      </div>
+      </Box>
     </>
   );
 }
@@ -392,13 +413,13 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
         back={{ href: "/queue", label: "Queue board" }}
         description="The patient joins the doctor's queue for today straight away and gets the next queue number. No booking or schedule is needed."
       />
-      <div className="max-w-4xl space-y-5">
+      <Box sx={{ maxWidth: "896px", "& > :not(:last-child)": { mb: 2.5 } }}>
         <Section title="Patient">
           {patient.loading ? (
-            <LoadingBlock label="Loading the patient" className="py-4" />
+            <LoadingBlock label="Loading the patient" sx={{ py: 2 }} />
           ) : (
             <>
-              {patient.presetError ? <ErrorNotice error={patient.presetError} compact className="mb-3" /> : null}
+              {patient.presetError ? <ErrorNotice error={patient.presetError} compact sx={{ mb: 1.5 }} /> : null}
               <PatientPicker value={patient.value} onChange={patient.set} />
             </>
           )}
@@ -406,9 +427,9 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
 
         <Section title="Doctor">
           {doctor.loading ? (
-            <LoadingBlock label="Loading doctors" className="py-4" />
+            <LoadingBlock label="Loading doctors" sx={{ py: 2 }} />
           ) : (
-            <div className="space-y-4">
+            <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
               <DoctorPicker
                 value={doctor.value}
                 onChange={(d) => {
@@ -417,7 +438,7 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
                 }}
               />
               {doctor.value && departments.length > 1 && (
-                <Field label="Department" htmlFor="walkin-dept" required className="max-w-xs">
+                <Field label="Department" htmlFor="walkin-dept" required sx={{ maxWidth: "320px" }}>
                   <Select id="walkin-dept" value={department} onChange={(e) => setDepartment(e.target.value)}>
                     <option value="" disabled>
                       Choose
@@ -431,9 +452,11 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
                 </Field>
               )}
               {doctor.value && departments.length === 1 && (
-                <p className="text-sm text-ink-2">Department: {departments[0].name}</p>
+                <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                  Department: {departments[0].name}
+                </Box>
               )}
-            </div>
+            </Box>
           )}
         </Section>
 
@@ -461,7 +484,7 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
             )
           }
         />
-      </div>
+      </Box>
     </>
   );
 }
@@ -476,7 +499,10 @@ function Reschedule({ id }: { id: string }) {
   if (a.status !== "scheduled") {
     return (
       <>
-        <PageHeader title="Reschedule appointment" back={{ href: `/appointments/${a.id}`, label: "Back to the appointment" }} />
+        <PageHeader
+          title="Reschedule appointment"
+          back={{ href: `/appointments/${a.id}`, label: "Back to the appointment" }}
+        />
         <Notice
           tone="caution"
           title="This appointment can't be moved"
@@ -553,19 +579,19 @@ function RescheduleForm({ a }: { a: Appointment }) {
         back={{ href: `/appointments/${a.id}`, label: "Back to the appointment" }}
         description="Same patient and doctor, a new time. To change the doctor, cancel this one and book again."
       />
-      <div className="max-w-4xl space-y-5">
+      <Box sx={{ maxWidth: "896px", "& > :not(:last-child)": { mb: 2.5 } }}>
         <Section title="Now booked">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
             <PatientPicker value={a.patient} onChange={() => undefined} locked />
             <DoctorSummary doctor={doctorCard} />
-          </div>
-          <p className="mt-3 text-sm text-ink-2">
+          </Box>
+          <Box component="p" sx={{ mt: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
             Currently {describeWhen(a)}, {a.department.name}.
-          </p>
+          </Box>
         </Section>
 
         <Section title="New day and time">
-          <div className="space-y-5">
+          <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
             <DayPicker
               value={day}
               onChange={(d) => {
@@ -589,9 +615,11 @@ function RescheduleForm({ a }: { a: Appointment }) {
                 onChange={setSlot}
               />
             ) : (
-              <p className="text-sm text-alert">Choose a day from today up to {config.bookingDaysAhead} days ahead.</p>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}>
+                Choose a day from today up to {config.bookingDaysAhead} days ahead.
+              </Box>
             )}
-          </div>
+          </Box>
         </Section>
 
         <Section title="Note">
@@ -604,11 +632,7 @@ function RescheduleForm({ a }: { a: Appointment }) {
           />
         </Section>
 
-        <SubmitError
-          error={error}
-          checkHref={`/appointments/${a.id}`}
-          checkLabel="Check the appointment"
-        />
+        <SubmitError error={error} checkHref={`/appointments/${a.id}`} checkLabel="Check the appointment" />
         <SubmitBar
           busy={busy}
           missing={missing}
@@ -617,15 +641,18 @@ function RescheduleForm({ a }: { a: Appointment }) {
           summary={
             slot ? (
               <>
-                Move to {formatWeekdayDay(day)} at <span className="tabular">{formatTime(slot.start_at)}</span>,{" "}
-                {slot.department.name}
+                Move to {formatWeekdayDay(day)} at{" "}
+                <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                  {formatTime(slot.start_at)}
+                </Box>
+                , {slot.department.name}
               </>
             ) : (
               missing
             )
           }
         />
-      </div>
+      </Box>
     </>
   );
 }

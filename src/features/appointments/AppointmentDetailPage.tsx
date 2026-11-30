@@ -1,7 +1,6 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { CalendarClock, FileText, UserRound } from "lucide-react";
 import type { Appointment, AppointmentEvent } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -29,6 +28,10 @@ import { useAppointment } from "./api";
 import { useAppointmentDialogs, useCompleteVisit } from "./actions";
 import { appointmentPermits, useActionContext, type Permits } from "./permits";
 import { useAppointmentAction } from "./useAppointmentAction";
+import Box from "@mui/material/Box";
+import DescriptionRounded from "@mui/icons-material/DescriptionRounded";
+import PersonRounded from "@mui/icons-material/PersonRounded";
+import ScheduleRounded from "@mui/icons-material/ScheduleRounded";
 
 export function AppointmentDetailPage() {
   return (
@@ -65,17 +68,24 @@ function Detail() {
         actions={<HeaderLinks a={a} />}
       />
 
-      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact className="mb-4" />}
+      {error && <ErrorNotice error={error} onRetry={() => refetch()} compact sx={{ mb: 2 }} />}
       {staleConsultation && (
-        <Notice tone="caution" title="This visit was never completed" className="mb-4">
-          The patient is still recorded as with the doctor from <DayText day={a.queue_date} />. The hourly job doesn&apos;t
-          close these. Complete the visit so the record and the doctor&apos;s account are free.
+        <Notice tone="caution" title="This visit was never completed" sx={{ mb: 2 }}>
+          The patient is still recorded as with the doctor from <DayText day={a.queue_date} />. The hourly job
+          doesn&apos;t close these. Complete the visit so the record and the doctor&apos;s account are free.
         </Notice>
       )}
 
       <ActionBar a={a} permits={permits} />
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Box
+        sx={{
+          mt: 2.5,
+          display: "grid",
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0,3fr) minmax(0,2fr)" },
+          gap: 2.5,
+        }}
+      >
         <Section title="Visit">
           <KeyValues
             items={[
@@ -83,10 +93,10 @@ function Detail() {
               {
                 label: "Time",
                 value: a.start_at ? (
-                  <span className="tabular">
+                  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
                     {formatTime(a.start_at)}
                     {a.end_at && ` to ${formatTime(a.end_at)}`}
-                  </span>
+                  </Box>
                 ) : (
                   "Walk-in, no fixed time"
                 ),
@@ -97,16 +107,26 @@ function Detail() {
                 label: "Queue number",
                 value:
                   a.queue_number != null ? (
-                    <span className="tabular text-xl font-bold">{a.queue_number}</span>
+                    <Box
+                      component="span"
+                      sx={{
+                        fontVariantNumeric: "tabular-nums",
+                        fontSize: "1.35rem",
+                        lineHeight: "1.8rem",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {a.queue_number}
+                    </Box>
                   ) : (
-                    <span className="text-ink-3">Given at check-in</span>
+                    <Box component="span" sx={{ color: "text.muted" }}>
+                      Given at check-in
+                    </Box>
                   ),
               },
               { label: "Booked", value: <DateTimeText iso={a.created_at} /> },
               { label: "Reason for visit", value: a.reason_for_visit, wide: true },
-              ...(a.cancel_reason
-                ? [{ label: "Reason for cancelling", value: a.cancel_reason, wide: true }]
-                : []),
+              ...(a.cancel_reason ? [{ label: "Reason for cancelling", value: a.cancel_reason, wide: true }] : []),
             ]}
           />
         </Section>
@@ -114,7 +134,7 @@ function Detail() {
         <Section title="Trail" description="Oldest first.">
           <Trail events={a.events} />
         </Section>
-      </div>
+      </Box>
     </>
   );
 }
@@ -127,7 +147,11 @@ function PatientFacts({ patientId }: { patientId: string }) {
   if (!p) return null;
   const facts = [p.sex !== "unknown" ? sexLabel[p.sex] : null, ageText(p, today), p.phone].filter(Boolean);
   if (facts.length === 0) return null;
-  return <span className="tabular">{facts.join(" · ")}</span>;
+  return (
+    <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+      {facts.join(" · ")}
+    </Box>
+  );
 }
 
 function HeaderLinks({ a }: { a: Appointment }) {
@@ -138,7 +162,7 @@ function HeaderLinks({ a }: { a: Appointment }) {
   return (
     <>
       {can("patients:read") && (
-        <ButtonLink href={`/patients/${a.patient.id}`} icon={<UserRound className="size-4" aria-hidden />}>
+        <ButtonLink href={`/patients/${a.patient.id}`} icon={<PersonRounded sx={{ fontSize: 16 }} aria-hidden />}>
           Patient chart
         </ButtonLink>
       )}
@@ -146,7 +170,7 @@ function HeaderLinks({ a }: { a: Appointment }) {
         <ButtonLink
           href={`/appointments/${a.id}/consultation`}
           variant={writesIt && a.status === "in_consultation" ? "primary" : "secondary"}
-          icon={<FileText className="size-4" aria-hidden />}
+          icon={<DescriptionRounded sx={{ fontSize: 16 }} aria-hidden />}
         >
           {writesIt ? "Open consultation" : "View consultation"}
         </ButtonLink>
@@ -162,12 +186,24 @@ function ActionBar({ a, permits: p }: { a: Appointment; permits: Permits }) {
   const complete = useCompleteVisit(actions, ask);
   const busy = actions.isBusy(a.id);
   // "Open consultation" is the treating doctor's main action; completing comes after it.
-  const consultationIsPrimary = a.status === "in_consultation" && doctorId === a.doctor.id && can("consultations:write");
+  const consultationIsPrimary =
+    a.status === "in_consultation" && doctorId === a.doctor.id && can("consultations:write");
   const any = p.checkIn.show || p.call.show || p.complete.show || p.reschedule.show || p.noShow.show || p.cancel.show;
   if (!any) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-y border-rule py-3">
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 1,
+        borderTop: 1,
+        borderBottom: 1,
+        borderColor: "divider",
+        py: 1.5,
+      }}
+    >
       {p.checkIn.show && (
         <WithReason reason={p.checkIn.reason}>
           <Button
@@ -205,12 +241,15 @@ function ActionBar({ a, permits: p }: { a: Appointment; permits: Permits }) {
       {p.reschedule.show &&
         (p.reschedule.reason ? (
           <WithReason reason={p.reschedule.reason}>
-            <Button disabled icon={<CalendarClock className="size-4" aria-hidden />}>
+            <Button disabled icon={<ScheduleRounded sx={{ fontSize: 16 }} aria-hidden />}>
               Reschedule
             </Button>
           </WithReason>
         ) : (
-          <ButtonLink href={`/appointments/new?reschedule=${a.id}`} icon={<CalendarClock className="size-4" aria-hidden />}>
+          <ButtonLink
+            href={`/appointments/new?reschedule=${a.id}`}
+            icon={<ScheduleRounded sx={{ fontSize: 16 }} aria-hidden />}
+          >
             Reschedule
           </ButtonLink>
         ))}
@@ -231,34 +270,61 @@ function ActionBar({ a, permits: p }: { a: Appointment; permits: Permits }) {
         </Button>
       )}
       {dialogs}
-    </div>
+    </Box>
   );
 }
 
 function Trail({ events }: { events: AppointmentEvent[] }) {
-  if (events.length === 0) return <p className="text-sm text-ink-3">Nothing recorded yet.</p>;
+  if (events.length === 0)
+    return (
+      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+        Nothing recorded yet.
+      </Box>
+    );
   const sorted = [...events].sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
   return (
-    <ol className="divide-y divide-rule">
+    <Box component="ol" sx={{ "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" } }}>
       {sorted.map((e, i) => (
-        <li key={`${e.event}-${e.at}-${i}`} className="py-2.5 first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="font-semibold">{appointmentEventLabel[e.event] ?? e.event}</span>
+        <Box
+          component="li"
+          key={`${e.event}-${e.at}-${i}`}
+          sx={{ py: 1.25, "&:first-of-type": { pt: 0 }, "&:last-of-type": { pb: 0 } }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              columnGap: 1.5,
+            }}
+          >
+            <Box component="span" sx={{ fontWeight: 500 }}>
+              {appointmentEventLabel[e.event] ?? e.event}
+            </Box>
             <DateTimeText iso={e.at} />
-          </div>
-          <p className="text-sm text-ink-2">
+          </Box>
+          <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
             By <Person person={e.actor} />
-          </p>
+          </Box>
           {e.event === "rescheduled" && (e.from_start_at || e.to_start_at) && (
-            <p className="text-sm text-ink-2">
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
               {e.from_start_at && <>From {formatDateTime(e.from_start_at)}</>}
               {e.from_start_at && e.to_start_at && " "}
-              {e.to_start_at && <>{e.from_start_at ? "to" : "To"} {formatDateTime(e.to_start_at)}</>}
-            </p>
+              {e.to_start_at && (
+                <>
+                  {e.from_start_at ? "to" : "To"} {formatDateTime(e.to_start_at)}
+                </>
+              )}
+            </Box>
           )}
-          {e.note && <p className="mt-0.5 text-sm text-ink">{e.note}</p>}
-        </li>
+          {e.note && (
+            <Box component="p" sx={{ mt: 0.25, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.primary" }}>
+              {e.note}
+            </Box>
+          )}
+        </Box>
       ))}
-    </ol>
+    </Box>
   );
 }
