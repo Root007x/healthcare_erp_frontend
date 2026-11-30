@@ -1,12 +1,13 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
 import type { HistoryEntry, Severity } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { ErrorNotice } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { severityLabel } from "@/lib/labels";
 import { isForbidden, usePatientHistory } from "./api";
+import Box from "@mui/material/Box";
+import { alpha, type SxProps, type Theme } from "@mui/material/styles";
+import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
 
 const severityRank: Record<Severity, number> = {
   life_threatening: 0,
@@ -37,13 +38,27 @@ function useActiveAllergies(patientId: string) {
 function AllergyList({ allergies }: { allergies: HistoryEntry[] }) {
   return (
     <>
-      <span className="font-semibold text-alert">Allergies: </span>
+      <Box component="span" sx={{ fontWeight: 500, color: "error.main" }}>
+        Allergies:{" "}
+      </Box>
       {allergies.map((a, i) => (
         <span key={a.id}>
-          <span className={cn("font-semibold", (a.current.severity === "severe" || a.current.severity === "life_threatening") && "text-alert")}>
+          <Box
+            component="span"
+            sx={{
+              fontWeight: 500,
+              color:
+                a.current.severity === "severe" || a.current.severity === "life_threatening" ? "error.main" : undefined,
+            }}
+          >
             {a.current.title}
-          </span>
-          {a.current.severity && <span className="text-ink-2"> ({severityLabel[a.current.severity].toLowerCase()})</span>}
+          </Box>
+          {a.current.severity && (
+            <Box component="span" sx={{ color: "text.secondary" }}>
+              {" "}
+              ({severityLabel[a.current.severity].toLowerCase()})
+            </Box>
+          )}
           {i < allergies.length - 1 && ", "}
         </span>
       ))}
@@ -56,40 +71,48 @@ function AllergyList({ allergies }: { allergies: HistoryEntry[] }) {
  * tab's allergy filter. Renders nothing while loading or when the user may not read
  * medical history (403).
  */
-export function AllergyBanner({ patientId, className }: { patientId: string; className?: string }) {
+export function AllergyBanner({ patientId, sx = { mt: 2 } }: { patientId: string; sx?: SxProps<Theme> }) {
   const { shown, error, refetch, allergies, noneText } = useActiveAllergies(patientId);
 
   if (!shown) return null;
   if (error) {
-    return (
-      <ErrorNotice
-        compact
-        className={className ?? "mt-4"}
-        error={error}
-        onRetry={() => refetch()}
-      />
-    );
+    return <ErrorNotice compact sx={sx} error={error} onRetry={() => refetch()} />;
   }
   if (!allergies) return null;
 
   if (allergies.length === 0) {
-    return <p className={cn("text-sm text-ink-3", className ?? "mt-4")}>{noneText}</p>;
+    return (
+      <Box component="p" sx={[{ typography: "body2", color: "text.muted" }, ...(Array.isArray(sx) ? sx : [sx])]}>
+        {noneText}
+      </Box>
+    );
   }
 
   return (
-    <div
+    <Box
       role="note"
       aria-label="Allergies"
-      className={cn(
-        "flex items-start gap-2.5 rounded-md border border-alert/40 bg-alert-soft px-4 py-2.5 text-ink",
-        className ?? "mt-4",
-      )}
+      sx={[
+        {
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 1.25,
+          borderRadius: "12px",
+          border: 1,
+          borderColor: (t) => alpha(t.palette.error.main, 0.4),
+          bgcolor: "error.container",
+          px: 2,
+          py: 1.25,
+          color: "text.primary",
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alert" aria-hidden />
-      <p className="min-w-0">
+      <WarningAmberRounded sx={{ mt: 0.25, fontSize: 16, flexShrink: 0, color: "error.main" }} aria-hidden />
+      <Box component="p" sx={{ minWidth: "0px" }}>
         <AllergyList allergies={allergies} />
-      </p>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
@@ -102,21 +125,45 @@ export function AllergyBanner({ patientId, className }: { patientId: string; cla
 export function AllergyLine({ patientId, patientName }: { patientId: string; patientName: string }) {
   const { shown, error, allergies, noneText } = useActiveAllergies(patientId);
   return (
-    <span className="text-ink">
-      <span className="font-semibold">{patientName}</span>
+    <Box component="span" sx={{ color: "text.primary" }}>
+      <Box component="span" sx={{ fontWeight: 500 }}>
+        {patientName}
+      </Box>
       {shown && (error || allergies) && (
         <>
-          <span aria-hidden className="text-ink-3"> · </span>
-          <span className="sr-only">, </span>
+          <Box component="span" aria-hidden sx={{ color: "text.muted" }}>
+            {" "}
+            ·{" "}
+          </Box>
+          <Box
+            component="span"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            ,{" "}
+          </Box>
           {error ? (
-            <span className="text-alert">Allergies couldn&apos;t be loaded</span>
+            <Box component="span" sx={{ color: "error.main" }}>
+              Allergies couldn&apos;t be loaded
+            </Box>
           ) : allergies && allergies.length > 0 ? (
             <AllergyList allergies={allergies} />
           ) : (
-            <span className="text-ink-3">{noneText}</span>
+            <Box component="span" sx={{ color: "text.muted" }}>
+              {noneText}
+            </Box>
           )}
         </>
       )}
-    </span>
+    </Box>
   );
 }

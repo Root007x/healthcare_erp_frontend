@@ -6,6 +6,7 @@ import { Button, Combobox } from "@/components/ui";
 import { useDebounced } from "@/lib/hooks";
 import { medicineLabel } from "@/lib/medicine";
 import { useMedicineSearch } from "./api";
+import Box from "@mui/material/Box";
 
 /**
  * Search-and-choose over `GET /medicines?search=` (active medicines only, guide 3.8).
@@ -44,24 +45,66 @@ export function MedicinePicker({
   const errorId = `${id}-error`;
 
   const errorLine = error && (
-    <p id={errorId} className="mt-1 text-sm text-alert">
+    <Box component="p" id={errorId} sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}>
       {error}
-    </p>
+    </Box>
   );
 
   if (chosen) {
     return (
       <div>
-        <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
+        <Box
+          component="p"
+          sx={{ mb: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+          aria-hidden
+        >
           Medicine
-        </p>
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-control bg-paper py-1.5 pl-3 pr-1">
+        </Box>
+        <Box
+          sx={{
+            display: "flex",
+            minHeight: "40px",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 1.5,
+            rowGap: 0.5,
+            borderRadius: "4px",
+            border: 1,
+            borderColor: "outline.main",
+            bgcolor: "background.default",
+            py: 0.75,
+            pl: 1.5,
+            pr: 0.5,
+          }}
+        >
           {/* Never truncated: the strength is part of what was chosen. */}
-          <p id={id} className="min-w-0 break-words">
-            <span className="sr-only">Medicine {n}: </span>
-            <span className="font-semibold">{chosen.label || "Chosen medicine"}</span>
-            {chosen.generic && <span className="ml-2 text-sm text-ink-2">{chosen.generic}</span>}
-          </p>
+          <Box component="p" id={id} sx={{ minWidth: "0px", overflowWrap: "break-word" }}>
+            <Box
+              component="span"
+              sx={{
+                position: "absolute",
+                width: "1px",
+                height: "1px",
+                p: 0,
+                m: "-1px",
+                overflow: "hidden",
+                clip: "rect(0, 0, 0, 0)",
+                whiteSpace: "nowrap",
+                border: 0,
+              }}
+            >
+              Medicine {n}:{" "}
+            </Box>
+            <Box component="span" sx={{ fontWeight: 500 }}>
+              {chosen.label || "Chosen medicine"}
+            </Box>
+            {chosen.generic && (
+              <Box component="span" sx={{ ml: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                {chosen.generic}
+              </Box>
+            )}
+          </Box>
           <Button
             ref={fieldRef}
             size="sm"
@@ -72,9 +115,26 @@ export function MedicinePicker({
               setTimeout(() => inputRef.current?.focus(), 0);
             }}
           >
-            Change medicine<span className="sr-only"> {n}</span>
+            Change medicine
+            <Box
+              component="span"
+              sx={{
+                position: "absolute",
+                width: "1px",
+                height: "1px",
+                p: 0,
+                m: "-1px",
+                overflow: "hidden",
+                clip: "rect(0, 0, 0, 0)",
+                whiteSpace: "nowrap",
+                border: 0,
+              }}
+            >
+              {" "}
+              {n}
+            </Box>
           </Button>
-        </div>
+        </Box>
         {errorLine}
       </div>
     );
@@ -101,10 +161,19 @@ export function MedicinePicker({
           onChoose(m);
         }}
         renderItem={(m) => (
-          <span className="block text-sm">
-            <span className="font-semibold">{medicineLabel(m)}</span>
-            {m.generic_name && <span className="block text-sm text-ink-2">{m.generic_name}</span>}
-          </span>
+          <Box component="span" sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem" }}>
+            <Box component="span" sx={{ fontWeight: 500 }}>
+              {medicineLabel(m)}
+            </Box>
+            {m.generic_name && (
+              <Box
+                component="span"
+                sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+              >
+                {m.generic_name}
+              </Box>
+            )}
+          </Box>
         )}
         inputRef={(el) => {
           inputRef.current = el;

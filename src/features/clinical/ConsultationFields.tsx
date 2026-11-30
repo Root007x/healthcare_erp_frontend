@@ -2,12 +2,14 @@
 
 import { useRef } from "react";
 import type { useFieldArray, UseFormReturn } from "react-hook-form";
-import { Plus, Trash2 } from "lucide-react";
 import type { ConsultationContent } from "@/api/types";
 import { Button, DateInput, Field, IconButton, Input, Select, Textarea, fieldAria } from "@/components/ui";
 import { diagnosisKindLabel, options } from "@/lib/labels";
 import { addDays, formatDay } from "@/lib/time";
 import { MAX_DIAGNOSES, type FormValues } from "./consultationForm";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 
 export type ConsultationForm = UseFormReturn<FormValues, unknown, ConsultationContent>;
 export type DiagnosesArray = ReturnType<typeof useFieldArray<FormValues, "diagnoses">>;
@@ -47,7 +49,12 @@ export function ContentFields({
       </Field>
 
       <Field label="Symptoms" htmlFor="cc-symptoms" error={e.symptoms?.message} optional>
-        <Textarea {...fieldAria("cc-symptoms", e.symptoms?.message)} {...register("symptoms")} rows={4} maxLength={4000} />
+        <Textarea
+          {...fieldAria("cc-symptoms", e.symptoms?.message)}
+          {...register("symptoms")}
+          rows={4}
+          maxLength={4000}
+        />
       </Field>
 
       <Field label="Examination" htmlFor="cc-examination" error={e.examination?.message} optional>
@@ -70,7 +77,7 @@ export function ContentFields({
         />
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "12rem minmax(0,1fr)" } }}>
         <Field
           label="Follow-up date"
           htmlFor="cc-follow_up_date"
@@ -97,7 +104,7 @@ export function ContentFields({
             maxLength={1000}
           />
         </Field>
-      </div>
+      </Box>
     </>
   );
 }
@@ -143,36 +150,81 @@ function DiagnosisRows({
   };
 
   return (
-    <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-ink">Diagnoses</legend>
-      <p className="mt-0.5 text-xs text-ink-3">At most one primary. Signing needs at least one; a provisional one will do.</p>
+    <Box component="fieldset" sx={{ minWidth: "0px" }}>
+      <Box
+        component="legend"
+        sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+      >
+        Diagnoses
+      </Box>
+      <Box component="p" sx={{ mt: 0.25, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+        At most one primary. Signing needs at least one; a provisional one will do.
+      </Box>
       {dxRootError && (
-        <p className="mt-1 text-sm text-alert" role="alert">
+        <Box
+          component="p"
+          sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }}
+          role="alert"
+        >
           {dxRootError}
-        </p>
+        </Box>
       )}
       {dx.fields.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-3">No diagnosis yet.</p>
+        <Box component="p" sx={{ mt: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          No diagnosis yet.
+        </Box>
       ) : (
-        <ol className="mt-2 space-y-2 @container">
+        <Box component="ol" sx={{ mt: 1, containerType: "inline-size", "& > :not(:last-child)": { mb: 1 } }}>
           {dx.fields.map((f, i) => {
             const de = e.diagnoses?.[i];
             const n = i + 1;
             return (
-              <li
+              <Box
+                component="li"
                 key={f.id}
-                className="grid items-start gap-3 rounded-md border border-rule p-3 @sm:grid-cols-[9.5rem_8.5rem_auto] @3xl:grid-cols-[minmax(0,1fr)_9.5rem_8.5rem_auto]"
+                sx={{
+                  display: "grid",
+                  alignItems: "start",
+                  gap: 1.5,
+                  borderRadius: "12px",
+                  border: 1,
+                  borderColor: "divider",
+                  p: 1.5,
+                  // Container widths, not the window's: the form sits in a column.
+                  "@container (min-width: 384px)": { gridTemplateColumns: "9.5rem 8.5rem auto" },
+                  "@container (min-width: 768px)": { gridTemplateColumns: "minmax(0, 1fr) 9.5rem 8.5rem auto" },
+                }}
               >
                 <Field
                   label={
                     <>
-                      Description<span className="sr-only"> of diagnosis {n}</span>
+                      Description
+                      <Box
+                        component="span"
+                        sx={{
+                          position: "absolute",
+                          width: "1px",
+                          height: "1px",
+                          p: 0,
+                          m: "-1px",
+                          overflow: "hidden",
+                          clip: "rect(0, 0, 0, 0)",
+                          whiteSpace: "nowrap",
+                          border: 0,
+                        }}
+                      >
+                        {" "}
+                        of diagnosis {n}
+                      </Box>
                     </>
                   }
                   htmlFor={`dx-${i}-description`}
                   error={de?.description?.message}
                   required
-                  className="@sm:col-span-full @3xl:col-span-1"
+                  sx={{
+                    "@container (min-width: 384px)": { gridColumn: "1 / -1" },
+                    "@container (min-width: 768px)": { gridColumn: "span 1 / span 1" },
+                  }}
                 >
                   <Input
                     {...fieldAria(`dx-${i}-description`, de?.description?.message)}
@@ -184,7 +236,24 @@ function DiagnosisRows({
                 <Field
                   label={
                     <>
-                      Kind<span className="sr-only"> of diagnosis {n}</span>
+                      Kind
+                      <Box
+                        component="span"
+                        sx={{
+                          position: "absolute",
+                          width: "1px",
+                          height: "1px",
+                          p: 0,
+                          m: "-1px",
+                          overflow: "hidden",
+                          clip: "rect(0, 0, 0, 0)",
+                          whiteSpace: "nowrap",
+                          border: 0,
+                        }}
+                      >
+                        {" "}
+                        of diagnosis {n}
+                      </Box>
                     </>
                   }
                   htmlFor={`dx-${i}-kind`}
@@ -201,7 +270,24 @@ function DiagnosisRows({
                 <Field
                   label={
                     <>
-                      ICD-10<span className="sr-only"> code of diagnosis {n}</span>
+                      ICD-10
+                      <Box
+                        component="span"
+                        sx={{
+                          position: "absolute",
+                          width: "1px",
+                          height: "1px",
+                          p: 0,
+                          m: "-1px",
+                          overflow: "hidden",
+                          clip: "rect(0, 0, 0, 0)",
+                          whiteSpace: "nowrap",
+                          border: 0,
+                        }}
+                      >
+                        {" "}
+                        code of diagnosis {n}
+                      </Box>
                     </>
                   }
                   htmlFor={`dx-${i}-icd`}
@@ -212,7 +298,7 @@ function DiagnosisRows({
                   <Input
                     {...fieldAria(`dx-${i}-icd`, de?.icd10_code?.message, true)}
                     {...register(`diagnoses.${i}.icd10_code`)}
-                    className="font-mono uppercase"
+                    sx={{ fontFamily: "var(--mui-font-mono, 'Roboto Mono', monospace)", textTransform: "uppercase" }}
                     maxLength={8}
                     autoComplete="off"
                     spellCheck={false}
@@ -221,25 +307,29 @@ function DiagnosisRows({
                 <IconButton
                   label={`Remove diagnosis ${n}`}
                   onClick={() => remove(i)}
-                  className="justify-self-end hover:text-alert @sm:mt-6"
+                  sx={{
+                    justifySelf: "end",
+                    "&:hover": { color: "error.main" },
+                    "@container (min-width: 384px)": { mt: 3 },
+                  }}
                 >
-                  <Trash2 className="size-4" aria-hidden />
+                  <DeleteOutlineRounded sx={{ fontSize: 16 }} aria-hidden />
                 </IconButton>
-              </li>
+              </Box>
             );
           })}
-        </ol>
+        </Box>
       )}
       <Button
         ref={addRef}
         size="sm"
-        className="mt-2"
-        icon={<Plus className="size-4" aria-hidden />}
+        sx={{ mt: 1 }}
+        icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />}
         onClick={addDiagnosis}
         disabledReason={dx.fields.length >= MAX_DIAGNOSES ? `Up to ${MAX_DIAGNOSES} diagnoses.` : null}
       >
         Add diagnosis
       </Button>
-    </fieldset>
+    </Box>
   );
 }

@@ -45,6 +45,7 @@ import {
 import { durationText, medicineLabel } from "@/lib/medicine";
 import { useDispensingStatus } from "@/api/prescriptions";
 import { cancelPrescription, invalidatePrescriptions, isForbidden } from "./api";
+import Box from "@mui/material/Box";
 
 /* ---------------------------------------------------------- status marks */
 
@@ -76,7 +77,12 @@ const severityTone: Record<Severity, Tone> = {
   life_threatening: "alert",
 };
 export function SeverityMark({ severity }: { severity: Severity | null }) {
-  if (!severity) return <span className="text-ink-3">Not recorded</span>;
+  if (!severity)
+    return (
+      <Box component="span" sx={{ color: "text.muted" }}>
+        Not recorded
+      </Box>
+    );
   return <StatusMark tone={severityTone[severity]}>{severityLabel[severity]}</StatusMark>;
 }
 
@@ -89,7 +95,7 @@ export function DiagnosisText({ d }: { d: Diagnosis }) {
       {d.icd10_code && (
         <>
           {" "}
-          <Ident className="text-ink-2">{d.icd10_code}</Ident>
+          <Ident sx={{ color: "text.secondary" }}>{d.icd10_code}</Ident>
         </>
       )}
     </span>
@@ -97,16 +103,26 @@ export function DiagnosisText({ d }: { d: Diagnosis }) {
 }
 
 export function DiagnosisList({ diagnoses }: { diagnoses: Diagnosis[] }) {
-  if (diagnoses.length === 0) return <p className="text-sm text-ink-3">No diagnosis recorded</p>;
+  if (diagnoses.length === 0)
+    return (
+      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+        No diagnosis recorded
+      </Box>
+    );
   return (
-    <ul className="space-y-1">
+    <Box component="ul" sx={{ "& > :not(:last-child)": { mb: 0.5 } }}>
       {diagnoses.map((d, i) => (
-        <li key={i} className="flex flex-wrap items-baseline gap-x-2">
-          <span className="w-24 shrink-0 text-sm text-ink-2">{diagnosisKindLabel[d.kind]}</span>
+        <Box component="li" key={i} sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1 }}>
+          <Box
+            component="span"
+            sx={{ width: "96px", flexShrink: 0, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+          >
+            {diagnosisKindLabel[d.kind]}
+          </Box>
           <DiagnosisText d={d} />
-        </li>
+        </Box>
       ))}
-    </ul>
+    </Box>
   );
 }
 
@@ -114,14 +130,28 @@ export function DiagnosisList({ diagnoses }: { diagnoses: Diagnosis[] }) {
 
 function Block({ label, children, empty }: { label: string; children: ReactNode; empty: boolean }) {
   return (
-    <div className="border-t border-rule py-3 first:border-t-0 first:pt-0">
-      <h3 className="text-sm font-semibold text-ink-2">{label}</h3>
-      <div className="mt-1">{empty ? <span className="text-sm text-ink-3">Not recorded</span> : children}</div>
-    </div>
+    <Box sx={{ borderTop: 1, borderColor: "divider", py: 1.5, "&:first-of-type": { borderTop: 0, pt: 0 } }}>
+      <Box component="h3" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.secondary" }}>
+        {label}
+      </Box>
+      <Box sx={{ mt: 0.5 }}>
+        {empty ? (
+          <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+            Not recorded
+          </Box>
+        ) : (
+          children
+        )}
+      </Box>
+    </Box>
   );
 }
 
-const textBlock = (v: string | null) => <p className="whitespace-pre-wrap break-words">{v}</p>;
+const textBlock = (v: string | null) => (
+  <Box component="p" sx={{ whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>
+    {v}
+  </Box>
+);
 
 /** A read-only consultation version: the viewer and the history dialog. */
 export function ConsultationSnapshot({ content }: { content: ConsultationContent }) {
@@ -173,14 +203,30 @@ export function PrescriptionItemsTable({ items }: { items: PrescriptionItem[] })
         {items.map((it) => (
           <TR key={it.id}>
             <TD>
-              <span className="font-semibold">{medicineLabel(it.medicine)}</span>
-              {it.medicine.generic_name && <span className="block text-sm text-ink-2">{it.medicine.generic_name}</span>}
-              {it.instructions && <span className="block text-sm text-ink-2">{it.instructions}</span>}
+              <Box component="span" sx={{ fontWeight: 500 }}>
+                {medicineLabel(it.medicine)}
+              </Box>
+              {it.medicine.generic_name && (
+                <Box
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                >
+                  {it.medicine.generic_name}
+                </Box>
+              )}
+              {it.instructions && (
+                <Box
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                >
+                  {it.instructions}
+                </Box>
+              )}
             </TD>
             <TD>{it.dose}</TD>
             <TD>{routeLabel[it.route] ?? it.route}</TD>
-            <TD className="tabular">{it.frequency}</TD>
-            <TD className="whitespace-nowrap">{durationText(it.duration_days)}</TD>
+            <TD sx={{ fontVariantNumeric: "tabular-nums" }}>{it.frequency}</TD>
+            <TD sx={{ whiteSpace: "nowrap" }}>{durationText(it.duration_days)}</TD>
             <TD align="right">{it.quantity}</TD>
           </TR>
         ))}
@@ -208,7 +254,7 @@ export function DispensingTable({ status }: { status: DispensingStatus }) {
             <TD>{medicineLabel(it.medicine)}</TD>
             <TD align="right">{it.prescribed}</TD>
             <TD align="right">{it.dispensed}</TD>
-            <TD align="right" className={it.remaining > 0 ? "font-semibold" : "text-ink-3"}>
+            <TD align="right" sx={it.remaining > 0 ? { fontWeight: 500 } : { color: "text.muted" }}>
               {it.remaining}
             </TD>
           </TR>
@@ -222,15 +268,15 @@ function DispensingInline({ prescriptionId }: { prescriptionId: string }) {
   const { data, error } = useDispensingStatus(prescriptionId);
   if (isForbidden(error)) return null;
   if (error) return <ErrorNotice compact error={error} />;
-  if (!data) return <LoadingBlock label="Checking what was dispensed" className="py-4" />;
+  if (!data) return <LoadingBlock label="Checking what was dispensed" sx={{ py: 2 }} />;
   const any = data.lines.some((i) => i.dispensed > 0);
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-semibold text-ink">
+    <Box sx={{ "& > :not(:last-child)": { mb: 1 } }}>
+      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}>
         {any ? "Part of this prescription was already dispensed" : "Nothing has been dispensed yet"}
-      </p>
+      </Box>
       {any && <DispensingTable status={data} />}
-    </div>
+    </Box>
   );
 }
 
@@ -278,17 +324,19 @@ export function CancelPrescriptionDialog({
 /** "Issued by Dr X on ..." line, plus the cancellation if any. */
 export function PrescriptionMeta({ prescription }: { prescription: Prescription }) {
   return (
-    <div className="space-y-1 text-sm text-ink-2">
+    <Box
+      sx={{ "& > :not(:last-child)": { mb: 0.5 }, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+    >
       <p>
         Issued by <Person person={prescription.issued_by} />, <DateTimeText iso={prescription.issued_at} />
       </p>
       {prescription.cancellation && (
-        <p className="text-ink">
+        <Box component="p" sx={{ color: "text.primary" }}>
           Cancelled by <Person person={prescription.cancellation.cancelled_by} />,{" "}
           <DateTimeText iso={prescription.cancellation.cancelled_at} />: {prescription.cancellation.reason}
-        </p>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }
 

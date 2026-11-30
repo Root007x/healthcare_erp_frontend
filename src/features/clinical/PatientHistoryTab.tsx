@@ -5,7 +5,6 @@ import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { isApiError } from "@/api/client";
 import type { HistoryCategory, HistoryEntry, HistoryVersion, Severity } from "@/api/types";
@@ -51,6 +50,9 @@ import {
   type HistoryRevisionBody,
 } from "./api";
 import { HistoryStatusMark, SeverityMark } from "./shared";
+import Box from "@mui/material/Box";
+import MuiLink from "@mui/material/Link";
+import AddRounded from "@mui/icons-material/AddRounded";
 
 const CATEGORIES = Object.keys(historyCategoryLabel) as HistoryCategory[];
 const SEVERITIES = Object.keys(severityLabel) as Severity[];
@@ -83,7 +85,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
   return (
     <>
       <Toolbar>
-        <Field label="Category" htmlFor="history-category" className="w-full sm:w-56">
+        <Field label="Category" htmlFor="history-category" sx={{ width: { xs: "100%", sm: "224px" } }}>
           <Select
             id="history-category"
             value={category}
@@ -98,13 +100,18 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
           </Select>
         </Field>
         <Checkbox
-          className="pb-2.5"
+          sx={{ pb: 1.25 }}
           label="Show entries withdrawn as entered in error"
           checked={includeError}
           onChange={(e) => setIncludeError(e.target.checked)}
         />
         {canWrite && (
-          <Button variant="primary" className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+          <Button
+            variant="primary"
+            sx={{ ml: "auto" }}
+            icon={<AddRounded sx={{ fontSize: 16 }} />}
+            onClick={() => setAdding(true)}
+          >
             Add entry
           </Button>
         )}
@@ -115,14 +122,22 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
       ) : !data ? (
         <LoadingBlock label="Loading medical history" />
       ) : groups.length === 0 ? (
-        <EmptyState title={category ? `No ${historyCategoryLabel[category].toLowerCase()} entries` : "No medical history recorded"} />
+        <EmptyState
+          title={
+            category ? `No ${historyCategoryLabel[category].toLowerCase()} entries` : "No medical history recorded"
+          }
+        />
       ) : (
-        <div className="space-y-6" aria-busy={isFetching || undefined}>
+        <Box sx={{ "& > :not(:last-child)": { mb: 3 } }} aria-busy={isFetching || undefined}>
           {groups.map((g) => (
             <section key={g.category} aria-labelledby={`hist-${g.category}`}>
-              <h3 id={`hist-${g.category}`} className="mb-1 text-base font-semibold">
+              <Box
+                component="h3"
+                id={`hist-${g.category}`}
+                sx={{ mb: 0.5, fontSize: "0.95rem", lineHeight: "1.45rem", fontWeight: 500 }}
+              >
                 {historyCategoryLabel[g.category]}
-              </h3>
+              </Box>
               <Table>
                 <THead>
                   <tr>
@@ -139,19 +154,36 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                     return (
                       <TR key={e.id} muted={withdrawn}>
                         {/* Prose: keep it readable when the table scrolls on a phone. */}
-                        <TD className="min-w-56">
-                          <button
+                        <TD sx={{ minWidth: "224px" }}>
+                          <MuiLink
+                            component="button"
                             type="button"
                             onClick={() => setSelected(e.id)}
-                            className={
-                              "text-left font-semibold text-scrub underline-offset-2 hover:underline" +
-                              (withdrawn ? " line-through decoration-ink-3" : "")
-                            }
+                            underline="hover"
+                            sx={{
+                              textAlign: "left",
+                              fontWeight: 500,
+                              textUnderlineOffset: "2px",
+                              ...(withdrawn && { textDecoration: "line-through", color: "text.muted" }),
+                            }}
                           >
                             {e.current.title}
-                          </button>
+                          </MuiLink>
                           {e.current.details && (
-                            <span className="line-clamp-1 block text-sm text-ink-2">{e.current.details}</span>
+                            <Box
+                              component="span"
+                              sx={{
+                                overflow: "hidden",
+                                display: "block",
+                                WebkitBoxOrient: "vertical",
+                                WebkitLineClamp: 1,
+                                fontSize: "0.875rem",
+                                lineHeight: "1.3rem",
+                                color: "text.secondary",
+                              }}
+                            >
+                              {e.current.details}
+                            </Box>
                           )}
                         </TD>
                         <TD>
@@ -163,11 +195,14 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                         <TD>
                           <DayText day={e.current.onset_date} />
                         </TD>
-                        <TD className="text-ink-2">
+                        <TD sx={{ color: "text.secondary" }}>
                           <DateTimeText iso={e.current.recorded_at} />
-                          <span className="block text-xs text-ink-3">
+                          <Box
+                            component="span"
+                            sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}
+                          >
                             <Person person={e.current.recorded_by} />
-                          </span>
+                          </Box>
                         </TD>
                       </TR>
                     );
@@ -176,16 +211,10 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
               </Table>
             </section>
           ))}
-        </div>
+        </Box>
       )}
 
-      {adding && (
-        <AddEntryDialog
-          patientId={patientId}
-          defaultCategory={category}
-          onClose={() => setAdding(false)}
-        />
-      )}
+      {adding && <AddEntryDialog patientId={patientId} defaultCategory={category} onClose={() => setAdding(false)} />}
       {selected && <EntryDialog patientId={patientId} entryId={selected} onClose={() => setSelected(null)} />}
     </>
   );
@@ -205,9 +234,7 @@ function makeSchema(today: string, withReason: boolean) {
     category: z.enum(CATEGORIES as [HistoryCategory, ...HistoryCategory[]], { message: "Choose a category." }),
     title: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Keep it under 200 characters."),
     details: optionalText(2000),
-    severity: z
-      .string()
-      .transform((v) => (v === "" ? null : (v as Severity))),
+    severity: z.string().transform((v) => (v === "" ? null : (v as Severity))),
     status: z.enum(["active", "resolved"]),
     onset_date: z
       .string()
@@ -250,11 +277,18 @@ function HistoryFields({
     formState: { errors },
   } = form;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
       {revising ? (
         <div>
-          <p className="mb-1.5 text-sm font-semibold text-ink">Category</p>
-          <p className="flex h-10 items-center text-ink-2">{historyCategoryLabel[form.getValues("category")]}</p>
+          <Box
+            component="p"
+            sx={{ mb: 0.75, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.primary" }}
+          >
+            Category
+          </Box>
+          <Box component="p" sx={{ display: "flex", height: "40px", alignItems: "center", color: "text.secondary" }}>
+            {historyCategoryLabel[form.getValues("category")]}
+          </Box>
         </div>
       ) : (
         <Field label="Category" htmlFor="h-category" error={errors.category?.message} required>
@@ -270,11 +304,33 @@ function HistoryFields({
           </Select>
         </Field>
       )}
-      <Field label="Title" htmlFor="h-title" error={errors.title?.message} required hint="For example: Penicillin, Type 2 diabetes">
-        <Input {...fieldAria("h-title", errors.title?.message, true)} {...register("title")} maxLength={200} autoComplete="off" />
+      <Field
+        label="Title"
+        htmlFor="h-title"
+        error={errors.title?.message}
+        required
+        hint="For example: Penicillin, Type 2 diabetes"
+      >
+        <Input
+          {...fieldAria("h-title", errors.title?.message, true)}
+          {...register("title")}
+          maxLength={200}
+          autoComplete="off"
+        />
       </Field>
-      <Field label="Details" htmlFor="h-details" error={errors.details?.message} optional className="sm:col-span-2">
-        <Textarea {...fieldAria("h-details", errors.details?.message)} {...register("details")} rows={3} maxLength={2000} />
+      <Field
+        label="Details"
+        htmlFor="h-details"
+        error={errors.details?.message}
+        optional
+        sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+      >
+        <Textarea
+          {...fieldAria("h-details", errors.details?.message)}
+          {...register("details")}
+          rows={3}
+          maxLength={2000}
+        />
       </Field>
       <Field label="Severity" htmlFor="h-severity" error={errors.severity?.message} optional>
         <Select {...fieldAria("h-severity", errors.severity?.message)} {...register("severity")}>
@@ -301,13 +357,18 @@ function HistoryFields({
           htmlFor="h-reason"
           error={errors.change_reason?.message}
           required
-          className="sm:col-span-2"
+          sx={{ gridColumn: { sm: "span 2 / span 2" } }}
           hint="Kept with the version history, 3 to 500 characters."
         >
-          <Textarea {...fieldAria("h-reason", errors.change_reason?.message, true)} {...register("change_reason")} rows={2} maxLength={500} />
+          <Textarea
+            {...fieldAria("h-reason", errors.change_reason?.message, true)}
+            {...register("change_reason")}
+            rows={2}
+            maxLength={500}
+          />
         </Field>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -381,10 +442,16 @@ function AddEntryDialog({
         </>
       }
     >
-      <form id="history-add" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <Box
+        component="form"
+        id="history-add"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError message={topError} />
         <HistoryFields form={form} revising={false} today={today} />
-      </form>
+      </Box>
     </Dialog>
   );
 }
@@ -409,13 +476,13 @@ function show(field: keyof typeof FIELD_LABEL, v: HistoryVersion): string {
 
 function describeChange(prev: HistoryVersion | undefined, v: HistoryVersion): string {
   if (!prev) return "Recorded";
-  const changed = (Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[]).filter((f) => (prev[f] ?? null) !== (v[f] ?? null));
+  const changed = (Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[]).filter(
+    (f) => (prev[f] ?? null) !== (v[f] ?? null),
+  );
   if (changed.length === 0) return "No field changes";
   return changed
     .map((f) =>
-      f === "details"
-        ? "Details changed"
-        : `${FIELD_LABEL[f]} changed from ${show(f, prev)} to ${show(f, v)}`,
+      f === "details" ? "Details changed" : `${FIELD_LABEL[f]} changed from ${show(f, prev)} to ${show(f, v)}`,
     )
     .join("; ");
 }
@@ -478,14 +545,9 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
       ) : !entry || !cur ? (
         <LoadingBlock />
       ) : mode === "revise" ? (
-        <ReviseForm
-          patientId={patientId}
-          entry={entry}
-          onBusy={setBusy}
-          onDone={() => setMode("view")}
-        />
+        <ReviseForm patientId={patientId} entry={entry} onBusy={setBusy} onDone={() => setMode("view")} />
       ) : (
-        <div className="space-y-5">
+        <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
           {final && (
             <Notice tone="caution" title="Withdrawn as entered in error">
               This entry was recorded by mistake. It is kept for the record and can&rsquo;t be changed.
@@ -500,12 +562,18 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
               {
                 label: "Details",
                 wide: true,
-                value: cur.details ? <span className="whitespace-pre-wrap">{cur.details}</span> : null,
+                value: cur.details ? (
+                  <Box component="span" sx={{ whiteSpace: "pre-wrap" }}>
+                    {cur.details}
+                  </Box>
+                ) : null,
               },
             ]}
           />
           <div>
-            <h3 className="mb-1 text-base font-semibold">Versions</h3>
+            <Box component="h3" sx={{ mb: 0.5, fontSize: "0.95rem", lineHeight: "1.45rem", fontWeight: 500 }}>
+              Versions
+            </Box>
             <Table>
               <THead>
                 <tr>
@@ -517,23 +585,30 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
               <TBody>
                 {versions.map((v, i) => (
                   <TR key={v.version}>
-                    <TD className="tabular">{v.version}</TD>
+                    <TD sx={{ fontVariantNumeric: "tabular-nums" }}>{v.version}</TD>
                     <TD>
                       {describeChange(versions[i - 1], v)}
-                      {v.change_reason && <span className="block text-sm text-ink-2">Reason: {v.change_reason}</span>}
+                      {v.change_reason && (
+                        <Box
+                          component="span"
+                          sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                        >
+                          Reason: {v.change_reason}
+                        </Box>
+                      )}
                     </TD>
-                    <TD className="text-ink-2">
+                    <TD sx={{ color: "text.secondary" }}>
                       <Person person={v.recorded_by} />
-                      <span className="block text-xs">
+                      <Box component="span" sx={{ display: "block", fontSize: "0.78rem", lineHeight: "1.1rem" }}>
                         <DateTimeText iso={v.recorded_at} />
-                      </span>
+                      </Box>
                     </TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
           </div>
-        </div>
+        </Box>
       )}
 
       {entry && (
@@ -638,10 +713,11 @@ function ReviseForm({
   const baselineFinal = baseline.status === "entered_in_error";
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-      <p className="text-sm text-ink-2">
-        Only the fields you change are saved, as version {baseline.version + 1}. The previous versions stay in the history.
-      </p>
+    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+        Only the fields you change are saved, as version {baseline.version + 1}. The previous versions stay in the
+        history.
+      </Box>
       <FormError message={topError} />
       {conflict && (
         <Notice tone="caution" title={conflict}>
@@ -649,30 +725,40 @@ function ReviseForm({
             Version {baseline.version} was recorded by <Person person={baseline.recorded_by} /> at{" "}
             <DateTimeText iso={baseline.recorded_at} />. It now says:
           </p>
-          <ul className="mt-1 list-disc pl-5">
+          <Box component="ul" sx={{ mt: 0.5, listStyle: "disc", pl: 2.5 }}>
             {(["title", "severity", "status", "onset_date"] as const).map((f) => (
               <li key={f}>
                 {FIELD_LABEL[f]}: {show(f, baseline)}
               </li>
             ))}
             <li>Details: {baseline.details || "not recorded"}</li>
-          </ul>
-          <p className="mt-1">
+          </Box>
+          <Box component="p" sx={{ mt: 0.5 }}>
             {baselineFinal
               ? "It has been withdrawn as entered in error, so it can't be revised."
               : "Your edits are still in the form. Check them against this version, then save again."}
-          </p>
+          </Box>
         </Notice>
       )}
       <HistoryFields form={form} revising today={today} />
-      <div className="flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 1,
+          borderTop: 1,
+          borderColor: "divider",
+          pt: 1.5,
+        }}
+      >
         <Button variant="ghost" onClick={onDone} disabled={isSubmitting}>
           Go back without saving
         </Button>
         <Button variant="primary" type="submit" loading={isSubmitting} disabled={baselineFinal}>
           Save revision
         </Button>
-      </div>
-    </form>
+      </Box>
+    </Box>
   );
 }

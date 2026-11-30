@@ -19,6 +19,7 @@ import { ContentFields } from "./ConsultationFields";
 import { FIELD_LABEL, type ContentField } from "./consultationForm";
 import { ConsultationStatusMark, DiagnosisList } from "./shared";
 import { useConsultationDraft } from "./useConsultationDraft";
+import Box from "@mui/material/Box";
 
 /** Optional sections a signature would leave empty, named in the sign confirmation. */
 const OPTIONAL_SECTIONS: ContentField[] = ["symptoms", "examination", "assessment_plan", "follow_up_date"];
@@ -68,29 +69,62 @@ export function ConsultationEditor({
   ).map((f) => (f === "follow_up_date" ? "follow-up" : FIELD_LABEL[f].toLowerCase()));
 
   return (
-    <section aria-labelledby="consultation-editor-title" className="rounded-lg border border-rule bg-surface">
-      <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4 sm:px-5">
+    <Box
+      component="section"
+      aria-labelledby="consultation-editor-title"
+      sx={{ borderRadius: "12px", border: 1, borderColor: "divider", bgcolor: "background.paper" }}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 1,
+          px: { xs: 2, sm: 2.5 },
+          pt: 2,
+        }}
+      >
         <div>
-          <h2 id="consultation-editor-title" className="text-lg font-semibold">
+          <Box
+            component="h2"
+            id="consultation-editor-title"
+            sx={{ fontSize: "1.075rem", lineHeight: "1.5rem", fontWeight: 500 }}
+          >
             {consultationId ? "Consultation" : "Open the consultation"}
-          </h2>
+          </Box>
           {!consultationId && (
-            <p className="mt-0.5 text-sm text-ink-2">Only the chief complaint is needed to open it. Everything else can follow.</p>
+            <Box component="p" sx={{ mt: 0.25, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+              Only the chief complaint is needed to open it. Everything else can follow.
+            </Box>
           )}
         </div>
         {base && (
-          <p className="flex items-center gap-2 text-sm text-ink-2">
+          <Box
+            component="p"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+            }}
+          >
             <ConsultationStatusMark status={base.status} />
-            <span className="tabular">version {base.version}</span>
-          </p>
+            <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+              version {base.version}
+            </Box>
+          </Box>
         )}
-      </div>
+      </Box>
 
-      <form
+      <Box
+        component="form"
         onSubmit={(e) => void form.handleSubmit(d.submitValid)(e)}
         onKeyDown={preventEnterSubmit}
         noValidate
-        className="space-y-5 px-4 pb-0 pt-4 sm:px-5"
+        sx={{ "& > :not(:last-child)": { mb: 2.5 }, px: { xs: 2, sm: 2.5 }, pb: 0, pt: 2 }}
       >
         {d.conflict && (
           <ConflictPanel
@@ -102,7 +136,14 @@ export function ConsultationEditor({
           />
         )}
         {d.info && (
-          <Notice tone="calm" action={<Button size="sm" variant="ghost" onClick={d.dismissInfo}>Dismiss</Button>}>
+          <Notice
+            tone="calm"
+            action={
+              <Button size="sm" variant="ghost" onClick={d.dismissInfo}>
+                Dismiss
+              </Button>
+            }
+          >
             {d.info}
           </Notice>
         )}
@@ -115,24 +156,30 @@ export function ConsultationEditor({
         <ContentFields form={form} dx={dx} visitDay={visitDay} dxRootError={dxRootError} />
 
         {(saveError || (!consultationId && openBlockedReason)) && (
-          <div ref={errorRef} className="space-y-2">
+          <Box ref={errorRef} sx={{ "& > :not(:last-child)": { mb: 1 } }}>
             <FormError message={saveError} />
-            {!consultationId && openBlockedReason && <p className="text-sm text-ink-2">{openBlockedReason}</p>}
-          </div>
+            {!consultationId && openBlockedReason && (
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                {openBlockedReason}
+              </Box>
+            )}
+          </Box>
         )}
 
         <StickyActionBar
-          className="-mx-4 sm:-mx-5"
+          sx={{ mx: { xs: -2, sm: -2.5 } }}
           context={barContext}
           status={
             dirty ? (
               <StatusMark tone="caution">Unsaved changes</StatusMark>
             ) : base ? (
-              <span className="text-ink-3">
+              <Box component="span" sx={{ color: "text.muted" }}>
                 Saved as version {base.version}, <DateTimeText iso={base.recorded_at} />
-              </span>
+              </Box>
             ) : (
-              <span className="text-ink-3">Not opened yet</span>
+              <Box component="span" sx={{ color: "text.muted" }}>
+                Not opened yet
+              </Box>
             )
           }
         >
@@ -155,7 +202,7 @@ export function ConsultationEditor({
             </>
           )}
         </StickyActionBar>
-      </form>
+      </Box>
 
       <ReasonDialog
         open={d.amendDraft !== null}
@@ -175,25 +222,23 @@ export function ConsultationEditor({
         confirmLabel="Sign consultation"
         onConfirm={d.sign}
         consequence={
-          <div className="space-y-3">
+          <Box sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
             <div>
-              <p className="font-semibold">Diagnoses in version {base?.version}</p>
-              <div className="mt-1">
+              <Box component="p" sx={{ fontWeight: 500 }}>
+                Diagnoses in version {base?.version}
+              </Box>
+              <Box sx={{ mt: 0.5 }}>
                 <DiagnosisList diagnoses={baseContent.diagnoses} />
-              </div>
+              </Box>
             </div>
-            {notRecorded.length > 0 && (
-              <p>
-                Not recorded: {notRecorded.join(", ")}.
-              </p>
-            )}
+            {notRecorded.length > 0 && <p>Not recorded: {notRecorded.join(", ")}.</p>}
             <p>
               Signing can&rsquo;t be undone. Later changes are saved as amendments with a reason; every version stays in
               the record.
             </p>
-          </div>
+          </Box>
         }
       />
-    </section>
+    </Box>
   );
 }

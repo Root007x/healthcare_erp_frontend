@@ -29,6 +29,7 @@ import { ConsultationEditor } from "./ConsultationEditor";
 import { ConsultationNotes } from "./ConsultationNotes";
 import { ConsultationPrescriptions } from "./ConsultationPrescriptions";
 import { ConsultationSnapshot, ConsultationStatusMark } from "./shared";
+import Box from "@mui/material/Box";
 
 export function ConsultationPage() {
   return (
@@ -115,8 +116,16 @@ function ConsultationScreen() {
               ) : (
                 <Ident>{patient.patient_number}</Ident>
               ))}
-            {sex && <span className="text-ink">{sex}</span>}
-            {age && <span className="tabular text-ink">{age}</span>}
+            {sex && (
+              <Box component="span" sx={{ color: "text.primary" }}>
+                {sex}
+              </Box>
+            )}
+            {age && (
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", color: "text.primary" }}>
+                {age}
+              </Box>
+            )}
             {doctor && <span>Doctor: {doctor.full_name}</span>}
             {appointment && (
               <span>
@@ -133,20 +142,27 @@ function ConsultationScreen() {
         }
       />
 
-      {patient && can("medical_history:read") && <AllergyBanner patientId={patient.id} className="" />}
+      {patient && can("medical_history:read") && <AllergyBanner patientId={patient.id} sx={{}} />}
       {appt.error && !isForbidden(appt.error) && (
-        <ErrorNotice compact className="mt-4" error={appt.error} onRetry={() => appt.refetch()} />
+        <ErrorNotice compact sx={{ mt: 2 }} error={appt.error} onRetry={() => appt.refetch()} />
       )}
-      {detail.error && <ErrorNotice compact className="mt-4" error={detail.error} onRetry={() => detail.refetch()} />}
-      {readOnlyReason && <p className="mt-3 text-sm text-ink-2">{readOnlyReason}</p>}
+      {detail.error && <ErrorNotice compact sx={{ mt: 2 }} error={detail.error} onRetry={() => detail.refetch()} />}
+      {readOnlyReason && (
+        <Box component="p" sx={{ mt: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          {readOnlyReason}
+        </Box>
+      )}
 
       {/* The context column (versions, notes) exists only once there is a consultation. */}
-      <div
-        className={
-          consultation ? "mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "mt-6 grid max-w-3xl gap-6"
-        }
+      <Box
+        sx={{
+          mt: 3,
+          display: "grid",
+          gap: 3,
+          ...(consultation ? { gridTemplateColumns: { lg: "minmax(0, 2fr) minmax(0, 1fr)" } } : { maxWidth: "768px" }),
+        }}
       >
-        <div className="min-w-0 space-y-6">
+        <Box sx={{ minWidth: "0px", "& > :not(:last-child)": { mb: 3 } }}>
           {editable ? (
             <ConsultationEditor
               appointmentId={appointmentId}
@@ -160,17 +176,29 @@ function ConsultationScreen() {
             <Section
               title="Consultation"
               actions={
-                <span className="flex items-center gap-2 text-sm text-ink-2">
+                <Box
+                  component="span"
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    fontSize: "0.875rem",
+                    lineHeight: "1.3rem",
+                    color: "text.secondary",
+                  }}
+                >
                   <ConsultationStatusMark status={consultation.current.status} />
-                  <span className="tabular">version {consultation.current.version}</span>
-                </span>
+                  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                    version {consultation.current.version}
+                  </Box>
+                </Box>
               }
             >
               <ConsultationSnapshot content={consultation.current} />
             </Section>
           ) : (
             <Section>
-              <EmptyState title="No consultation yet" className="py-8">
+              <EmptyState title="No consultation yet" sx={{ py: 4 }}>
                 No consultation has been opened for this appointment. The appointment&rsquo;s doctor opens it once the
                 patient is called in.
               </EmptyState>
@@ -184,15 +212,19 @@ function ConsultationScreen() {
               canPrescribe={canPrescribe}
             />
           )}
-        </div>
+        </Box>
 
         {consultation && (
-          <aside className="min-w-0 space-y-6" aria-label="Consultation context">
+          <Box
+            component="aside"
+            sx={{ minWidth: "0px", "& > :not(:last-child)": { mb: 3 } }}
+            aria-label="Consultation context"
+          >
             <VersionHistory versions={versions ?? []} loading={!versions && detail.isFetching} />
             <ConsultationNotes consultationId={consultation.id} />
-          </aside>
+          </Box>
         )}
-      </div>
+      </Box>
     </>
   );
 }
@@ -206,35 +238,81 @@ function VersionHistory({ versions, loading }: { versions: ConsultationVersion[]
   return (
     <Section title="Versions" description="Oldest first. Choose one to read it.">
       {loading ? (
-        <LoadingBlock label="Loading versions" className="py-6" />
+        <LoadingBlock label="Loading versions" sx={{ py: 3 }} />
       ) : versions.length === 0 ? (
-        <p className="text-sm text-ink-3">No versions to show.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          No versions to show.
+        </Box>
       ) : (
-        <ol className="-mx-2">
+        <Box component="ol" sx={{ mx: -1 }}>
           {versions.map((v) => (
             <li key={v.version}>
-              <button
+              <Box
+                component="button"
                 type="button"
                 onClick={() => setSelected(v)}
-                className="w-full rounded-md px-2 py-2 text-left hover:bg-paper"
+                sx={{
+                  width: "100%",
+                  borderRadius: "4px",
+                  px: 1,
+                  py: 1,
+                  textAlign: "left",
+                  "&:hover": { bgcolor: "background.default" },
+                }}
               >
-                <span className="flex flex-wrap items-center justify-between gap-x-3">
-                  <span className="font-semibold tabular">
+                <Box
+                  component="span"
+                  sx={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    columnGap: 1.5,
+                  }}
+                >
+                  <Box component="span" sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
                     Version {v.version}
-                    {v.version === latest && <span className="ml-1.5 text-xs font-normal text-ink-3">current</span>}
-                  </span>
+                    {v.version === latest && (
+                      <Box
+                        component="span"
+                        sx={{
+                          ml: 0.75,
+                          fontSize: "0.78rem",
+                          lineHeight: "1.1rem",
+                          fontWeight: 400,
+                          color: "text.muted",
+                        }}
+                      >
+                        current
+                      </Box>
+                    )}
+                  </Box>
                   <ConsultationStatusMark status={v.status} />
-                </span>
-                <span className="block text-sm text-ink-2">
+                </Box>
+                <Box
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
+                >
                   <Person person={v.recorded_by} />, <DateTimeText iso={v.recorded_at} />
-                </span>
+                </Box>
                 {v.change_reason && (
-                  <span className="mt-0.5 block text-sm text-ink-2">Reason: {v.change_reason}</span>
+                  <Box
+                    component="span"
+                    sx={{
+                      mt: 0.25,
+                      display: "block",
+                      fontSize: "0.875rem",
+                      lineHeight: "1.3rem",
+                      color: "text.secondary",
+                    }}
+                  >
+                    Reason: {v.change_reason}
+                  </Box>
                 )}
-              </button>
+              </Box>
             </li>
           ))}
-        </ol>
+        </Box>
       )}
 
       <Dialog
@@ -243,23 +321,25 @@ function VersionHistory({ versions, loading }: { versions: ConsultationVersion[]
         title={selected ? `Version ${selected.version}` : "Version"}
         description={
           selected ? (
-            <span className="inline-flex flex-wrap items-center gap-x-2">
+            <Box component="span" sx={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", columnGap: 1 }}>
               <ConsultationStatusMark status={selected.status} />
               <span>
                 Recorded by <Person person={selected.recorded_by} />, <DateTimeText iso={selected.recorded_at} />
               </span>
-            </span>
+            </Box>
           ) : undefined
         }
         size="lg"
       >
         {selected && (
-          <div className="space-y-4">
+          <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
             {selected.change_reason && (
-              <p className="text-sm text-ink-2">Reason for the change: {selected.change_reason}</p>
+              <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                Reason for the change: {selected.change_reason}
+              </Box>
             )}
             <ConsultationSnapshot content={selected} />
-          </div>
+          </Box>
         )}
       </Dialog>
     </Section>

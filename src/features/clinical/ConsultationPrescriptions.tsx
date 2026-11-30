@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
 import type { Prescription } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button, ButtonLink, ErrorNotice, LoadingBlock, Section } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { useConsultationPrescriptions } from "./api";
 import { PrescribeDialog, type PrescribingPatient } from "./PrescribeDialog";
 import {
@@ -15,6 +13,8 @@ import {
   PrescriptionStatusMark,
   useDialogTarget,
 } from "./shared";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
 
 /** Prescriptions on this consultation, oldest first (guide 3.8). */
 export function ConsultationPrescriptions({
@@ -37,7 +37,7 @@ export function ConsultationPrescriptions({
       title="Prescriptions"
       actions={
         canPrescribe ? (
-          <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setPrescribing(true)}>
+          <Button icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />} onClick={() => setPrescribing(true)}>
             Prescribe
           </Button>
         ) : undefined
@@ -46,25 +46,56 @@ export function ConsultationPrescriptions({
       {error ? (
         <ErrorNotice compact error={error} onRetry={() => refetch()} />
       ) : !data ? (
-        <LoadingBlock label="Loading prescriptions" className="py-6" />
+        <LoadingBlock label="Loading prescriptions" sx={{ py: 3 }} />
       ) : data.length === 0 ? (
-        <p className="text-sm text-ink-3">No prescriptions on this consultation.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          No prescriptions on this consultation.
+        </Box>
       ) : (
-        <ol className="space-y-5">
+        <Box component="ol" sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
           {data.map((p, i) => {
             const mayCancel =
               p.status === "active" && can("prescriptions:write") && !!user && p.issued_by.id === user.id;
             return (
-              <li key={p.id} className={cn("border-t border-rule pt-4 first:border-t-0 first:pt-0", p.status === "cancelled" && "text-ink-3")}>
-                <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+              <Box
+                component="li"
+                key={p.id}
+                sx={{
+                  borderTop: 1,
+                  borderColor: "divider",
+                  pt: 2,
+                  "&:first-of-type": { borderTop: 0, pt: 0 },
+                  color: p.status === "cancelled" ? "text.muted" : undefined,
+                }}
+              >
+                <Box
+                  sx={{
+                    mb: 1,
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: 1,
+                  }}
+                >
                   <div>
-                    <h3 className="flex flex-wrap items-center gap-x-3 font-semibold text-ink">
+                    <Box
+                      component="h3"
+                      sx={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        columnGap: 1.5,
+                        fontWeight: 500,
+                        color: "text.primary",
+                      }}
+                    >
                       Prescription {i + 1}
                       <PrescriptionStatusMark status={p.status} />
-                    </h3>
+                    </Box>
                     <PrescriptionMeta prescription={p} />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                     {mayCancel && (
                       <Button size="sm" variant="quiet-danger" onClick={() => cancel.open(p)}>
                         Cancel prescription
@@ -73,14 +104,27 @@ export function ConsultationPrescriptions({
                     <ButtonLink size="sm" href={`/prescriptions/${p.id}`}>
                       Open to print
                     </ButtonLink>
-                  </div>
-                </div>
+                  </Box>
+                </Box>
                 <PrescriptionItemsTable items={p.items} />
-                {p.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-ink-2">Notes: {p.notes}</p>}
-              </li>
+                {p.notes && (
+                  <Box
+                    component="p"
+                    sx={{
+                      mt: 1,
+                      whiteSpace: "pre-wrap",
+                      fontSize: "0.875rem",
+                      lineHeight: "1.3rem",
+                      color: "text.secondary",
+                    }}
+                  >
+                    Notes: {p.notes}
+                  </Box>
+                )}
+              </Box>
             );
           })}
-        </ol>
+        </Box>
       )}
 
       {prescribing && (

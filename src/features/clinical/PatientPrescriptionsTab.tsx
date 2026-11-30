@@ -19,6 +19,7 @@ import {
 import { usePatientPrescriptionList } from "@/api/prescriptions";
 import { formatDosage, medicineLabel } from "@/lib/medicine";
 import { PrescriptionStatusMark } from "./shared";
+import Box from "@mui/material/Box";
 
 /** The patient's prescriptions: active only unless cancelled ones are asked for (guide 3.8). */
 export function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
@@ -46,7 +47,22 @@ export function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
         </EmptyState>
       ) : (
         <Table aria-busy={isFetching || undefined}>
-          <caption className="sr-only">Prescriptions</caption>
+          <Box
+            component="caption"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            Prescriptions
+          </Box>
           <THead>
             <tr>
               <TH>Issued</TH>
@@ -59,12 +75,18 @@ export function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
             {data.map((p) => (
               <TR key={p.id} muted={p.status === "cancelled"}>
                 <TD>
-                  <Link
+                  <Box
+                    component={Link}
                     href={`/prescriptions/${p.id}`}
-                    className="font-semibold text-scrub underline-offset-2 hover:underline"
+                    sx={{
+                      fontWeight: 500,
+                      color: "primary.main",
+                      textUnderlineOffset: "2px",
+                      "&:hover": { textDecoration: "underline" },
+                    }}
                   >
                     <DateTimeText iso={p.issued_at} />
-                  </Link>
+                  </Box>
                 </TD>
                 <TD>{p.doctor.full_name}</TD>
                 <TD>
@@ -72,7 +94,9 @@ export function PatientPrescriptionsTab({ patientId }: { patientId: string }) {
                     {p.items.map((it) => (
                       <li key={it.id}>
                         {medicineLabel(it.medicine)}
-                        <span className="text-ink-3">, {formatDosage(it)}</span>
+                        <Box component="span" sx={{ color: "text.muted" }}>
+                          , {formatDosage(it)}
+                        </Box>
                       </li>
                     ))}
                   </ul>

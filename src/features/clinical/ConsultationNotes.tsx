@@ -19,10 +19,10 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import { useUnsavedChangesGuard } from "@/lib/hooks";
 import { noteKindLabel } from "@/lib/labels";
 import { addClinicalNote, clinicalKeys, fetchConsultationNotes, useConsultationNotes } from "./api";
+import Box from "@mui/material/Box";
 
 /**
  * Clinical notes (guide 3.6). Notes never change: a fix is a new note that corrects an
@@ -56,13 +56,15 @@ export function ConsultationNotes({ consultationId }: { consultationId: string }
       {error ? (
         <ErrorNotice compact error={error} onRetry={() => refetch()} />
       ) : !data ? (
-        <LoadingBlock label="Loading notes" className="py-6" />
+        <LoadingBlock label="Loading notes" sx={{ py: 3 }} />
       ) : top.length === 0 ? (
-        <p className="text-sm text-ink-3">No notes yet.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+          No notes yet.
+        </Box>
       ) : (
-        <ol className="divide-y divide-rule">
+        <Box component="ol" sx={{ "& > :not(:last-child)": { borderBottom: 1, borderColor: "divider" } }}>
           {top.map((n) => (
-            <li key={n.id} className="py-3 first:pt-0">
+            <Box component="li" key={n.id} sx={{ py: 1.5, "&:first-of-type": { pt: 0 } }}>
               <NoteItem
                 note={n}
                 byId={byId}
@@ -71,9 +73,9 @@ export function ConsultationNotes({ consultationId }: { consultationId: string }
                 onCorrect={(note) => setCorrecting(note)}
                 depth={0}
               />
-            </li>
+            </Box>
           ))}
-        </ol>
+        </Box>
       )}
 
       {canWrite && (
@@ -110,36 +112,72 @@ function NoteItem({
   const mine = !!userId && note.author.id === userId;
   return (
     <article aria-label={`${noteKindLabel[note.kind]} by ${note.author.full_name ?? "unknown"}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-sm">
-          <span className={cn("font-semibold", struck && "text-ink-3")}>{noteKindLabel[note.kind]}</span>
-          <span className="text-ink-2">
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          columnGap: 1.5,
+          rowGap: 0.5,
+        }}
+      >
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem" }}>
+          <Box component="span" sx={{ fontWeight: 500, color: struck ? "text.muted" : undefined }}>
+            {noteKindLabel[note.kind]}
+          </Box>
+          <Box component="span" sx={{ color: "text.secondary" }}>
             {" by "}
             <Person person={note.author} />
-          </span>
-        </p>
-        <p className="text-xs text-ink-3">
+          </Box>
+        </Box>
+        <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
           <DateTimeText iso={note.created_at} />
-        </p>
-      </div>
-      <p
-        className={cn(
-          "mt-1 whitespace-pre-wrap break-words text-base",
-          (struck || note.corrected) && "text-ink-3 line-through decoration-ink-3",
-        )}
+        </Box>
+      </Box>
+      <Box
+        component="p"
+        sx={{
+          mt: 0.5,
+          whiteSpace: "pre-wrap",
+          overflowWrap: "break-word",
+          fontSize: "0.95rem",
+          lineHeight: "1.45rem",
+          ...((struck || note.corrected) && { color: "text.muted", textDecoration: "line-through" }),
+        }}
       >
         {note.text}
-      </p>
-      {note.corrects_note_id && !struck && <p className="mt-1 text-xs text-ink-3">Correction of an earlier note</p>}
+      </Box>
+      {note.corrects_note_id && !struck && (
+        <Box component="p" sx={{ mt: 0.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+          Correction of an earlier note
+        </Box>
+      )}
       {!struck && !note.corrected && mine && canCorrect && (
-        <Button size="sm" variant="ghost" className="-ml-2.5 mt-1" onClick={() => onCorrect(note)}>
+        <Button size="sm" variant="ghost" sx={{ ml: -1.25, mt: 0.5 }} onClick={() => onCorrect(note)}>
           Correct this note
         </Button>
       )}
       {original && depth < 10 && (
-        <details className="mt-2 rounded-md border border-rule bg-paper px-3 py-2">
-          <summary className="text-xs font-semibold text-ink-2">Show the note it corrects</summary>
-          <div className="mt-2">
+        <Box
+          component="details"
+          sx={{
+            mt: 1,
+            borderRadius: "4px",
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "background.default",
+            px: 1.5,
+            py: 1,
+          }}
+        >
+          <Box
+            component="summary"
+            sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", fontWeight: 500, color: "text.secondary" }}
+          >
+            Show the note it corrects
+          </Box>
+          <Box sx={{ mt: 1 }}>
             <NoteItem
               note={original}
               byId={byId}
@@ -149,8 +187,8 @@ function NoteItem({
               depth={depth + 1}
               struck
             />
-          </div>
-        </details>
+          </Box>
+        </Box>
       )}
     </article>
   );
@@ -242,12 +280,19 @@ function NoteForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="mt-4 space-y-3 border-t border-rule pt-4">
-      <h3 className="text-sm font-semibold">{correcting ? "Correct your note" : "Add a note"}</h3>
+    <Box
+      component="form"
+      onSubmit={submit}
+      noValidate
+      sx={{ mt: 2, "& > :not(:last-child)": { mb: 1.5 }, borderTop: 1, borderColor: "divider", pt: 2 }}
+    >
+      <Box component="h3" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500 }}>
+        {correcting ? "Correct your note" : "Add a note"}
+      </Box>
       {correcting && (
-        <p className="text-sm text-ink-2">
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
           The original stays in the record, struck through, under your correction.
-        </p>
+        </Box>
       )}
       <FormError error={error} message={message} />
       {kinds.length > 1 ? (
@@ -261,7 +306,9 @@ function NoteForm({
           </Select>
         </Field>
       ) : (
-        <p className="text-sm text-ink-2">Adding a {noteKindLabel[kind].toLowerCase()}.</p>
+        <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          Adding a {noteKindLabel[kind].toLowerCase()}.
+        </Box>
       )}
       <Field label="Note" htmlFor="note-text" error={shownError} required>
         <Textarea
@@ -274,7 +321,7 @@ function NoteForm({
           autoFocus={!!correcting}
         />
       </Field>
-      <div className="flex flex-wrap justify-end gap-2">
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 1 }}>
         {correcting && (
           <Button variant="ghost" onClick={onDone} disabled={busy}>
             Stop correcting
@@ -283,7 +330,7 @@ function NoteForm({
         <Button type="submit" loading={busy}>
           {correcting ? "Add correction" : "Add note"}
         </Button>
-      </div>
-    </form>
+      </Box>
+    </Box>
   );
 }

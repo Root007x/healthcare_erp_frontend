@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { Pill, Printer } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -26,12 +25,10 @@ import {
 import { config } from "@/config";
 import { useDispensingStatus, usePrescription } from "@/api/prescriptions";
 import { isForbidden } from "./api";
-import {
-  CancelPrescriptionDialog,
-  DispensingTable,
-  PrescriptionItemsTable,
-  PrescriptionStatusMark,
-} from "./shared";
+import { CancelPrescriptionDialog, DispensingTable, PrescriptionItemsTable, PrescriptionStatusMark } from "./shared";
+import Box from "@mui/material/Box";
+import MedicationRounded from "@mui/icons-material/MedicationRounded";
+import PrintRounded from "@mui/icons-material/PrintRounded";
 
 /**
  * The shell's sidebar and top bar aren't marked for print, so hide them here while this
@@ -73,111 +70,219 @@ function PrescriptionView() {
     <>
       <style>{PRINT_CSS}</style>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <Box
+        sx={{
+          mb: 2.5,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1.5,
+          "@media print": { display: "none" },
+        }}
+      >
         {can("patients:read") ? (
-          <Link href={`/patients/${rx.patient.id}?tab=prescriptions`} className="text-sm text-ink-2 hover:text-ink">
+          <Box
+            component={Link}
+            href={`/patients/${rx.patient.id}?tab=prescriptions`}
+            sx={{
+              fontSize: "0.875rem",
+              lineHeight: "1.3rem",
+              color: "text.secondary",
+              "&:hover": { color: "text.primary" },
+            }}
+          >
             Back to {rx.patient.full_name}&rsquo;s chart
-          </Link>
+          </Box>
         ) : (
           <span />
         )}
-        <div className="flex flex-wrap gap-2">
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           {canCancel && (
             <Button variant="quiet-danger" onClick={() => setCancelOpen(true)}>
               Cancel prescription
             </Button>
           )}
           {canDispense && (
-            <ButtonLink href={`/pharmacy/dispense/${rx.id}`} icon={<Pill className="size-4" />}>
+            <ButtonLink href={`/pharmacy/dispense/${rx.id}`} icon={<MedicationRounded sx={{ fontSize: 16 }} />}>
               Dispense
             </ButtonLink>
           )}
-          <Button variant="primary" icon={<Printer className="size-4" />} onClick={() => window.print()}>
+          <Button variant="primary" icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={() => window.print()}>
             Print
           </Button>
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <article
+      <Box
+        component="article"
         aria-labelledby="rx-title"
-        className="rounded-lg border border-rule bg-surface px-5 py-6 sm:px-8 print:rounded-none print:border-0 print:p-0"
+        sx={{
+          borderRadius: "12px",
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          px: { xs: 2.5, sm: 4 },
+          py: 3,
+          "@media print": { borderRadius: 0, border: 0, p: 0 },
+        }}
       >
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-rule-strong pb-4">
+        <Box
+          component="header"
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 2,
+            borderBottom: 1,
+            borderColor: "outline.strong",
+            pb: 2,
+          }}
+        >
           <div>
-            <p className="text-sm font-semibold text-ink-2">{config.hospitalName}</p>
-            <h1 id="rx-title" className="mt-0.5 text-2xl font-semibold">
+            <Box
+              component="p"
+              sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.secondary" }}
+            >
+              {config.hospitalName}
+            </Box>
+            <Box
+              component="h1"
+              id="rx-title"
+              sx={{ mt: 0.25, fontSize: "1.75rem", lineHeight: "2.2rem", letterSpacing: "-0.01em", fontWeight: 500 }}
+            >
               Prescription
-            </h1>
-            <p className="mt-1 text-sm text-ink-2">
+            </Box>
+            <Box component="p" sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
               Issued <DateTimeText iso={rx.issued_at} />
-            </p>
+            </Box>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-ink-3">Prescription ID</p>
-            <Ident copy className="text-lg font-medium text-ink">
+          <Box sx={{ textAlign: "right" }}>
+            <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              Prescription ID
+            </Box>
+            <Ident copy sx={{ fontSize: "1.075rem", lineHeight: "1.5rem", fontWeight: 500, color: "text.primary" }}>
               {rx.id}
             </Ident>
-            <div className="mt-1 flex justify-end">
+            <Box sx={{ mt: 0.5, display: "flex", justifyContent: "flex-end" }}>
               <PrescriptionStatusMark status={rx.status} />
-            </div>
-          </div>
-        </header>
+            </Box>
+          </Box>
+        </Box>
 
         {cancelled && rx.cancellation && (
-          <Notice tone="alert" className="mt-4" title="Cancelled: this prescription can't be dispensed">
+          <Notice tone="alert" sx={{ mt: 2 }} title="Cancelled: this prescription can't be dispensed">
             Cancelled by <Person person={rx.cancellation.cancelled_by} /> on{" "}
             <DateTimeText iso={rx.cancellation.cancelled_at} />. Reason: {rx.cancellation.reason}
           </Notice>
         )}
 
-        <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
+        <Box
+          component="dl"
+          sx={{
+            mt: 2,
+            display: "grid",
+            columnGap: 4,
+            rowGap: 1.5,
+            gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" },
+            "@media print": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+          }}
+        >
           <div>
-            <dt className="text-xs text-ink-3">Patient</dt>
-            <dd className="mt-0.5">
-              <span className="font-semibold">{rx.patient.full_name}</span>{" "}
-              <Ident className="text-ink-2">{rx.patient.patient_number}</Ident>
-            </dd>
+            <Box component="dt" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              Patient
+            </Box>
+            <Box component="dd" sx={{ mt: 0.25 }}>
+              <Box component="span" sx={{ fontWeight: 500 }}>
+                {rx.patient.full_name}
+              </Box>{" "}
+              <Ident sx={{ color: "text.secondary" }}>{rx.patient.patient_number}</Ident>
+            </Box>
           </div>
           <div>
-            <dt className="text-xs text-ink-3">Doctor</dt>
-            <dd className="mt-0.5 font-semibold">{rx.doctor.full_name}</dd>
+            <Box component="dt" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              Doctor
+            </Box>
+            <Box component="dd" sx={{ mt: 0.25, fontWeight: 500 }}>
+              {rx.doctor.full_name}
+            </Box>
           </div>
-        </dl>
+        </Box>
 
-        <div className="mt-6">
-          <h2 className="mb-2 text-lg font-semibold">Medicines</h2>
+        <Box sx={{ mt: 3 }}>
+          <Box component="h2" sx={{ mb: 1, fontSize: "1.075rem", lineHeight: "1.5rem", fontWeight: 500 }}>
+            Medicines
+          </Box>
           <PrescriptionItemsTable items={rx.items} />
-        </div>
+        </Box>
 
         {rx.notes && (
-          <div className="mt-5">
-            <h2 className="text-sm font-semibold text-ink-2">Notes</h2>
-            <p className="mt-1 whitespace-pre-wrap break-words">{rx.notes}</p>
-          </div>
+          <Box sx={{ mt: 2.5 }}>
+            <Box
+              component="h2"
+              sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.secondary" }}
+            >
+              Notes
+            </Box>
+            <Box component="p" sx={{ mt: 0.5, whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>
+              {rx.notes}
+            </Box>
+          </Box>
         )}
 
-        <footer className="mt-10 hidden items-end justify-between gap-8 print:flex">
-          <p className="text-xs text-ink-3">
+        <Box
+          component="footer"
+          sx={{
+            mt: 5,
+            display: "none",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            gap: 4,
+            "@media print": { display: "flex" },
+          }}
+        >
+          <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
             Issued by <Person person={rx.issued_by} />. The pharmacy dispenses by the prescription ID above.
-          </p>
-          <div className="w-56 border-t border-ink pt-1 text-center text-xs text-ink-2">{rx.doctor.full_name}</div>
-        </footer>
-      </article>
+          </Box>
+          <Box
+            sx={{
+              width: "224px",
+              borderTop: 1,
+              borderColor: "text.primary",
+              pt: 0.5,
+              textAlign: "center",
+              fontSize: "0.78rem",
+              lineHeight: "1.1rem",
+              color: "text.secondary",
+            }}
+          >
+            {rx.doctor.full_name}
+          </Box>
+        </Box>
+      </Box>
 
       {showDispensing && (
-        <Section title="Dispensing" className="mt-6 print:hidden">
+        <Section title="Dispensing" sx={{ mt: 3, "@media print": { display: "none" } }}>
           {isForbidden(dispensing.error) ? (
-            <p className="text-sm text-ink-3">{(dispensing.error as Error).message}</p>
+            <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+              {(dispensing.error as Error).message}
+            </Box>
           ) : dispensing.error ? (
             <ErrorNotice compact error={dispensing.error} onRetry={() => dispensing.refetch()} />
           ) : !dispensing.data ? (
-            <LoadingBlock label="Loading dispensing status" className="py-6" />
+            <LoadingBlock label="Loading dispensing status" sx={{ py: 3 }} />
           ) : (
-            <div className="space-y-5">
+            <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
               <DispensingTable status={dispensing.data} />
               {dispensing.data.dispensations.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-sm font-semibold text-ink-2">Handed over</h3>
+                  <Box
+                    component="h3"
+                    sx={{ mb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, color: "text.secondary" }}
+                  >
+                    Handed over
+                  </Box>
                   <Table>
                     <THead>
                       <tr>
@@ -200,19 +305,26 @@ function PrescriptionView() {
                             <ul>
                               {d.items.map((l, i) => (
                                 <li key={i}>
-                                  {l.medicine.name} <span className="tabular">x {l.quantity}</span>{" "}
-                                  <span className="text-ink-3">
+                                  {l.medicine.name}{" "}
+                                  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                                    x {l.quantity}
+                                  </Box>{" "}
+                                  <Box component="span" sx={{ color: "text.muted" }}>
                                     batch <Ident>{l.batch_number}</Ident>
-                                  </span>
+                                  </Box>
                                 </li>
                               ))}
                             </ul>
                           </TD>
                           <TD>
                             {can("billing:read") ? (
-                              <Link href={`/billing/invoices/${d.invoice.id}`} className="text-scrub hover:underline">
+                              <Box
+                                component={Link}
+                                href={`/billing/invoices/${d.invoice.id}`}
+                                sx={{ color: "primary.main", "&:hover": { textDecoration: "underline" } }}
+                              >
                                 <Ident>{d.invoice.number}</Ident>
-                              </Link>
+                              </Box>
                             ) : (
                               <Ident>{d.invoice.number}</Ident>
                             )}
@@ -223,7 +335,7 @@ function PrescriptionView() {
                   </Table>
                 </div>
               )}
-            </div>
+            </Box>
           )}
         </Section>
       )}

@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { isApiError } from "@/api/client";
 import type { Prescription } from "@/api/types";
@@ -38,6 +37,9 @@ import {
   type PrescribeInput,
   type PrescribeOutput,
 } from "./prescriptionForm";
+import Box from "@mui/material/Box";
+import AddRounded from "@mui/icons-material/AddRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 
 export type PrescribingPatient = PatientIdentityFields & { id: string };
 
@@ -152,36 +154,32 @@ export function PrescribeDialog({
         </>
       }
     >
-      <form
+      <Box
+        component="form"
         id="prescribe-form"
         onSubmit={handleSubmit(onSubmit)}
         onKeyDown={preventEnterSubmit}
         noValidate
-        className="space-y-4"
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <AllergyBanner patientId={patient.id} className="" />
+        <AllergyBanner patientId={patient.id} sx={{}} />
         <FormError message={topError} />
         {itemsError && (
-          <p className="text-sm text-alert" role="alert">
+          <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }} role="alert">
             {itemsError}
-          </p>
+          </Box>
         )}
-        <ol className="space-y-3">
+        <Box component="ol" sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
           {items.fields.map((f, i) => (
             <li key={f.id}>
-              <PrescribeItem
-                form={form}
-                index={i}
-                canRemove={items.fields.length > 1}
-                onRemove={() => remove(i)}
-              />
+              <PrescribeItem form={form} index={i} canRemove={items.fields.length > 1} onRemove={() => remove(i)} />
             </li>
           ))}
-        </ol>
+        </Box>
         <Button
           ref={addRef}
           size="sm"
-          icon={<Plus className="size-4" aria-hidden />}
+          icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />}
           onClick={() =>
             items.append(emptyItem(), { shouldFocus: true, focusName: `items.${items.fields.length}.medicine_id` })
           }
@@ -190,9 +188,14 @@ export function PrescribeDialog({
           Add another medicine
         </Button>
         <Field label="Notes" htmlFor="rx-notes" error={errors.notes?.message} optional>
-          <Textarea {...fieldAria("rx-notes", errors.notes?.message)} {...register("notes")} rows={2} maxLength={1000} />
+          <Textarea
+            {...fieldAria("rx-notes", errors.notes?.message)}
+            {...register("notes")}
+            rows={2}
+            maxLength={1000}
+          />
         </Field>
-      </form>
+      </Box>
     </Dialog>
   );
 }
@@ -219,28 +222,51 @@ function PrescribeItem({
   } = form;
   const ie = errors.items?.[i];
   const n = i + 1;
-  const sr = <span className="sr-only"> for medicine {n}</span>;
+  const sr = (
+    <Box
+      component="span"
+      sx={{
+        position: "absolute",
+        width: "1px",
+        height: "1px",
+        p: 0,
+        m: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        whiteSpace: "nowrap",
+        border: 0,
+      }}
+    >
+      {" "}
+      for medicine {n}
+    </Box>
+  );
   const titleId = `rx-${i}-title`;
   const chosenLabel = useWatch({ control, name: `items.${i}.medicine_label` });
   const chosenGeneric = useWatch({ control, name: `items.${i}.medicine_generic` });
 
   return (
-    <div role="group" aria-labelledby={titleId} className="rounded-md border border-rule p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 id={titleId} tabIndex={-1} className="text-sm font-semibold focus:outline-none">
+    <Box role="group" aria-labelledby={titleId} sx={{ borderRadius: "4px", border: 1, borderColor: "divider", p: 1.5 }}>
+      <Box sx={{ mb: 1, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Box
+          component="h3"
+          id={titleId}
+          tabIndex={-1}
+          sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", fontWeight: 500, "&:focus": { outline: "none" } }}
+        >
           Medicine {n}
-        </h3>
+        </Box>
         <IconButton
           label={`Remove medicine ${n}`}
           onClick={onRemove}
           disabled={!canRemove}
-          className="-my-1 hover:text-alert disabled:opacity-40"
+          sx={{ my: -0.5, "&:hover": { color: "error.main" }, "&:disabled": { opacity: 0.4 } }}
         >
-          <Trash2 className="size-4" aria-hidden />
+          <DeleteOutlineRounded sx={{ fontSize: 16 }} aria-hidden />
         </IconButton>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-6">
-        <div className="sm:col-span-6">
+      </Box>
+      <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { sm: "repeat(6, minmax(0, 1fr))" } }}>
+        <Box sx={{ gridColumn: { sm: "span 6 / span 6" } }}>
           <Controller
             control={control}
             name={`items.${i}.medicine_id`}
@@ -269,14 +295,14 @@ function PrescribeItem({
               />
             )}
           />
-        </div>
+        </Box>
         <Field
           label={<>Dose{sr}</>}
           htmlFor={`rx-${i}-dose`}
           error={ie?.dose?.message}
           hint="Like 1 tablet or 5 ml"
           required
-          className="sm:col-span-2"
+          sx={{ gridColumn: { sm: "span 2 / span 2" } }}
         >
           <Input
             {...fieldAria(`rx-${i}-dose`, ie?.dose?.message, true)}
@@ -285,7 +311,13 @@ function PrescribeItem({
             autoComplete="off"
           />
         </Field>
-        <Field label={<>Route{sr}</>} htmlFor={`rx-${i}-route`} error={ie?.route?.message} required className="sm:col-span-2">
+        <Field
+          label={<>Route{sr}</>}
+          htmlFor={`rx-${i}-route`}
+          error={ie?.route?.message}
+          required
+          sx={{ gridColumn: { sm: "span 2 / span 2" } }}
+        >
           <Select {...fieldAria(`rx-${i}-route`, ie?.route?.message)} {...register(`items.${i}.route`)}>
             <option value="" disabled>
               Choose a route
@@ -303,14 +335,14 @@ function PrescribeItem({
           error={ie?.frequency?.message}
           hint="Like 1+0+1: morning, noon, night"
           required
-          className="sm:col-span-2"
+          sx={{ gridColumn: { sm: "span 2 / span 2" } }}
         >
           <Input
             {...fieldAria(`rx-${i}-frequency`, ie?.frequency?.message, true)}
             {...register(`items.${i}.frequency`)}
             maxLength={50}
             autoComplete="off"
-            className="tabular"
+            sx={{ fontVariantNumeric: "tabular-nums" }}
           />
         </Field>
         <Field
@@ -318,14 +350,14 @@ function PrescribeItem({
           htmlFor={`rx-${i}-duration`}
           error={ie?.duration_days?.message}
           hint="Empty means until reviewed"
-          className="sm:col-span-2"
+          sx={{ gridColumn: { sm: "span 2 / span 2" } }}
         >
           <Input
             {...fieldAria(`rx-${i}-duration`, ie?.duration_days?.message, true)}
             {...register(`items.${i}.duration_days`)}
             inputMode="numeric"
             autoComplete="off"
-            className="tabular"
+            sx={{ fontVariantNumeric: "tabular-nums" }}
           />
         </Field>
         <QuantityField form={form} index={i} />
@@ -335,7 +367,7 @@ function PrescribeItem({
           error={ie?.instructions?.message}
           hint="Like After meals"
           optional
-          className="sm:col-span-6"
+          sx={{ gridColumn: { sm: "span 6 / span 6" } }}
         >
           <Input
             {...fieldAria(`rx-${i}-instructions`, ie?.instructions?.message, true)}
@@ -344,8 +376,8 @@ function PrescribeItem({
             autoComplete="off"
           />
         </Field>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
@@ -370,34 +402,67 @@ function QuantityField({
     <Field
       label={
         <>
-          Quantity (units)<span className="sr-only"> for medicine {i + 1}</span>
+          Quantity (units)
+          <Box
+            component="span"
+            sx={{
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              p: 0,
+              m: "-1px",
+              overflow: "hidden",
+              clip: "rect(0, 0, 0, 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            {" "}
+            for medicine {i + 1}
+          </Box>
         </>
       }
       htmlFor={id}
       error={error}
       required
       hint="1 to 10,000"
-      className="sm:col-span-2"
+      sx={{ gridColumn: { sm: "span 2 / span 2" } }}
     >
       <Input
         {...fieldAria(id, error, true)}
         {...register(`items.${i}.quantity`)}
         inputMode="numeric"
         autoComplete="off"
-        className="tabular"
+        sx={{ fontVariantNumeric: "tabular-nums" }}
       />
       {suggested !== null && String(suggested) !== item.quantity?.trim() && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
-          <span className="tabular">Suggested: {suggested}</span>
+        <Box
+          component="p"
+          sx={{
+            mt: 0.5,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            columnGap: 1,
+            fontSize: "0.78rem",
+            lineHeight: "1.1rem",
+            color: "text.secondary",
+          }}
+        >
+          <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+            Suggested: {suggested}
+          </Box>
           <Button
             size="sm"
             variant="ghost"
-            className="-my-1 h-7 px-2"
-            onClick={() => setValue(`items.${i}.quantity`, String(suggested), { shouldDirty: true, shouldValidate: true })}
+            sx={{ my: -0.5, height: "28px", px: 1 }}
+            onClick={() =>
+              setValue(`items.${i}.quantity`, String(suggested), { shouldDirty: true, shouldValidate: true })
+            }
           >
             Use {suggested}
           </Button>
-        </p>
+        </Box>
       )}
     </Field>
   );
