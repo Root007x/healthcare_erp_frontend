@@ -172,7 +172,7 @@ export const theme = createTheme({
           borderRadius: 4,
           backgroundColor: t.surface,
           "& .MuiOutlinedInput-notchedOutline": { borderColor: t.outline },
-          "&:hover:not(.Mui-disabled):not(.Mui-error) .MuiOutlinedInput-notchedOutline": { borderColor: t.onSurface },
+          "&:hover:not(.Mui-disabled):not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline": { borderColor: t.onSurface },
         },
       },
     },

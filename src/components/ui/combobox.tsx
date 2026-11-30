@@ -9,10 +9,17 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Search } from "lucide-react";
-import { cn } from "@/lib/cn";
-import { ErrorNotice, Spinner } from "./feedback";
-import { controlClass } from "./form";
+import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
+import FormHelperText from "@mui/material/FormHelperText";
+import FormLabel from "@mui/material/FormLabel";
+import InputAdornment from "@mui/material/InputAdornment";
+import OutlinedInput from "@mui/material/OutlinedInput";
+import Paper from "@mui/material/Paper";
+import type { SxProps, Theme } from "@mui/material/styles";
+import SearchRounded from "@mui/icons-material/SearchRounded";
+import { visuallyHidden } from "@/theme/visuallyHidden";
+import { ErrorNotice } from "./feedback";
 
 export interface ComboboxProps<T> {
   /** The search text. The caller owns it, debounces it and runs the query. */
@@ -64,6 +71,7 @@ export interface ComboboxProps<T> {
     "value" | "onChange" | "role" | "id" | "placeholder" | "autoFocus" | "disabled"
   >;
   className?: string;
+  sx?: SxProps<Theme>;
 }
 
 /**
@@ -103,6 +111,7 @@ export function Combobox<T>({
   inputRef,
   inputProps,
   className,
+  sx,
 }: ComboboxProps<T>) {
   const autoId = useId();
   const inputId = id ?? `combobox-${autoId}`;
@@ -181,105 +190,141 @@ export function Combobox<T>({
 
   const announce = !expanded || error ? "" : !settled ? "" : keyed.length === 0 ? "No results" : countText(keyed.length);
 
+  const { className: inputClassName, ...nativeProps } = inputProps ?? {};
+  const invalid = nativeProps["aria-invalid"] === true || nativeProps["aria-invalid"] === "true";
+
   return (
-    <div className={cn("min-w-0", className)}>
-      <label htmlFor={inputId} className={cn(hideLabel ? "sr-only" : "mb-1.5 block text-sm font-semibold text-ink")}>
+    <Box className={className} sx={[{ minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      <FormLabel
+        htmlFor={inputId}
+        sx={hideLabel ? visuallyHidden : { mb: 0.75, display: "block", color: "text.primary", "&.Mui-focused": { color: "text.primary" } }}
+      >
         {label}
-      </label>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-        <input
-          {...inputProps}
-          ref={inputRef}
-          id={inputId}
-          type="text"
-          role="combobox"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={expanded && active ? optionId(activeIndex) : undefined}
-          aria-describedby={[inputProps?.["aria-describedby"], hint ? hintId : null].filter(Boolean).join(" ") || undefined}
-          aria-busy={loading || undefined}
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          disabled={disabled}
-          onChange={(e) => {
-            onValueChange(e.target.value);
-            setActiveKey(null);
-            setOpen(true);
-          }}
-          onFocus={(e) => {
-            if (blurTimer.current) clearTimeout(blurTimer.current);
-            setOpen(true);
-            inputProps?.onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            // Let a click on an option land before the list closes.
-            blurTimer.current = setTimeout(() => setOpen(false), 120);
-            inputProps?.onBlur?.(e);
-          }}
-          onKeyDown={onKeyDown}
-          className={cn(controlClass, "h-10 pl-9 pr-9 text-base", inputProps?.className)}
-        />
-        {loading && <Spinner className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />}
-      </div>
+      </FormLabel>
+      <OutlinedInput
+        fullWidth
+        inputRef={inputRef}
+        className={inputClassName}
+        disabled={disabled}
+        error={invalid}
+        startAdornment={
+          <InputAdornment position="start">
+            <SearchRounded fontSize="small" sx={{ color: "text.muted" }} aria-hidden />
+          </InputAdornment>
+        }
+        endAdornment={
+          loading ? (
+            <InputAdornment position="end">
+              <CircularProgress size={16} sx={{ color: "text.muted" }} aria-hidden />
+            </InputAdornment>
+          ) : null
+        }
+        slotProps={{
+          input: {
+            ...nativeProps,
+            id: inputId,
+            type: "text",
+            role: "combobox",
+            "aria-expanded": expanded,
+            "aria-controls": listId,
+            "aria-autocomplete": "list",
+            "aria-activedescendant": expanded && active ? optionId(activeIndex) : undefined,
+            "aria-describedby": [nativeProps["aria-describedby"], hint ? hintId : null].filter(Boolean).join(" ") || undefined,
+            "aria-busy": loading || undefined,
+            autoComplete: "off",
+            spellCheck: false,
+            value,
+            placeholder,
+            autoFocus,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+              onValueChange(e.target.value);
+              setActiveKey(null);
+              setOpen(true);
+            },
+            onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+              if (blurTimer.current) clearTimeout(blurTimer.current);
+              setOpen(true);
+              nativeProps.onFocus?.(e);
+            },
+            onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+              // Let a click on an option land before the list closes.
+              blurTimer.current = setTimeout(() => setOpen(false), 120);
+              nativeProps.onBlur?.(e);
+            },
+            onKeyDown,
+          },
+        }}
+      />
       {hint && (
-        <p id={hintId} className="mt-1 text-xs text-ink-3">
+        <FormHelperText id={hintId} sx={{ mt: 0.5 }}>
           {hint}
-        </p>
+        </FormHelperText>
       )}
 
-      <div role="status" aria-live="polite" className="sr-only">
+      <Box role="status" aria-live="polite" sx={visuallyHidden}>
         {announce}
-      </div>
+      </Box>
 
-      {/* The listbox is always in the DOM so aria-controls resolves; it holds options only when settled. */}
-      <div
-        className={cn(
-          "mt-1 overflow-hidden rounded-md border border-rule bg-surface shadow-pop",
-          !expanded && "hidden",
-        )}
+      {/* The listbox is always in the DOM so aria-controls resolves; it holds options only
+          when settled. It sits in the page flow, so a dialog's scroll area never clips it. */}
+      <Paper
+        elevation={3}
+        sx={{ mt: 0.5, overflow: "hidden", borderRadius: 1, display: expanded ? "block" : "none" }}
         onMouseDown={(e) => e.preventDefault()}
       >
         {expanded && error ? (
-          <div className="p-2">
+          <Box sx={{ p: 1 }}>
             <ErrorNotice error={error} onRetry={onRetry} compact />
-          </div>
+          </Box>
         ) : expanded && !settled ? (
-          <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-3">
-            <Spinner className="size-4" /> Searching…
-          </p>
+          <Box component="p" sx={{ m: 0, display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, typography: "body2", color: "text.muted" }}>
+            <CircularProgress size={16} sx={{ color: "text.muted" }} aria-hidden /> Searching…
+          </Box>
         ) : expanded && keyed.length === 0 ? (
-          <div className="px-3 py-2 text-sm text-ink-2">{emptyText}</div>
+          <Box sx={{ px: 1.5, py: 1, typography: "body2", color: "text.secondary" }}>{emptyText}</Box>
         ) : null}
-        <ul id={listId} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto">
+        <Box
+          component="ul"
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          sx={{ m: 0, p: 0, listStyle: "none", maxHeight: 288, overflowY: "auto" }}
+        >
           {keyed.map(({ item, key }, i) => {
             const isActive = i === activeIndex;
             return (
-              <li
+              <Box
+                component="li"
                 key={key}
                 id={optionId(i)}
                 role="option"
                 aria-selected={isActive}
                 onMouseEnter={() => setActiveKey(key)}
                 onClick={() => choose(item)}
-                className={cn(
-                  "cursor-pointer border-b border-rule px-3 py-2 last:border-b-0",
-                  isActive && "bg-scrub-soft shadow-[inset_3px_0_0_var(--color-scrub)]",
-                )}
+                sx={{
+                  cursor: "pointer",
+                  px: 1.5,
+                  py: 1,
+                  borderBottom: 1,
+                  borderColor: "divider",
+                  "&:last-of-type": { borderBottom: 0 },
+                  ...(isActive && {
+                    bgcolor: "primary.container",
+                    boxShadow: (t: Theme) => `inset 3px 0 0 ${t.palette.primary.main}`,
+                  }),
+                }}
               >
                 {renderItem(item, { active: isActive })}
-              </li>
+              </Box>
             );
           })}
-        </ul>
+        </Box>
         {expanded && settled && !error && footer && (
-          <div className="border-t border-rule px-3 py-2 text-xs text-ink-2">{footer}</div>
+          <Box sx={{ borderTop: 1, borderColor: "divider", px: 1.5, py: 1, typography: "caption", color: "text.secondary" }}>
+            {footer}
+          </Box>
         )}
-      </div>
-    </div>
+      </Paper>
+    </Box>
   );
 }

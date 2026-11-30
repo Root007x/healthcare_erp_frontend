@@ -25,6 +25,7 @@ import CheckBoxRounded from "@mui/icons-material/CheckBoxRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import { isValidDay } from "@/lib/time";
+import { visuallyHidden } from "@/theme/visuallyHidden";
 import { DayText } from "./data";
 import { ErrorNotice } from "./feedback";
 
@@ -148,6 +149,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   return (
     <NativeSelect
       fullWidth
+      variant="outlined"
       className={className}
       style={style}
       sx={sx}
@@ -257,7 +259,6 @@ export function Field({
     <Box className={className} sx={[{ minWidth: 0 }, ...(Array.isArray(sx) ? sx : [sx])]}>
       <FormLabel
         htmlFor={htmlFor}
-        className={hideLabel ? "sr-only" : undefined}
         sx={
           hideLabel
             ? visuallyHidden
@@ -287,18 +288,6 @@ export function Field({
     </Box>
   );
 }
-
-const visuallyHidden = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  p: 0,
-  m: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-} as const;
 
 /** Spread on a control inside <Field> to wire aria attributes. Pass `hint` when the Field has one. */
 export function fieldAria(id: string, error?: string, hint?: boolean) {
