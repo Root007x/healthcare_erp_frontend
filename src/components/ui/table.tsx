@@ -1,39 +1,54 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/cn";
+import Box from "@mui/material/Box";
+import MuiIconButton from "@mui/material/IconButton";
+import MuiTable from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import type { SxProps, Theme } from "@mui/material/styles";
+import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+
+type Sx = { sx?: SxProps<Theme> };
+const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : sx ? [sx] : []);
+
+/** The record's edge: no inset on the first and last column (the panel already pads). */
+const edge = { "&:first-of-type": { pl: 0 }, "&:last-of-type": { pr: 0 } } as const;
 
 /**
- * Ruled record tables: hairlines between rows, no zebra, no cards. Wide tables scroll
- * inside their own box so the page never scrolls sideways (the box is positioned, so
- * sr-only header cells stay inside it). Pass `label` for a table that can be wider than
- * its column: the box becomes a named, focusable region keyboard users can scroll.
+ * Ruled record tables: hairlines between rows, no zebra. Wide tables scroll inside their
+ * own box so the page never scrolls sideways (the box is positioned, so visually hidden
+ * header cells stay inside it). Pass `label` for a table that can be wider than its
+ * column: the box becomes a named, focusable region keyboard users can scroll.
  */
 export function Table({
   children,
   className,
   label,
+  sx,
   ...rest
-}: HTMLAttributes<HTMLTableElement> & { label?: string }) {
+}: HTMLAttributes<HTMLTableElement> & { label?: string } & Sx) {
   return (
-    <div
-      className="relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+    <Box
+      sx={{ position: "relative", overflowX: "auto", mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 } }}
       {...(label ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
     >
-      <table className={cn("w-full border-collapse text-sm", className)} {...rest}>
+      <MuiTable size="small" className={className} sx={sx} {...rest}>
         {children}
-      </table>
-    </div>
+      </MuiTable>
+    </Box>
   );
 }
 
 export function THead({ children }: { children: ReactNode }) {
-  return <thead className="border-b border-rule-strong text-left">{children}</thead>;
+  return <TableHead>{children}</TableHead>;
 }
 
 export function TBody({ children }: { children: ReactNode }) {
-  return <tbody className="[&>tr]:border-b [&>tr]:border-rule [&>tr:last-child]:border-b-0">{children}</tbody>;
+  return <TableBody sx={{ "& > tr:last-of-type > td": { borderBottom: 0 } }}>{children}</TableBody>;
 }
 
 export function TR({
@@ -41,47 +56,63 @@ export function TR({
   className,
   onClick,
   muted,
+  sx,
   ...rest
-}: HTMLAttributes<HTMLTableRowElement> & { muted?: boolean }) {
+}: HTMLAttributes<HTMLTableRowElement> & { muted?: boolean } & Sx) {
   return (
-    <tr
-      className={cn(
-        onClick && "cursor-pointer hover:bg-paper",
-        muted && "text-ink-3",
-        className,
-      )}
+    <TableRow
+      hover={!!onClick}
+      className={className}
       onClick={onClick}
+      sx={[
+        !!onClick && { cursor: "pointer" },
+        !!muted && { "& > td": { color: "text.muted" } },
+        ...list(sx),
+      ]}
       {...rest}
     >
       {children}
-    </tr>
+    </TableRow>
   );
 }
 
-export function TH({ children, className, align, ...rest }: ThHTMLAttributes<HTMLTableCellElement> & { align?: "right" }) {
+export function TH({
+  children,
+  className,
+  align,
+  sx,
+  ...rest
+}: Omit<ThHTMLAttributes<HTMLTableCellElement>, "align"> & { align?: "right" } & Sx) {
   return (
-    <th
+    <TableCell
+      component="th"
       scope="col"
-      className={cn(
-        "whitespace-nowrap px-3 py-2 text-xs font-semibold text-ink-2 first:pl-0 last:pr-0",
-        align === "right" && "text-right",
-        className,
-      )}
+      align={align}
+      className={className}
+      sx={[edge, ...list(sx)]}
       {...rest}
     >
       {children}
-    </th>
+    </TableCell>
   );
 }
 
-export function TD({ children, className, align, ...rest }: TdHTMLAttributes<HTMLTableCellElement> & { align?: "right" }) {
+export function TD({
+  children,
+  className,
+  align,
+  sx,
+  ...rest
+}: Omit<TdHTMLAttributes<HTMLTableCellElement>, "align"> & { align?: "right" } & Sx) {
   return (
-    <td
-      className={cn("px-3 py-2.5 align-top first:pl-0 last:pr-0", align === "right" && "text-right tabular", className)}
+    <TableCell
+      align={align}
+      className={className}
+      sx={[{ py: 1.25, verticalAlign: "top" }, edge, ...list(sx)]}
       {...rest}
     >
       {children}
-    </td>
+    </TableCell>
   );
 }
 
@@ -105,35 +136,31 @@ export function Pagination({
   const page = Math.floor(offset / limit) + 1;
   const pages = Math.max(1, Math.ceil(total / limit));
   return (
-    <nav className="flex items-center justify-between gap-3 pt-3 text-sm text-ink-2" aria-label="Pagination">
-      <p className="tabular">
+    <Box
+      component="nav"
+      aria-label="Pagination"
+      sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, pt: 1.5, typography: "body2", color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+    >
+      <Box component="p" sx={{ m: 0 }}>
         {from}–{to} of {total.toLocaleString()} {noun}
-      </p>
+      </Box>
       {pages > 1 && (
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            className="inline-flex size-8 items-center justify-center rounded-md hover:bg-paper-2 disabled:opacity-40"
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <MuiIconButton
             onClick={() => onChange(Math.max(0, offset - limit))}
             disabled={offset === 0}
             aria-label="Previous page"
           >
-            <ChevronLeft className="size-4" />
-          </button>
-          <span className="tabular px-1">
+            <ChevronLeftRounded fontSize="small" />
+          </MuiIconButton>
+          <Box component="span" sx={{ px: 0.5 }}>
             Page {page} of {pages}
-          </span>
-          <button
-            type="button"
-            className="inline-flex size-8 items-center justify-center rounded-md hover:bg-paper-2 disabled:opacity-40"
-            onClick={() => onChange(offset + limit)}
-            disabled={to >= total}
-            aria-label="Next page"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
+          </Box>
+          <MuiIconButton onClick={() => onChange(offset + limit)} disabled={to >= total} aria-label="Next page">
+            <ChevronRightRounded fontSize="small" />
+          </MuiIconButton>
+        </Box>
       )}
-    </nav>
+    </Box>
   );
 }

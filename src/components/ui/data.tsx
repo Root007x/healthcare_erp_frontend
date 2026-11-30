@@ -1,10 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { Copy } from "lucide-react";
+import NextLink from "next/link";
+import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
+import MuiIconButton from "@mui/material/IconButton";
+import MuiLink from "@mui/material/Link";
+import type { SxProps, Theme } from "@mui/material/styles";
+import ContentCopyRounded from "@mui/icons-material/ContentCopyRounded";
 import { toast } from "sonner";
 import type { AppointmentStatus, InvoiceStatus, Sex } from "@/api/types";
-import { cn } from "@/lib/cn";
+import { visuallyHidden } from "@/theme/visuallyHidden";
 import { useHospitalToday } from "@/lib/hooks";
 import {
   activeStatusLabel,
@@ -18,50 +23,82 @@ import {
 import { formatMoney } from "@/lib/money";
 import { ageText, formatDateTime, formatDay, formatTime } from "@/lib/time";
 
+type Sx = { sx?: SxProps<Theme> };
+const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : sx ? [sx] : []);
+const tabular = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } as const;
+
 /**
  * Identifiers (P-000123, INV-000042, LOT-0001, J45.909) are set in the Mono cut so
  * similar glyphs can't be confused, and are never truncated.
  */
-export function Ident({ children, copy, className }: { children: string; copy?: boolean; className?: string }) {
-  if (!copy) return <span className={cn("ident", className)}>{children}</span>;
+export function Ident({ children, copy, className, sx }: { children: string; copy?: boolean; className?: string } & Sx) {
+  if (!copy)
+    return (
+      <Box component="span" className={className} sx={[{ typography: "mono" }, ...list(sx)]}>
+        {children}
+      </Box>
+    );
   return (
-    <span className={cn("inline-flex items-center gap-0.5", className)}>
-      <span className="ident">{children}</span>
-      <button
-        type="button"
+    <Box component="span" className={className} sx={[{ display: "inline-flex", alignItems: "center", gap: 0.25 }, ...list(sx)]}>
+      <Box component="span" sx={{ typography: "mono" }}>
+        {children}
+      </Box>
+      <MuiIconButton
+        size="small"
         onClick={(e) => {
           e.stopPropagation();
           void navigator.clipboard?.writeText(children).then(() => toast(`Copied ${children}`));
         }}
-        className="-my-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-paper-2 hover:text-ink"
+        sx={{ my: -0.75, p: 0.5, color: "text.muted", "&:hover": { color: "text.primary" } }}
         aria-label={`Copy ${children}`}
         title="Copy"
       >
-        <Copy className="size-3.5" aria-hidden />
-      </button>
-    </span>
+        <ContentCopyRounded sx={{ fontSize: 14 }} aria-hidden />
+      </MuiIconButton>
+    </Box>
   );
 }
 
 export type Tone = "neutral" | "scrub" | "marker" | "alert" | "caution" | "calm" | "muted";
 
-const dot: Record<Tone, string> = {
-  neutral: "bg-ink-2",
-  scrub: "bg-scrub",
-  marker: "bg-marker-ink",
-  alert: "bg-alert",
-  caution: "bg-caution",
-  calm: "bg-calm",
-  muted: "bg-rule-strong",
+/** The dot (the tone's strong colour) and the chip's fill (its container). */
+const toneColors: Record<Tone, { dot: string; fill: string }> = {
+  neutral: { dot: "text.secondary", fill: "surfaces.container" },
+  scrub: { dot: "primary.main", fill: "primary.container" },
+  marker: { dot: "marker.ink", fill: "marker.container" },
+  alert: { dot: "error.main", fill: "error.container" },
+  caution: { dot: "warning.main", fill: "warning.container" },
+  calm: { dot: "info.main", fill: "info.container" },
+  muted: { dot: "outline.strong", fill: "surfaces.low" },
 };
 
-/** Status is text first: a small mark plus the word, never colour alone. */
-export function StatusMark({ tone, children, className }: { tone: Tone; children: string; className?: string }) {
+/**
+ * Status is text first: a small tonal chip with a dot plus the word, never colour alone.
+ * Rendered as a <span>, so it fits inside a sentence or a <p>.
+ */
+export function StatusMark({ tone, children, className, sx }: { tone: Tone; children: string; className?: string } & Sx) {
+  const c = toneColors[tone];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-sm", tone === "muted" && "text-ink-3", className)}>
-      <span className={cn("size-2 shrink-0 rounded-xs", dot[tone])} aria-hidden />
-      {children}
-    </span>
+    <Chip
+      component="span"
+      size="small"
+      className={className}
+      label={children}
+      icon={<Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: "2px", bgcolor: c.dot, flexShrink: 0 }} />}
+      sx={[
+        {
+          height: 24,
+          bgcolor: c.fill,
+          color: tone === "muted" ? "text.muted" : "text.primary",
+          fontSize: "0.8125rem",
+          fontWeight: 500,
+          verticalAlign: "middle",
+          "& .MuiChip-icon": { ml: "8px", mr: "-2px" },
+          "& .MuiChip-label": { px: "8px" },
+        },
+        ...list(sx),
+      ]}
+    />
   );
 }
 
@@ -117,13 +154,13 @@ export function StockStatusMark({
   if (states.length === 0) return null;
   if (states.length === 1) return <StatusMark tone={stockTone[states[0]]}>{stockStatusLabel[states[0]]}</StatusMark>;
   return (
-    <span className="flex flex-col gap-1">
+    <Box component="span" sx={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
       {states.map((s) => (
         <StatusMark key={s} tone={stockTone[s]}>
           {stockStatusLabel[s]}
         </StatusMark>
       ))}
-    </span>
+    </Box>
   );
 }
 
@@ -156,6 +193,7 @@ export function PatientIdentity({
   href,
   heading,
   className,
+  sx,
 }: {
   patient: PatientIdentityFields;
   size?: "sm" | "md" | "lg";
@@ -164,7 +202,7 @@ export function PatientIdentity({
   href?: string;
   heading?: "h2" | "h3";
   className?: string;
-}) {
+} & Sx) {
   const today = useHospitalToday();
   const details = [
     patient.sex && patient.sex !== "unknown" ? sexLabel[patient.sex] : null,
@@ -173,86 +211,118 @@ export function PatientIdentity({
   ].filter((d): d is string => !!d);
   const sm = size === "sm";
   const block = !sm && heading;
-  const Outer = block ? "div" : "span";
-  const Row = block ? "div" : "span";
-  const Name = block ? heading : "span";
   return (
-    <Outer className={cn(sm ? "inline" : "block", "min-w-0 text-ink", className)}>
-      <Row
-        className={cn(
-          block ? "flex" : "inline-flex",
-          "flex-wrap items-baseline gap-x-2",
-          size === "md" && "text-base",
-          size === "lg" && "text-xl",
-        )}
+    <Box
+      component={block ? "div" : "span"}
+      className={className}
+      sx={[{ display: sm ? "inline" : "block", minWidth: 0, color: "text.primary" }, ...list(sx)]}
+    >
+      <Box
+        component={block ? "div" : "span"}
+        sx={{
+          display: block ? "flex" : "inline-flex",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          columnGap: 1,
+          ...(size === "md" && { fontSize: "0.95rem" }),
+          ...(size === "lg" && { fontSize: "1.35rem", lineHeight: "1.8rem" }),
+        }}
       >
-        <Name className="font-semibold">
+        <Box component={block ? heading : "span"} sx={{ m: 0, font: "inherit", fontWeight: 500 }}>
           {href ? (
-            <Link href={href} className="hover:underline">
+            <MuiLink component={NextLink} href={href} color="inherit" underline="hover">
               {patient.full_name}
-            </Link>
+            </MuiLink>
           ) : (
             patient.full_name
           )}
-        </Name>
-        <Ident copy={copy} className={cn("text-ink-2", size === "lg" ? "text-base" : "text-sm")}>
+        </Box>
+        <Ident copy={copy} sx={{ color: "text.secondary", fontSize: size === "lg" ? "0.95rem" : "0.875rem" }}>
           {patient.patient_number}
         </Ident>
-      </Row>
+      </Box>
       {details.length > 0 && (
-        <span className={cn("tabular text-sm text-ink-2", sm ? "ml-2 inline" : "mt-0.5 block")}>
+        <Box
+          component="span"
+          sx={{ ...tabular, whiteSpace: "normal", typography: "body2", color: "text.secondary", ...(sm ? { ml: 1, display: "inline" } : { mt: 0.25, display: "block" }) }}
+        >
           {details.map((d, i) => (
             <span key={d}>
-              {i > 0 && <span aria-hidden className="text-ink-3"> · </span>}
-              {i > 0 && <span className="sr-only">, </span>}
+              {i > 0 && (
+                <Box component="span" aria-hidden sx={{ color: "text.muted" }}>
+                  {" "}
+                  ·{" "}
+                </Box>
+              )}
+              {i > 0 && (
+                <Box component="span" sx={visuallyHidden}>
+                  ,{" "}
+                </Box>
+              )}
               {d}
             </span>
           ))}
-        </span>
+        </Box>
       )}
-    </Outer>
+    </Box>
   );
 }
+
+const dash = (
+  <Box component="span" sx={{ color: "text.muted" }}>
+    –
+  </Box>
+);
 
 export function MoneyText({
   amount,
   currency,
   className,
   strong,
+  sx,
 }: {
   amount: string | null | undefined;
   currency?: string;
   className?: string;
   strong?: boolean;
-}) {
-  if (amount === null || amount === undefined) return <span className="text-ink-3">–</span>;
+} & Sx) {
+  if (amount === null || amount === undefined) return dash;
   const negative = amount.trim().startsWith("-");
   return (
-    <span className={cn("tabular whitespace-nowrap", strong && "font-semibold", negative && "text-alert", className)}>
+    <Box
+      component="span"
+      className={className}
+      sx={[tabular, !!strong && { fontWeight: 500 }, negative && { color: "error.main" }, ...list(sx)]}
+    >
       {formatMoney(amount, currency)}
-    </span>
+    </Box>
   );
 }
 
 export function DateTimeText({ iso, mode = "datetime" }: { iso: string | null | undefined; mode?: "datetime" | "time" }) {
-  if (!iso) return <span className="text-ink-3">–</span>;
+  if (!iso) return dash;
   return (
-    <time dateTime={iso} className="tabular whitespace-nowrap">
+    <Box component="time" dateTime={iso} sx={tabular}>
       {mode === "time" ? formatTime(iso) : formatDateTime(iso)}
-    </time>
+    </Box>
   );
 }
 
 export function DayText({ day, long }: { day: string | null | undefined; long?: boolean }) {
-  if (!day) return <span className="text-ink-3">–</span>;
+  if (!day) return dash;
   return (
-    <time dateTime={day} className="tabular whitespace-nowrap">
+    <Box component="time" dateTime={day} sx={tabular}>
       {formatDay(day, long ? "long" : "short")}
-    </time>
+    </Box>
   );
 }
 
 export function Person({ person }: { person: { full_name: string | null; email?: string } | null | undefined }) {
-  if (!person) return <span className="text-ink-3">System</span>;
+  if (!person)
+    return (
+      <Box component="span" sx={{ color: "text.muted" }}>
+        System
+      </Box>
+    );
   return <span>{person.full_name || person.email || "Unnamed"}</span>;
 }

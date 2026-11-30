@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
@@ -8,7 +8,8 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { config } from "@/config";
 import { makeQueryClient } from "@/lib/queryClient";
-import { theme } from "@/theme/theme";
+import { fontSans, theme } from "@/theme/theme";
+import { tokens } from "@/theme/tokens";
 
 /**
  * In mock mode the service worker must be running before the first request, so the
@@ -58,9 +59,18 @@ function AppToaster() {
       offset={{ bottom: 88, left: 24 }}
       mobileOffset={{ top: 8, left: 8, right: 8 }}
       closeButton
+      // A Material snackbar: inverse surface, 4px corners, the theme's font.
+      style={
+        {
+          "--normal-bg": tokens.inverseSurface,
+          "--normal-text": tokens.inverseOnSurface,
+          "--normal-border": tokens.inverseSurface,
+          "--border-radius": "4px",
+        } as CSSProperties
+      }
       toastOptions={{
         duration: 5000,
-        className: "!font-sans !rounded-md !border-rule !text-ink !shadow-pop",
+        style: { fontFamily: fontSans, boxShadow: "0 3px 5px -1px rgb(0 0 0 / 0.2), 0 6px 10px 0 rgb(0 0 0 / 0.14)" },
       }}
     />
   );
