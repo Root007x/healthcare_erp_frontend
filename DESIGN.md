@@ -112,6 +112,14 @@ is the queue numerals, the product's one bold element (800).
     adjustment, receiving stock, any `ConfirmDialog`).
 12. **Red money means a negative amount.** `MoneyText` colours negatives; nothing else
     makes money red. Amber money means an amount still owed (`MoneyText owed`).
+13. **Charts are MUI X Charts in a card.** One chart per `ChartCard` (dashboard) with a
+    heading and a one-line subtitle. Colours come from `theme.palette`, never hex in
+    features; status charts reuse the status tones (the marker as `marker.ink`, cancelled
+    as `outline.main`, so a slice shows on white). Every series is named in a legend with
+    its value, the drawing has an `aria-label` summary, and the same numbers sit in a
+    visually hidden table. Money is plotted from `toCents` and every label is formatted
+    from the string with `formatMoney`. A chart says its empty state in a sentence
+    instead of drawing an empty axis.
 
 ### Decisions
 
