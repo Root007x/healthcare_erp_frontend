@@ -28,12 +28,12 @@ boundary or a meaningful mark needs 3:1. Add a token only together with its pair
 | `primaryHover` | `#00585A` | `primary.dark` | Filled button hover | white on it 8.26 |
 | `primaryContainer` / `onPrimaryContainer` | `#CCE8E7` / `#004F51` | `primary.container` / `.onContainer` | Active nav pill, highlighted option, "completed" chip | 7.27 between them |
 | `error` | `#B3261E` | `error.main` | Allergies, destructive actions, unpaid, errors, negative money | 6.23 / 6.54 / 5.91 / 5.36 |
-| `warning` | `#8A5100` | `warning.main` | Waiting, low stock, partly paid, warnings | 6.15 / 6.45 / 5.83 / 5.28 |
+| `warning` | `#8A5100` | `warning.main` | Waiting, low stock, partly paid, a draft consultation, an amount still owed, warnings | 6.15 / 6.45 / 5.83 / 5.28 |
 | `info` | `#2F5D8A` | `info.main` | Booked, informational notices | 6.56 / 6.88 / 6.22 / 5.64 |
 | `errorContainer` / `warningContainer` / `infoContainer` | `#F9DEDC` / `#FFE3C4` / `#DCE8F7` | `*.container` | Notice, chip and banner fills | (background) |
 | `marker` | `#F4D35E` | `marker.main` | Only "with the doctor now" (behind `onSurface`, 11.4:1) | (background) |
 | `markerContainer` | `#FBEFC0` | `marker.container` | Rows of the patient with the doctor | (background) |
-| `markerInk` | `#A88412` | `marker.ink` | The marker as a small status dot | 3.35 / 3.52 / – / – |
+| `markerInk` | `#A88412` | `marker.ink` | The marker as a small status dot (3.05 on `markerContainer`) | 3.35 / 3.52 / – / – |
 | `inverseSurface` / `inverseOnSurface` | `#2B3231` / `#ECF2F1` | `surfaces.inverse` / `.onInverse` | Snackbars, tooltips | 11.56 between them |
 
 White on `primary`, `error`, `warning` and `info` is 6.50, 6.54, 6.45 and 6.88.
@@ -89,7 +89,9 @@ is the queue numerals, the product's one bold element (800).
    Cards (`Section`) group what belongs together; the dashboard's figures may be cards.
    No gradients.
 2. **One bold thing.** The queue numbers and the marker highlight for the patient with
-   the doctor (its sweep is the only orchestrated motion). Nothing else competes.
+   the doctor (its sweep is the only orchestrated motion). Nothing else competes. In a
+   table, that patient's row is `<TR marker>`: the marker container, `text.muted`
+   boundaries on its controls, and its status chip on the surface.
 3. **Status is text first.** `StatusMark` is a small tonal chip with a dot and the word,
    rendered as a `<span>` so it fits in a sentence. Never colour alone.
 4. **Identifiers are never truncated** and use `<Ident>`; long ones (a UUID) may wrap.
@@ -109,16 +111,26 @@ is the queue numerals, the product's one bold element (800).
 11. **"Go back" beside an action that can't be undone** (payment, refund, stock
     adjustment, receiving stock, any `ConfirmDialog`).
 12. **Red money means a negative amount.** `MoneyText` colours negatives; nothing else
-    makes money red.
+    makes money red. Amber money means an amount still owed (`MoneyText owed`).
 
 ### Decisions
 
-- **Balance due is the body colour, weight 500, labelled "Balance due".** A red positive
-  balance read as a refund owed.
+- **An amount still owed is caution (amber), weight 500.** The headline "Balance due" or
+  "Still owed" figure is `<MoneyText owed>`: amber above zero, body colour at zero, so
+  "nothing owed" reads calm. The test is `toCents(amount) > 0n`, never a float, and a
+  void invoice is never owed. Red stays for negative amounts (rule 12), because a red
+  positive balance read as a refund owed. In tables the status chip carries the tone and
+  the balance column is only weight 500 when owed; an amber figure beside a red "Unpaid"
+  chip would send two signals. Print views stay black.
 - **Status tones on clinical records.** "Active" is primary, but an active allergy is
-  error. A draft consultation is neutral.
-- **"Deactivated", never "inactive",** for reference records and accounts that are
-  switched off (`activeStatusLabel`).
+  alert (error) everywhere: the history chip, and every allergy name in the allergy
+  banner and the consultation's sticky line, whatever its severity. Severity stays
+  visible as words after the name ("(mild)"). A draft consultation is caution until it is
+  signed.
+- **"Inactive", never "Deactivated",** for the state of a record or account that is
+  switched off: `activeStatusLabel`, "Include inactive" / "Show inactive" filters,
+  "(inactive)" after a name, "This medicine is inactive". The verb stays on the action:
+  the button says "Deactivate", and its toast echoes it ("Service deactivated").
 - **Disabled with a reason keeps AA**, not Material's 38% fade: `text.muted` on
   `surfaceContainerHigh` (5.01:1) with an `outline.strong` inset. Plain `disabled` and
   `loading` fade, which is fine for a moment. Disabled menu items stay at full opacity in
@@ -146,7 +158,11 @@ is the queue numerals, the product's one bold element (800).
   in, prescribed for, dispensed to or charged, show `PatientIdentity`, not the name
   alone. Dialog titles name the patient; descriptions carry `PatientIdentity size="sm"`.
 - **Irreversible actions.** A confirm states the consequence in `consequence`. The
-  cancel button says "Go back". Forms whose submit creates a permanent record use
+  cancel button says "Go back" (a dialog that only edits says "Cancel"), left of the
+  action, in the dialog's `footer`. A form dialog passes its buttons as `footer` and
+  points the submit at the form (`<Button type="submit" form="adjust-form">`), so the
+  actions sit pinned under the body like `ConfirmDialog`'s, at the foot of a phone's full
+  screen, never mid-body. Forms whose submit creates a permanent record use
   `onKeyDown={preventEnterSubmit}`. Dialogs holding typed work pass
   `confirmDiscard={isDirty}`; pages holding it call `useUnsavedChangesGuard(dirty)`.
 - **Dialogs** remember their opener as they open and return focus to it as they close

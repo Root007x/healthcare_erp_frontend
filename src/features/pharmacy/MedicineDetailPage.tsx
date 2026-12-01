@@ -113,7 +113,7 @@ function Detail() {
           </Notice>
         )}
         {!medicine.is_active && (
-          <Notice tone="info" title="This medicine is deactivated">
+          <Notice tone="info" title="This medicine is inactive">
             Doctors can&apos;t prescribe it. Its stock and history are kept.
           </Notice>
         )}
@@ -230,8 +230,24 @@ function EditMedicineDialog({
       description={canManage ? "Only what you change is saved." : undefined}
       size="lg"
       dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form="medicine-edit-form" variant="primary" loading={isSubmitting}>
+            Save changes
+          </Button>
+        </>
+      }
     >
-      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box
+        component="form"
+        id="medicine-edit-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError message={topError} />
         {canManage && (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
@@ -282,7 +298,7 @@ function EditMedicineDialog({
               />
             </Field>
             <Box sx={{ display: "flex", alignItems: "flex-end", pb: 1.25 }}>
-              <Checkbox label="Active" hint="Deactivated medicines can't be prescribed." {...register("is_active")} />
+              <Checkbox label="Active" hint="Inactive medicines can't be prescribed." {...register("is_active")} />
             </Box>
           </Box>
         )}
@@ -333,17 +349,6 @@ function EditMedicineDialog({
             </Box>
           </Box>
         )}
-
-        <Box
-          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
-        >
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            Save changes
-          </Button>
-        </Box>
       </Box>
     </Dialog>
   );
@@ -630,8 +635,24 @@ function ReceiveDeliveryDialog({
       description={`${medicine.name}${medicine.strength ? ` ${medicine.strength}` : ""}, ${medicineFormLabel(medicine.form)}. One batch per delivery line.`}
       size="lg"
       dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+            Go back
+          </Button>
+          <Button type="submit" form="receive-form" variant="primary" loading={isSubmitting}>
+            Receive delivery
+          </Button>
+        </>
+      }
     >
-      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box
+        component="form"
+        id="receive-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError message={topError} />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field
@@ -694,16 +715,6 @@ function ReceiveDeliveryDialog({
           >
             <Input {...fieldAria("rcv-supplier", errors.supplier?.message)} maxLength={200} {...register("supplier")} />
           </Field>
-        </Box>
-        <Box
-          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
-        >
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Go back
-          </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            Receive delivery
-          </Button>
         </Box>
       </Box>
     </Dialog>

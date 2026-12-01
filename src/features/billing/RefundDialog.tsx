@@ -194,8 +194,7 @@ export function RefundDialog({
               <MoneyText
                 amount={payment.refundable}
                 currency={currency}
-                strong
-                sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+                sx={{ typography: "h2" }}
               />
             </Box>
             {recent.length > 0 ? (
@@ -293,8 +292,7 @@ export function RefundDialog({
           <MoneyText
             amount={payment.refundable}
             currency={currency}
-            strong
-            sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+            sx={{ typography: "h2" }}
           />
         </Box>
         <FormError message={topError} />

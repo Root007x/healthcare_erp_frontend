@@ -21,6 +21,7 @@ import {
   Field,
   FormActions,
   FormError,
+  Ident,
   Input,
   LoadingBlock,
   Notice,
@@ -281,20 +282,10 @@ function RoleForm({ role, permissionList }: { role?: Role; permissionList: Permi
                       <Checkbox
                         key={p.code}
                         // What it lets a person do comes first; the code is the detail under it.
-                        label={
-                          p.description || (
-                            <Box component="span" sx={{ typography: "mono" }}>
-                              {p.code}
-                            </Box>
-                          )
-                        }
+                        label={p.description || <Ident>{p.code}</Ident>}
                         hint={
                           <>
-                            {p.description && (
-                              <Box component="span" sx={{ typography: "mono" }}>
-                                {p.code}
-                              </Box>
-                            )}
+                            {p.description && <Ident>{p.code}</Ident>}
                             {!held && !readOnly && (
                               <Box component="span" sx={{ display: "block", color: "warning.main" }}>
                                 You don&apos;t have this permission, so you can&apos;t grant or remove it.

@@ -51,14 +51,21 @@ export function TBody({ children }: { children: ReactNode }) {
   return <TableBody sx={{ "& > tr:last-of-type > td": { borderBottom: 0 } }}>{children}</TableBody>;
 }
 
+/**
+ * A row. `muted`: an inactive or cancelled record, greyed. `marker`: the patient with the
+ * doctor now (rule 2), on the marker container; it keeps that fill on hover, bordered
+ * controls in it take the `text.muted` boundary (`outline` is under 3:1 there), and its
+ * status chip sits on the surface.
+ */
 export function TR({
   children,
   className,
   onClick,
   muted,
+  marker,
   sx,
   ...rest
-}: HTMLAttributes<HTMLTableRowElement> & { muted?: boolean } & Sx) {
+}: HTMLAttributes<HTMLTableRowElement> & { muted?: boolean; marker?: boolean } & Sx) {
   return (
     <TableRow
       hover={!!onClick}
@@ -67,6 +74,14 @@ export function TR({
       sx={[
         !!onClick && { cursor: "pointer" },
         !!muted && { "& > td": { color: "text.muted" } },
+        !!marker && {
+          bgcolor: "marker.container",
+          "&.MuiTableRow-hover:hover": { bgcolor: "marker.container" },
+          "& .MuiOutlinedInput-notchedOutline, & .MuiButton-outlined": { borderColor: "text.muted" },
+          // The "With the doctor" chip shares the row's fill and would lose its shape;
+          // on the surface its marker-ink dot keeps 3.5:1.
+          "& .MuiChip-root": { bgcolor: "background.paper" },
+        },
         ...list(sx),
       ]}
       {...rest}

@@ -135,7 +135,7 @@ function Catalogue() {
           </Select>
         </Box>
         <Checkbox
-          label="Include deactivated"
+          label="Include inactive"
           checked={includeInactive}
           onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
           sx={{ pb: 1.25 }}
@@ -308,8 +308,24 @@ function AddMedicineDialog({
       description="Name, form and strength together must be new to the catalogue."
       size="lg"
       dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => close(false)} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form="medicine-add-form" variant="primary" loading={isSubmitting}>
+            Add medicine
+          </Button>
+        </>
+      }
     >
-      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box
+        component="form"
+        id="medicine-add-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError message={topError} />
         {unconfirmed && (
           <Notice tone="caution" title="We couldn't confirm the medicine was added">
@@ -402,16 +418,6 @@ function AddMedicineDialog({
               Someone with pricing permission sets the selling price. Until then it can&apos;t be dispensed.
             </Box>
           )}
-        </Box>
-        <Box
-          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
-        >
-          <Button variant="ghost" onClick={() => close(false)} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            Add medicine
-          </Button>
         </Box>
       </Box>
     </Dialog>

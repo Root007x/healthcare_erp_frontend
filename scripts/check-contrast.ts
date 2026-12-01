@@ -41,6 +41,7 @@ const pairs: Pair[] = [
   ["onSurfaceMuted", "primaryContainer", MARK, "control boundary on the primary container"],
   ["markerInk", "background", MARK, "marker status dot"],
   ["markerInk", "surface", MARK, "marker status dot"],
+  ["markerInk", "markerContainer", MARK, "marker status dot in a marker row"],
   ["primary", "surface", MARK, "focus ring"],
   ["primary", "background", MARK, "focus ring"],
 ];

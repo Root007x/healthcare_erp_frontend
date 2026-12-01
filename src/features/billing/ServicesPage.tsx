@@ -155,7 +155,7 @@ function PriceList() {
         {manage && (
           <Box sx={{ pb: 1.25 }}>
             <Checkbox
-              label="Show deactivated services"
+              label="Show inactive services"
               checked={includeInactive}
               onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
             />
@@ -404,8 +404,24 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
       }
       size="lg"
       dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form="service-form" variant="primary" loading={isSubmitting}>
+            {service ? "Save changes" : "Add service"}
+          </Button>
+        </>
+      }
     >
-      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box
+        component="form"
+        id="service-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError message={topError} />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field
@@ -491,24 +507,6 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
               </Select>
             </Field>
           )}
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "flex-end",
-            gap: 1,
-            borderTop: 1,
-            borderColor: "divider",
-            pt: 1.5,
-          }}
-        >
-          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            {service ? "Save changes" : "Add service"}
-          </Button>
         </Box>
       </Box>
     </Dialog>

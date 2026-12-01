@@ -249,15 +249,7 @@ function AppointmentsList() {
                     data-appt-row={a.id}
                     onClick={() => router.push(`/appointments/${a.id}`)}
                     muted={a.status === "cancelled"}
-                    sx={
-                      a.status === "in_consultation"
-                        ? {
-                            bgcolor: "marker.container",
-                            "&.MuiTableRow-hover:hover": { bgcolor: "marker.container" },
-                            "& .MuiOutlinedInput-notchedOutline, & .MuiButton-outlined": { borderColor: "text.muted" },
-                          }
-                        : undefined
-                    }
+                    marker={a.status === "in_consultation"}
                   >
                     <TD sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                       {a.start_at ? (
@@ -268,7 +260,7 @@ function AppointmentsList() {
                         </Box>
                       )}
                     </TD>
-                    <TD sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>
+                    <TD sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>
                       {a.queue_number ?? (
                         <Box component="span" sx={{ color: "text.muted" }}>
                           –

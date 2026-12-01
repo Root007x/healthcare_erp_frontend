@@ -138,14 +138,15 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
               >
                 {historyCategoryLabel[g.category]}
               </Box>
-              <Table>
+              {/* One table per category: from xl, set widths keep the columns aligned across them. */}
+              <Table label={`${historyCategoryLabel[g.category]} entries`}>
                 <THead>
                   <tr>
                     <TH>Entry</TH>
-                    <TH>Severity</TH>
-                    <TH>Status</TH>
-                    <TH>Onset</TH>
-                    <TH>Last recorded</TH>
+                    <TH sx={{ width: { xl: "15%" } }}>Severity</TH>
+                    <TH sx={{ width: { xl: "15%" } }}>Status</TH>
+                    <TH sx={{ width: { xl: "12%" } }}>Onset</TH>
+                    <TH sx={{ width: { xl: "20%" } }}>Last recorded</TH>
                   </tr>
                 </THead>
                 <TBody>
@@ -153,8 +154,9 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                     const withdrawn = e.current.status === "entered_in_error";
                     return (
                       <TR key={e.id} muted={withdrawn}>
-                        {/* Prose: keep it readable when the table scrolls on a phone. */}
-                        <TD sx={{ minWidth: "224px" }}>
+                        {/* Prose: keep it readable when the table scrolls on a phone; a little
+                            narrower on a 1024px desk, so the table fits without scrolling. */}
+                        <TD sx={{ minWidth: { xs: "224px", lg: "192px" } }}>
                           <MuiLink
                             component="button"
                             type="button"
@@ -170,18 +172,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
                             {e.current.title}
                           </MuiLink>
                           {e.current.details && (
-                            <Box
-                              component="span"
-                              sx={{
-                                overflow: "hidden",
-                                display: "block",
-                                WebkitBoxOrient: "vertical",
-                                WebkitLineClamp: 1,
-                                fontSize: "0.875rem",
-                                lineHeight: "1.3rem",
-                                color: "text.secondary",
-                              }}
-                            >
+                            <Box component="span" sx={{ display: "block", typography: "body2", color: "text.secondary" }}>
                               {e.current.details}
                             </Box>
                           )}

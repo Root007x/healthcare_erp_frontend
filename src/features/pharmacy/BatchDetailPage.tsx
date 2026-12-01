@@ -428,8 +428,24 @@ function AdjustDialog({
       title={title}
       description={`Batch ${batch.batch_number}, ${qty(batch.quantity_on_hand)} units on hand.`}
       dismissable={!isSubmitting}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
+            Go back
+          </Button>
+          <Button type="submit" form="adjust-form" variant={kind === "write_off" ? "danger" : "primary"} loading={isSubmitting}>
+            {title}
+          </Button>
+        </>
+      }
     >
-      <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+      <Box
+        component="form"
+        id="adjust-form"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        sx={{ "& > :not(:last-child)": { mb: 2 } }}
+      >
         <FormError error={topError} />
 
         <fieldset>
@@ -570,17 +586,6 @@ function AdjustDialog({
             {...register("reason")}
           />
         </Field>
-
-        <Box
-          sx={{ display: "flex", justifyContent: "flex-end", gap: 1, borderTop: 1, borderColor: "divider", pt: 1.5 }}
-        >
-          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Go back
-          </Button>
-          <Button type="submit" variant={kind === "write_off" ? "danger" : "primary"} loading={isSubmitting}>
-            {title}
-          </Button>
-        </Box>
       </Box>
     </Dialog>
   );

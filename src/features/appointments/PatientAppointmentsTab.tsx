@@ -95,15 +95,7 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
               data-appt-row={a.id}
               onClick={() => router.push(`/appointments/${a.id}`)}
               muted={a.status === "cancelled"}
-              sx={
-                a.status === "in_consultation"
-                  ? {
-                      bgcolor: "marker.container",
-                      "&.MuiTableRow-hover:hover": { bgcolor: "marker.container" },
-                      "& .MuiOutlinedInput-notchedOutline, & .MuiButton-outlined": { borderColor: "text.muted" },
-                    }
-                  : undefined
-              }
+              marker={a.status === "in_consultation"}
             >
               <TD>
                 <DayText day={a.queue_date} />
