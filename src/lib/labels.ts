@@ -206,9 +206,9 @@ export const auditAreas = [
   "user",
 ] as const;
 
-/** Records that are deactivated rather than deleted: one wording everywhere. */
+/** Records that are switched off rather than deleted: "Inactive", one wording everywhere. */
 export function activeStatusLabel(active: boolean) {
-  return active ? "Active" : "Deactivated";
+  return active ? "Active" : "Inactive";
 }
 
 /** Stock states of a medicine (guide 3.10). A row can be low and carry expired units at once. */

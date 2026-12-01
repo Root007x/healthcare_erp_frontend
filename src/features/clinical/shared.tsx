@@ -49,8 +49,8 @@ import Box from "@mui/material/Box";
 
 /* ---------------------------------------------------------- status marks */
 
-/** A draft is a state, not a warning: neutral, so it never reads as "Waiting" (caution). */
-const consultationTone: Record<ConsultationStatus, Tone> = { draft: "neutral", signed: "scrub" };
+/** A draft is unfinished work: caution until it is signed (owner decision, DESIGN.md). */
+const consultationTone: Record<ConsultationStatus, Tone> = { draft: "caution", signed: "scrub" };
 export function ConsultationStatusMark({ status }: { status: ConsultationStatus }) {
   return <StatusMark tone={consultationTone[status]}>{consultationStatusLabel[status]}</StatusMark>;
 }

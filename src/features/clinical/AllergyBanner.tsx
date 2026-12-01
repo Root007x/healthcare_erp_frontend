@@ -43,14 +43,8 @@ function AllergyList({ allergies }: { allergies: HistoryEntry[] }) {
       </Box>
       {allergies.map((a, i) => (
         <span key={a.id}>
-          <Box
-            component="span"
-            sx={{
-              fontWeight: 500,
-              color:
-                a.current.severity === "severe" || a.current.severity === "life_threatening" ? "error.main" : undefined,
-            }}
-          >
+          {/* Every active allergy is alert; the severity stays as words after it. */}
+          <Box component="span" sx={{ fontWeight: 500, color: "error.main" }}>
             {a.current.title}
           </Box>
           {a.current.severity && (

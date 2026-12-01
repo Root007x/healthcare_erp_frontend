@@ -122,7 +122,7 @@ function Users() {
                 {counts.pending} waiting to accept an invitation
               </Box>
               <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                {counts.inactive} deactivated
+                {counts.inactive} inactive
               </Box>
             </>
           )
@@ -160,7 +160,7 @@ function Users() {
             <option value="">Any status</option>
             <option value="active">Active</option>
             <option value="pending">Invitation pending</option>
-            <option value="inactive">Deactivated</option>
+            <option value="inactive">Inactive</option>
           </Select>
         </Box>
         <Box sx={{ width: "208px" }}>

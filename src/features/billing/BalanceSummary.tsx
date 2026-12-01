@@ -40,15 +40,11 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
   return (
     <div>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1.5, rowGap: 0.5 }}>
-        <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+        <Box component="span" sx={{ typography: "body2", color: "text.secondary" }}>
           Balance due
         </Box>
-        <MoneyText
-          amount={data.outstanding}
-          currency={data.currency}
-          sx={{ fontSize: "1.35rem", lineHeight: "1.8rem", fontWeight: 500 }}
-        />
-        <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
+        <MoneyText amount={data.outstanding} currency={data.currency} owed sx={{ typography: "subtitle1" }} />
+        <Box component="span" sx={{ typography: "body2", color: "text.muted" }}>
           {data.open_invoices.length === 0
             ? "Nothing owed"
             : `on ${data.open_invoices.length} open invoice${data.open_invoices.length === 1 ? "" : "s"}`}

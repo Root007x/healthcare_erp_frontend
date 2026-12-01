@@ -302,7 +302,7 @@ function InvoiceBuilder({
                     component="p"
                     sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
                   >
-                    Already owes <MoneyText amount={balance.data.outstanding} currency={currency} strong /> on{" "}
+                    Already owes <MoneyText amount={balance.data.outstanding} currency={currency} strong owed /> on{" "}
                     {balance.data.open_invoices.length} open invoice{balance.data.open_invoices.length === 1 ? "" : "s"}
                     .
                   </Box>

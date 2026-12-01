@@ -121,7 +121,7 @@ function StaffRegister() {
               {departments.data?.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
-                  {d.is_active ? "" : " (deactivated)"}
+                  {d.is_active ? "" : " (inactive)"}
                 </option>
               ))}
             </Select>
@@ -129,7 +129,7 @@ function StaffRegister() {
         )}
         <Checkbox
           sx={{ pb: 1.25 }}
-          label="Include deactivated"
+          label="Include inactive"
           checked={inactive === "1"}
           onChange={(e) => setInactive(e.target.checked ? "1" : null, { offset: null })}
         />

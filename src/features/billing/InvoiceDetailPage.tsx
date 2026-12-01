@@ -328,11 +328,7 @@ function Totals({ inv }: { inv: Invoice }) {
           Balance due
         </Box>
         <dd>
-          <MoneyText
-            amount={inv.balance}
-            currency={inv.currency}
-            sx={{ fontSize: "1.075rem", lineHeight: "1.5rem", fontWeight: 500 }}
-          />
+          <MoneyText amount={inv.balance} currency={inv.currency} owed={inv.status !== "void"} sx={{ typography: "h2" }} />
         </dd>
       </Box>
     </Box>

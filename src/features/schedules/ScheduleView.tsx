@@ -85,7 +85,7 @@ export function ScheduleView({ doctorId, mine = false }: { doctorId: string; min
       />
 
       {info.isActive === false && (
-        <Notice tone="caution" sx={{ mb: 2.5 }} title="This doctor's staff record is deactivated">
+        <Notice tone="caution" sx={{ mb: 2.5 }} title="This doctor's staff record is inactive">
           They can&apos;t be booked whatever the schedule says.
         </Notice>
       )}

@@ -49,7 +49,7 @@ export function userStatus(u: Pick<User, "is_active" | "email_verified">): UserS
 export const userStatusLabel: Record<UserStatus, string> = {
   active: "Active",
   pending: "Invitation pending",
-  inactive: "Deactivated",
+  inactive: "Inactive",
 };
 
 /* ----------------------------------------------------------------- staff */

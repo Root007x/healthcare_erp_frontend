@@ -388,7 +388,7 @@ function ActorPicker({ value, onChange, error }: { value: string; onChange: (v: 
         {users?.map((u) => (
           <option key={u.id} value={u.id}>
             {personLabel(u)}
-            {!u.is_active ? " (deactivated)" : ""}
+            {!u.is_active ? " (inactive)" : ""}
           </option>
         ))}
       </Select>

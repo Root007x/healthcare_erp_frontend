@@ -131,7 +131,7 @@ function StaffDetail() {
       />
 
       {!staff.is_active && (
-        <Notice tone="caution" sx={{ mb: 2.5 }} title="This staff record is deactivated">
+        <Notice tone="caution" sx={{ mb: 2.5 }} title="This staff record is inactive">
           {isDoctor
             ? "The doctor can't be booked, and their linked account no longer acts as the doctor."
             : "It no longer appears in pickers."}
@@ -252,7 +252,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
   const deptOptions = useMemo(() => {
     const list = (departments.data ?? []).map((d) => ({ id: d.id, label: `${d.name} (${d.code})` }));
     if (staff.department && !list.some((d) => d.id === staff.department!.id)) {
-      list.unshift({ id: staff.department.id, label: `${staff.department.name} (deactivated)` });
+      list.unshift({ id: staff.department.id, label: `${staff.department.name} (inactive)` });
     }
     return list;
   }, [departments.data, staff.department]);
@@ -932,7 +932,7 @@ function SetEditorInner({ legend, hint, held, active, onSave, saveLabel, emptyTe
       .map((h) => ({
         id: h.id,
         label: h.name,
-        note: "Deactivated: can be removed, not added back",
+        note: "Inactive: can be removed, not added back",
         disabled: !value.includes(h.id),
       })),
   ];

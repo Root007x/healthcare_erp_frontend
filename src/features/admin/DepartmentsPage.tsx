@@ -116,7 +116,7 @@ function DepartmentsTab() {
         {manage && (
           <Checkbox
             sx={{ pb: 1.25 }}
-            label="Show deactivated"
+            label="Show inactive"
             checked={showInactive}
             onChange={(e) => setShowInactive(e.target.checked)}
           />
@@ -522,7 +522,7 @@ function SpecializationsTab() {
         {manage && (
           <Checkbox
             sx={{ pb: 1.25 }}
-            label="Show deactivated"
+            label="Show inactive"
             checked={showInactive}
             onChange={(e) => setShowInactive(e.target.checked)}
           />

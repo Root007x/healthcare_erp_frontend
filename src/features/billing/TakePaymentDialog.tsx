@@ -284,8 +284,8 @@ function PaymentForm({
         <MoneyText
           amount={invoice.balance}
           currency={invoice.currency}
-          strong
-          sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+          owed
+          sx={{ typography: "h2" }}
         />
       </Box>
       <Notice tone="caution" live="polite">
@@ -451,8 +451,8 @@ function UnconfirmedStage({
             <MoneyText
               amount={invoice.balance}
               currency={invoice.currency}
-              strong
-              sx={{ fontSize: "1.075rem", lineHeight: "1.5rem" }}
+              owed
+              sx={{ typography: "h2" }}
             />
           </Box>
           {recent.length > 0 ? (

@@ -20,7 +20,7 @@ import {
   stockStatusLabel,
   type StockStatus,
 } from "@/lib/labels";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toCents } from "@/lib/money";
 import { ageText, formatDateTime, formatDay, formatTime } from "@/lib/time";
 
 type Sx = { sx?: SxProps<Theme> };
@@ -287,25 +287,38 @@ const dash = (
   </Box>
 );
 
+/**
+ * Money in tabular figures. A negative amount is red (rule 12: nothing else makes money
+ * red). `owed` marks an amount still to be paid (a balance due): above zero it takes the
+ * caution tone; zero stays in the body colour, so "nothing owed" reads as calm.
+ */
 export function MoneyText({
   amount,
   currency,
   className,
   strong,
+  owed,
   sx,
 }: {
   amount: string | null | undefined;
   currency?: string;
   className?: string;
   strong?: boolean;
+  owed?: boolean;
 } & Sx) {
   if (amount === null || amount === undefined) return dash;
-  const negative = amount.trim().startsWith("-");
+  const cents = toCents(amount);
   return (
     <Box
       component="span"
       className={className}
-      sx={[tabular, !!strong && { fontWeight: 500 }, negative && { color: "error.main" }, ...list(sx)]}
+      sx={[
+        tabular,
+        !!strong && { fontWeight: 500 },
+        cents < 0n && { color: "error.main" },
+        !!owed && cents > 0n && { color: "warning.main" },
+        ...list(sx),
+      ]}
     >
       {formatMoney(amount, currency)}
     </Box>
