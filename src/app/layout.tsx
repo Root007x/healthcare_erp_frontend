@@ -24,7 +24,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" nonce={nonce}>
-      <body>
+      {/* Extensions (ColorZilla, Grammarly…) add attributes to <body> before React loads;
+          this ignores only <body>'s own attributes, not its children. */}
+      <body suppressHydrationWarning>
         {/* MUI's styles carry the CSP nonce. */}
         <AppRouterCacheProvider options={{ nonce }}>
           <Providers>{children}</Providers>
