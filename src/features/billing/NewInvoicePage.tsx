@@ -243,13 +243,16 @@ function InvoiceBuilder({
   };
 
   const itemsError = errors.items?.message ?? errors.items?.root?.message;
-  const issueReason = unconfirmed
+  const blockedReason = unconfirmed
     ? "Check the invoices above before issuing again."
     : identity
       ? null
       : identityPending && !(canReadPatients ? patient.error : fromInvoice.error)
         ? "Loading the patient…"
         : "Can't show who this patient is. Open the invoice from the list instead.";
+  // An invoice needs at least one line (guide 8); say so before the click, not after.
+  const issueReason =
+    blockedReason ?? (fields.length === 0 ? "Add at least one service from the price list to issue the invoice." : null);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} onKeyDown={preventEnterSubmit} noValidate>
@@ -522,6 +525,11 @@ function InvoiceBuilder({
           >
             Issue invoice
           </Button>
+          {issueReason && !isSubmitting && (
+            <Box component="p" sx={{ fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+              {issueReason}
+            </Box>
+          )}
         </Box>
       </Box>
     </form>
