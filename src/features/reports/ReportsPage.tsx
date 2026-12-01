@@ -45,7 +45,7 @@ import type {
   ServiceCategory,
   Sex,
 } from "@/api/types";
-import { useReport, type ReportMap, type ReportName } from "./api";
+import { useReport, type ReportMap, type ReportName } from "@/api/reports";
 import { BarListChart, ColumnChart, type ChartDatum } from "./charts";
 import Box from "@mui/material/Box";
 import DownloadRounded from "@mui/icons-material/DownloadRounded";
