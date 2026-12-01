@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import { LineChart } from "@mui/x-charts/LineChart";
@@ -12,6 +13,18 @@ import { ChartCard, HiddenTable } from "./ChartCard";
 /** Money strings become numbers only to place points; every label is formatted from the string. */
 const plot = (amount: string) => Number(fromCents(toCents(amount)));
 
+/**
+ * Short axis labels ("BDT 15K"). The code comes from the server: an unknown one makes Intl
+ * throw, so fall back to plain compact numbers rather than take the page down.
+ */
+function compactMoney(currency: string): Intl.NumberFormat {
+  try {
+    return new Intl.NumberFormat(config.locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+  } catch {
+    return new Intl.NumberFormat(config.locale, { notation: "compact", maximumFractionDigits: 1 });
+  }
+}
+
 /** Invoiced and collected per hospital day, the 7 days ending today. Needs reports:financial. */
 export function RevenueTrend({ today }: { today: string }) {
   const p = useTheme().palette;
@@ -19,9 +32,9 @@ export function RevenueTrend({ today }: { today: string }) {
   const query = useReport("revenue", from, today, true);
   const report = query.data;
   const rows = report?.rows ?? [];
-  const currency = report?.currency ?? config.currency;
+  const currency = report?.currency || config.currency;
   const money = (amount: string) => formatMoney(amount, currency);
-  const compact = new Intl.NumberFormat(config.locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+  const compact = useMemo(() => compactMoney(currency), [currency]);
 
   const quiet = rows.every((r) => toCents(r.collected) === 0n && toCents(r.invoiced) === 0n);
   const summary = `Last 7 days: ${rows
