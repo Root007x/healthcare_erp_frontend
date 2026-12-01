@@ -35,6 +35,7 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { config } from "@/config";
+import { AllergyBanner } from "@/features/clinical/AllergyBanner";
 import { routeLabel } from "@/lib/labels";
 import { dispense, invalidateAfterDispense, pharmacyKeys, type DispenseLine } from "./api";
 import { MedicineName, parsePrescriptionId, qty } from "./shared";
@@ -135,6 +136,8 @@ function Dispense() {
       <RxHeader rx={rx} />
 
       <Box sx={{ "& > :not(:last-child)": { mb: 2.5 } }}>
+        <PatientAllergies patientId={rx.patient.id} />
+
         {unconfirmed && (
           <UnconfirmedNotice
             state={unconfirmed}
@@ -180,6 +183,22 @@ function Dispense() {
         <EarlierHandovers status={status} excludeId={result?.id} />
       </Box>
     </>
+  );
+}
+
+/**
+ * The patient's active allergies before anything is handed over. Reading them needs
+ * `medical_history:read`, which the starter pharmacist role doesn't have (guide 2). Then
+ * say so, so a missing banner isn't read as "no allergies".
+ */
+function PatientAllergies({ patientId }: { patientId: string }) {
+  const { can } = useAuth();
+  if (can("medical_history:read")) return <AllergyBanner patientId={patientId} sx={{}} />;
+  return (
+    <Notice tone="caution" title="Allergies aren't shown">
+      Reading a patient&apos;s allergies needs the medical_history:read permission, which this account doesn&apos;t
+      have.
+    </Notice>
   );
 }
 
