@@ -37,6 +37,7 @@ import {
   WithReason,
   fieldAria,
 } from "@/components/ui";
+import { appointmentKeys, useAppointments } from "@/features/appointments/api";
 import { changedFields, serverFormError } from "@/lib/forms";
 import { employmentTypeLabel, options, staffTypeLabel } from "@/lib/labels";
 import {
@@ -350,6 +351,8 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
 /* -------------------------------------------------------- linked account */
 
 const DOCTOR_LINK_PERMS = ["schedules:read", "appointments:read", "appointments:manage"];
+const IN_CONSULTATION_REASON =
+  "This doctor has a patient in consultation, so the link can't change. Complete that appointment first.";
 
 function LinkedAccount({ staff }: { staff: Staff }) {
   const qc = useQueryClient();
@@ -386,13 +389,23 @@ function LinkedAccount({ staff }: { staff: Staff }) {
           permissions,
         )
       : [];
-  const changeReason = doctorReason ?? escalationReason(linkedMissing);
+  // Guide 3.12, 11.5: a doctor's link can't change while they have a patient in
+  // consultation (409), even one left open from an earlier day. Same query as the queue board.
+  const openVisits = useAppointments(
+    { doctor_id: staff.id, status: "in_consultation", limit: 20 },
+    { enabled: isDoctor && manage && !doctorReason },
+  );
+  const openVisit = openVisits.data?.items[0] ?? null;
+  const consultReason = openVisit ? IN_CONSULTATION_REASON : null;
+  const changeReason = doctorReason ?? consultReason ?? escalationReason(linkedMissing);
+  const linkReason = doctorReason ?? consultReason;
 
   const unlink = async () => {
     try {
       await api.put(`/staff/${staff.id}/account`, { user_id: null });
     } finally {
       invalidateStaff(qc);
+      void qc.invalidateQueries({ queryKey: appointmentKeys.lists() });
     }
     toast.success("Account unlinked");
   };
@@ -463,8 +476,8 @@ function LinkedAccount({ staff }: { staff: Staff }) {
             No account is linked.
           </Box>
           {manage && (
-            <WithReason reason={doctorReason}>
-              <Button variant="primary" onClick={() => setPickerOpen(true)} disabled={!!doctorReason}>
+            <WithReason reason={linkReason}>
+              <Button variant="primary" onClick={() => setPickerOpen(true)} disabled={!!linkReason}>
                 Link account
               </Button>
             </WithReason>
@@ -476,7 +489,14 @@ function LinkedAccount({ staff }: { staff: Staff }) {
           This is your own account. Nobody links or unlinks their own account.
         </Box>
       )}
-      {isDoctor && linked && (
+      {manage && !isOwn && !doctorReason && openVisit && (
+        <Box component="p" sx={{ mt: 1.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+          {IN_CONSULTATION_REASON}{" "}
+          <TextLink href={`/appointments/${openVisit.id}`}>Open the appointment</TextLink>
+        </Box>
+      )}
+      {manage && !isOwn && isDoctor && !doctorReason && openVisits.isError && (
+        // Can't tell: state the rule, and the server's 409 still says it if it applies.
         <Box component="p" sx={{ mt: 1.5, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
           The link can&apos;t change while this doctor has a patient in consultation. Complete that appointment first.
         </Box>
@@ -572,6 +592,8 @@ function LinkDialog({
     } catch (e) {
       setError(e);
       invalidateStaff(qc);
+      // A 409 may mean the doctor now has a patient in consultation: refresh that reason.
+      void qc.invalidateQueries({ queryKey: appointmentKeys.lists() });
     } finally {
       setBusy(false);
     }
