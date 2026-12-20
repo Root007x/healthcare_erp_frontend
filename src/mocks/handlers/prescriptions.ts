@@ -1,7 +1,7 @@
 /** Prescriptions: issued on a consultation, cancelled but never edited (guide 3.8). */
 import type { Route as DrugRoute } from "@/api/types";
-import { byId, mustFind } from "../domain";
-import { badRequest, forbidden } from "../lib/errors";
+import { byId, mustFind, safetyWarnings } from "../domain";
+import { badRequest, conflict, forbidden } from "../lib/errors";
 import { created, route, type Ctx } from "../lib/http";
 import { uuid } from "../lib/random";
 import { nowIso } from "../lib/time";
@@ -48,6 +48,7 @@ export const prescriptionHandlers = [
       const v = new Validator(ctx.body);
       const list = v.list("items", { required: true, min: 1, max: 30 }) ?? [];
       const notes = v.str("notes", { max: 1000 });
+      const overrideReason = v.str("override_reason", { min: 3, max: 500 });
       const items: PrescriptionItemRow[] = [];
       list.forEach((raw, i) => {
         const iv = new Validator((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, ["body", "items", i], v.errors);
@@ -77,6 +78,16 @@ export const prescriptionHandlers = [
         if (!m) throw badRequest(`Unknown medicine: ${item.medicine_id}`);
         if (!m.is_active) throw badRequest(`${m.name} ${m.strength ?? ""} is deactivated`.replace(/ +/g, " ").trim());
       }
+      // Guide 3.8: allergies and the same drug twice refuse it, unless overridden with a reason.
+      const patientId = byId(db.appointments, c.appointment_id)!.patient_id;
+      const warnings = safetyWarnings(patientId, items.map((i) => i.medicine_id));
+      if (warnings.length && !overrideReason) {
+        auditCtx(ctx, { action: "prescription.safety_warned", resource_type: "consultation", resource_id: c.id, patient_id: patientId, details: { warnings: [...new Set(warnings.map((w) => w.kind))].sort() } });
+        throw conflict(
+          "Check these safety warnings before prescribing. To prescribe anyway, send the request again with an override_reason.",
+          { warnings },
+        );
+      }
       const rx: PrescriptionRow = {
         id: uuid(),
         consultation_id: c.id,
@@ -86,8 +97,8 @@ export const prescriptionHandlers = [
         issued_by: ctx.actor,
         issued_at: nowIso(),
         cancellation: null,
-        override_reason: null,
-        overridden_warnings: null,
+        override_reason: warnings.length ? overrideReason! : null,
+        overridden_warnings: warnings.length ? warnings : null,
       };
       db.prescriptions.push(rx);
       auditCtx(ctx, { action: "prescription.issued", resource_type: "prescription", resource_id: rx.id, patient_id: patientOfPrescription(rx), details: { items: items.length } });

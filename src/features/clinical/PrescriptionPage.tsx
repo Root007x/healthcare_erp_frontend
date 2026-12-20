@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
+  OverriddenWarnings,
   Button,
   ButtonLink,
   DateTimeText,
@@ -177,6 +178,9 @@ function PrescriptionView() {
             <DateTimeText iso={rx.cancellation.cancelled_at} />. Reason: {rx.cancellation.reason}
           </Notice>
         )}
+        <Box sx={{ mt: 2, "&:empty": { display: "none" } }}>
+          <OverriddenWarnings reason={rx.override_reason} warnings={rx.overridden_warnings} />
+        </Box>
 
         <Box
           component="dl"

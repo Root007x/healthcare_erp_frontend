@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Prescription } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button, ButtonLink, ErrorNotice, LoadingBlock, Section } from "@/components/ui";
+import { Button, ButtonLink, ErrorNotice, LoadingBlock, Section, OverriddenWarnings } from "@/components/ui";
 import { useConsultationPrescriptions } from "./api";
 import { PrescribeDialog, type PrescribingPatient } from "./PrescribeDialog";
 import {
@@ -107,6 +107,9 @@ export function ConsultationPrescriptions({
                   </Box>
                 </Box>
                 <PrescriptionItemsTable items={p.items} />
+                <Box sx={{ mt: 1, "&:empty": { display: "none" } }}>
+                  <OverriddenWarnings reason={p.override_reason} warnings={p.overridden_warnings} />
+                </Box>
                 {p.notes && (
                   <Box
                     component="p"

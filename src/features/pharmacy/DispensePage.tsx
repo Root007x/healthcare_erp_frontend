@@ -10,6 +10,7 @@ import type { Dispensation, DispensingStatus, Prescription } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
+  OverriddenWarnings,
   Button,
   ButtonLink,
   DateTimeText,
@@ -161,6 +162,9 @@ function Dispense() {
             Nothing more can be dispensed from it. Anything handed over earlier stays dispensed and billed.
           </Notice>
         )}
+
+        {/* Guide 3.8: the doctor prescribed despite these; the pharmacy sees them too. */}
+        <OverriddenWarnings reason={rx.override_reason} warnings={rx.overridden_warnings} />
 
         <DispenseForm
           // Remount with fresh defaults whenever what remains changes (after a handover or reload).

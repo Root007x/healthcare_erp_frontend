@@ -7,3 +7,4 @@ export * from "./form";
 export * from "./layout";
 export * from "./menu";
 export * from "./table";
+export * from "./safety";

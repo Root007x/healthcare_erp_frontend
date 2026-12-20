@@ -216,7 +216,7 @@ export interface PrescriptionItemBody {
 
 export const issuePrescription = (
   consultationId: string,
-  body: { items: PrescriptionItemBody[]; notes: string | null },
+  body: { items: PrescriptionItemBody[]; notes: string | null; override_reason?: string },
 ) => api.post<Prescription>(`/consultations/${consultationId}/prescriptions`, body);
 
 export const cancelPrescription = (prescriptionId: string, reason: string) =>

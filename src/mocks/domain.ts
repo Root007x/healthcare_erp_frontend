@@ -9,6 +9,7 @@ import type {
   Money,
   PaymentMethod,
   PersonRef,
+  SafetyWarning,
   ServiceCategory,
   Uuid,
 } from "@/api/types";
@@ -550,4 +551,70 @@ export function reportPeriod(from: string | undefined, to: string | undefined) {
   const days: string[] = [];
   for (let d = dateFrom; d <= dateTo; d = addDays(d, 1)) days.push(d);
   return { dateFrom, dateTo, days };
+}
+
+/* ------------------------------------------------------------- safety */
+
+// Backend `app/services/prescription_safety.py`: words, not a drug database.
+const SAFETY_NOISE = new Set([
+  "allergy", "allergic", "intolerance", "reaction", "drug", "drugs", "medicine", "medicines", "group",
+  "class", "acid", "sodium", "potassium", "hydrochloride", "trihydrate", "monohydrate", "sulfate", "sulphate",
+]);
+
+function safetyWords(...texts: (string | null | undefined)[]): string[] {
+  const out = new Set<string>();
+  for (const t of texts) for (const w of (t ?? "").toLowerCase().match(/[a-z0-9]+/g) ?? []) out.add(w);
+  return [...out].filter((w) => w.length >= 4 && !SAFETY_NOISE.has(w));
+}
+
+/**
+ * Warnings before medicines go to a patient (prescribing, counter sales, ward orders):
+ * active allergies the medicines match, and the same drug twice. `medicineIds` in order,
+ * one per item. `alsoRunning` counts as already given (a stay's running orders).
+ */
+export function safetyWarnings(patientId: Uuid, medicineIds: Uuid[], alsoRunning: Uuid[] = []): SafetyWarning[] {
+  const meds = medicineIds.map((id) => byId(db.medicines, id)).filter((m): m is MedicineRow => !!m);
+  const label = (m: MedicineRow) => {
+    const details = [m.generic_name, m.drug_class].filter(Boolean).join(", ");
+    return details ? `${m.name} (${details})` : m.name;
+  };
+  const warnings: SafetyWarning[] = [];
+  const allergies = db.history.filter(
+    (e) => e.patient_id === patientId && e.category === "allergy" && e.versions.at(-1)!.status === "active",
+  );
+  const distinct = [...new Map(meds.map((m) => [m.id, m])).values()];
+  for (const a of allergies) {
+    const v = a.versions.at(-1)!;
+    const allergen = safetyWords(v.title);
+    for (const m of distinct) {
+      const terms = safetyWords(m.name, m.generic_name, m.drug_class);
+      if (!allergen.some((x) => terms.some((y) => x.startsWith(y) || y.startsWith(x)))) continue;
+      const severity = v.severity ? ` (${v.severity.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())})` : "";
+      warnings.push({
+        kind: "allergy",
+        message: `${label(m)} may trigger the recorded allergy: ${v.title}${severity}`,
+        medicine_ids: [m.id],
+        allergy_entry_id: a.id,
+      });
+    }
+  }
+  const groups = new Map<string, MedicineRow[]>();
+  const running = alsoRunning.map((id) => byId(db.medicines, id)).filter((m): m is MedicineRow => !!m);
+  for (const m of [...running, ...meds]) {
+    const key = (m.generic_name ?? "").trim().toLowerCase() || `id:${m.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), m]);
+  }
+  for (const same of groups.values()) {
+    if (same.length < 2) continue;
+    const names = [...new Set(same.map((m) => m.name))].sort();
+    warnings.push({
+      kind: "duplicate_drug",
+      message:
+        names.length === 1
+          ? `${names[0]} is on this prescription ${same.length} times`
+          : `${names.join(" and ")} are the same drug (${same[0].generic_name})`,
+      medicine_ids: [...new Set(same.map((m) => m.id))],
+    });
+  }
+  return warnings;
 }

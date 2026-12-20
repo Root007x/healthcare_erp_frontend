@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isApiError } from "@/api/client";
-import type { Prescription } from "@/api/types";
+import type { Prescription, SafetyWarning } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   Button,
@@ -16,9 +16,12 @@ import {
   IconButton,
   Input,
   PatientIdentity,
+  SafetyOverride,
   Select,
   Textarea,
   fieldAria,
+  overrideReasonProblem,
+  safetyWarningsOf,
   type PatientIdentityFields,
 } from "@/components/ui";
 import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
@@ -59,6 +62,13 @@ export function PrescribeDialog({
   const qc = useQueryClient();
   const { user } = useAuth();
   const [topError, setTopError] = useState<string | null>(null);
+  // Guide 3.8: a 409 with `warnings` (an allergy, or the same drug twice) saved nothing.
+  // The doctor changes the medicines, or gives a reason and issues again.
+  const [warned, setWarned] = useState<{ warnings: SafetyWarning[]; medicines: string } | null>(null);
+  const [override, setOverride] = useState("");
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+  // By id, not a ref: onSubmit is handed to handleSubmit during render.
+  const focusOverride = () => setTimeout(() => document.getElementById("rx-override")?.focus(), 0);
   const form = useForm<PrescribeInput, unknown, PrescribeOutput>({
     resolver: zodResolver(prescribeSchema),
     defaultValues: { items: [emptyItem()], notes: "" },
@@ -72,9 +82,20 @@ export function PrescribeDialog({
   } = form;
   const items = useFieldArray({ control, name: "items" });
   const addRef = useRef<HTMLButtonElement>(null);
+  // The warnings are about the medicines they were found for: change those and they go.
+  const medicines = (useWatch({ control, name: "items" }) ?? []).map((it) => it?.medicine_id ?? "").join(",");
+  const warnings = warned && warned.medicines === medicines ? warned.warnings : null;
 
   const onSubmit = async (v: PrescribeOutput) => {
     setTopError(null);
+    if (warnings) {
+      const problem = overrideReasonProblem(override);
+      setOverrideError(problem);
+      if (problem) {
+        focusOverride();
+        return;
+      }
+    }
     const known = new Set(
       (qc.getQueryData<Prescription[]>(clinicalKeys.consultationPrescriptions(consultationId)) ?? []).map((p) => p.id),
     );
@@ -90,6 +111,8 @@ export function PrescribeDialog({
           instructions: it.instructions,
         })),
         notes: v.notes,
+        // Only counts if the server still finds warnings; ignored otherwise.
+        ...(warnings ? { override_reason: override.trim() } : {}),
       });
       toast.success("Prescription issued");
       onClose();
@@ -114,6 +137,12 @@ export function PrescribeDialog({
             ? "Couldn't reach the server, and the prescription isn't in the list, so it wasn't issued. Try again."
             : "Couldn't confirm with the server whether the prescription was issued. Close this, reload the list and check before issuing it again.",
         );
+        return;
+      }
+      const found = safetyWarningsOf(err);
+      if (found) {
+        setWarned({ warnings: found, medicines: v.items.map((it) => it.medicine_id).join(",") });
+        focusOverride();
         return;
       }
       setTopError(applyServerErrors(err, setError, PRESCRIBE_FIELDS));
@@ -148,8 +177,13 @@ export function PrescribeDialog({
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
             Close without issuing
           </Button>
-          <Button variant="primary" type="submit" form="prescribe-form" loading={isSubmitting}>
-            Issue prescription
+          <Button
+            variant={warnings ? "danger" : "primary"}
+            type="submit"
+            form="prescribe-form"
+            loading={isSubmitting}
+          >
+            {warnings ? "Issue anyway" : "Issue prescription"}
           </Button>
         </>
       }
@@ -164,6 +198,19 @@ export function PrescribeDialog({
       >
         <AllergyBanner patientId={patient.id} sx={{}} />
         <FormError message={topError} />
+        {warnings && (
+          <SafetyOverride
+            warnings={warnings}
+            reason={override}
+            onReasonChange={(r) => {
+              setOverride(r);
+              if (overrideError) setOverrideError(overrideReasonProblem(r));
+            }}
+            error={overrideError}
+            verb="prescribe"
+            id="rx-override"
+          />
+        )}
         {itemsError && (
           <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "error.main" }} role="alert">
             {itemsError}
