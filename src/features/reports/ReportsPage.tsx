@@ -450,6 +450,8 @@ function Revenue({ data }: { data: RevenueReport }) {
               <TH align="right">Invoices</TH>
               <TH align="right">Invoiced</TH>
               <TH align="right">Discounts</TH>
+              <TH align="right">Returned</TH>
+              <TH align="right">Credited</TH>
               <TH align="right">Payments</TH>
               <TH align="right">Collected</TH>
               <TH align="right">Refunds</TH>
@@ -469,6 +471,12 @@ function Revenue({ data }: { data: RevenueReport }) {
                 </TD>
                 <TD align="right">
                   <MoneyText amount={r.discounts} currency={currency} />
+                </TD>
+                <TD align="right">
+                  <MoneyText amount={r.returned} currency={currency} />
+                </TD>
+                <TD align="right">
+                  <MoneyText amount={r.credited} currency={currency} />
                 </TD>
                 <TD align="right">{fmtInt(r.payments)}</TD>
                 <TD align="right">
@@ -493,6 +501,12 @@ function Revenue({ data }: { data: RevenueReport }) {
               </TD>
               <TD align="right">
                 <MoneyText amount={t.discounts} currency={currency} />
+              </TD>
+              <TD align="right">
+                <MoneyText amount={t.returned} currency={currency} />
+              </TD>
+              <TD align="right">
+                <MoneyText amount={t.credited} currency={currency} />
               </TD>
               <TD align="right">{fmtInt(t.payments)}</TD>
               <TD align="right">
@@ -521,6 +535,19 @@ function Revenue({ data }: { data: RevenueReport }) {
               <MoneyText key="r" amount={m.refunded} currency={currency} />,
               <MoneyText key="n" amount={m.net_collected} currency={currency} strong />,
             ],
+          }))}
+        />
+        <Breakdown
+          title="Insurers and companies"
+          head={["Kind", "Count", "Amount"]}
+          rows={[
+            { key: "in", label: "Received from payers", n: t.payer_payments, amount: t.from_payers },
+            { key: "out", label: "Refunded to payers", n: t.payer_refunds, amount: t.refunded_to_payers },
+            { key: "off", label: "Written off", n: t.write_offs, amount: t.written_off },
+          ].map((r) => ({
+            key: r.key,
+            label: r.label,
+            values: [fmtInt(r.n), <MoneyText key="a" amount={r.amount} currency={currency} />],
           }))}
         />
         <Breakdown
@@ -792,6 +819,8 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
             <TH>Medicine</TH>
             <TH align="right">Received</TH>
             <TH align="right">Dispensed</TH>
+            <TH align="right">Returned by patients</TH>
+            <TH align="right">Returned to supplier</TH>
             <TH align="right">Count corrections</TH>
             <TH align="right">Written off</TH>
             <TH align="right">Dispensed value</TH>
@@ -803,6 +832,8 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
               <TD sx={{ fontWeight: 500 }}>{medicineLabel(r)}</TD>
               <TD align="right">{fmtInt(r.received)}</TD>
               <TD align="right">{fmtInt(r.dispensed)}</TD>
+              <TD align="right">{fmtInt(r.returned)}</TD>
+              <TD align="right">{fmtInt(r.returned_to_supplier)}</TD>
               <TD align="right">{fmtInt(r.adjusted)}</TD>
               <TD align="right">{fmtInt(r.written_off)}</TD>
               <TD align="right">
@@ -814,7 +845,7 @@ function Pharmacy({ data }: { data: PharmacyReport }) {
         <Foot>
           <tr>
             {/* Units differ between medicines, so only the money is totalled (as the API does). */}
-            <TD colSpan={5}>Total dispensed value</TD>
+            <TD colSpan={7}>Total dispensed value</TD>
             <TD align="right">
               <MoneyText amount={t.dispensed_value} currency={currency} />
             </TD>
