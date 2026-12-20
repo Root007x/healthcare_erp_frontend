@@ -1,10 +1,30 @@
 import { z } from "zod";
 import type { PaymentMethod } from "@/api/types";
-import { options, paymentMethodLabel } from "@/lib/labels";
+import { paymentMethodLabel } from "@/lib/labels";
 import { fromCents, normaliseAmount, toCents } from "@/lib/money";
 
-export const PAYMENT_METHODS = options(paymentMethodLabel);
-export const METHOD_VALUES = Object.keys(paymentMethodLabel) as [PaymentMethod, ...PaymentMethod[]];
+/**
+ * Methods a person may pick in a payment or refund form. `deposit` is left out: only
+ * settling an admission makes those (guide 7.5).
+ */
+export type FormPaymentMethod = Exclude<PaymentMethod, "deposit">;
+export const METHOD_VALUES: [FormPaymentMethod, ...FormPaymentMethod[]] = [
+  "cash",
+  "card",
+  "mobile_banking",
+  "bank_transfer",
+  "other",
+];
+/**
+ * The form's starting method for a refund of this payment. A payment from a stay's
+ * deposit is always refunded into the deposit, whatever is asked (guide 3.15), so any
+ * method will do; cash is the plainest.
+ */
+export function formMethod(m: PaymentMethod): FormPaymentMethod {
+  return m === "deposit" ? "cash" : m;
+}
+
+export const PAYMENT_METHODS = METHOD_VALUES.map((value) => ({ value, label: paymentMethodLabel[value] }));
 
 /** Validates a money string the way the API does (guide 6.8, 8). */
 export function moneyField(opts: { positive?: boolean; required?: boolean } = {}) {

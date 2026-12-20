@@ -30,6 +30,7 @@ import type {
   PrescriptionItem,
   Refund,
   Role,
+  SafetyWarning,
   Service,
   ServiceCategory,
   Specialization,
@@ -129,8 +130,23 @@ export interface InvoiceLineRow extends InvoiceLine {
   category: ServiceCategory | "medicines";
 }
 
-export interface InvoiceRow
-  extends Omit<Invoice, "patient" | "items" | "paid" | "refunded" | "balance" | "status" | "payments"> {
+/** Calculated from payments, refunds, returns, credit notes and claims (src/mocks/domain.ts). */
+type InvoiceCalculated =
+  | "patient"
+  | "items"
+  | "paid"
+  | "refunded"
+  | "balance"
+  | "status"
+  | "payments"
+  | "returned"
+  | "credited"
+  | "covered"
+  | "payer_due"
+  | "claims"
+  | "credit_notes";
+
+export interface InvoiceRow extends Omit<Invoice, InvoiceCalculated> {
   patient_id: Uuid;
   items: InvoiceLineRow[];
 }
@@ -155,11 +171,18 @@ export interface MovementRow extends StockMovement {
 
 export interface DispensationRow {
   id: Uuid;
-  prescription_id: Uuid;
+  /** Null for over-the-counter sales and ward supplies. */
+  prescription_id: Uuid | null;
+  patient_id: Uuid;
+  admission_id: Uuid | null;
   dispensed_by: PersonRef;
   dispensed_at: Instant;
+  override_reason: string | null;
+  overridden_warnings: SafetyWarning[] | null;
   lines: {
-    prescription_item_id: Uuid;
+    /** The line id a return names. */
+    id: Uuid;
+    prescription_item_id: Uuid | null;
     medicine_id: Uuid;
     batch_id: Uuid;
     quantity: number;

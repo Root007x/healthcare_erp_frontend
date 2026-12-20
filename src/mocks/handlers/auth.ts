@@ -175,6 +175,7 @@ export const authHandlers = [
         role_ids: [],
         is_active: true,
         email_verified: false,
+        two_factor_enabled: false,
         created_at: nowIso(),
       };
       db.users.push(user);

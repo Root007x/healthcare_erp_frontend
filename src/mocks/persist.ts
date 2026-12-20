@@ -17,7 +17,10 @@ import { auth, db, replaceStore, type AuthStore, type Store } from "./store";
 // v6: staff carry `hire_date` and timestamps; medicines `created_at`, no `manufacturer`;
 //     services no `description`.
 const DB_PREFIX = "erp.mock.db.";
-const DB_KEY = `${DB_PREFIX}v6`;
+// v7: the guide's December update: appointments carry `urgent`, `stepped_out_at`,
+//     `follow_up_of`, `referral_id`; patients `sms_reminders` and merge fields; invoice
+//     lines `id`; payments and refunds `cash_shift_id`; dispensation lines `id`.
+const DB_KEY = `${DB_PREFIX}v7`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

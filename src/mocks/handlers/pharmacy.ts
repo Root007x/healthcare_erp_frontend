@@ -15,7 +15,7 @@ import { getPrescription, patientOfPrescription } from "./prescriptions";
 const FORMS: readonly MedicineForm[] = [
   "tablet", "capsule", "syrup", "suspension", "injection", "infusion", "cream", "ointment", "drops", "inhaler", "suppository", "powder", "other",
 ];
-const CATALOGUE_FIELDS = ["name", "generic_name", "form", "strength", "reorder_level", "is_active"];
+const CATALOGUE_FIELDS = ["name", "generic_name", "form", "strength", "drug_class", "reorder_level", "is_active"];
 
 const getMedicine = (id: string) => mustFind(db.medicines, id, "Medicine not found");
 const getBatch = (id: string) => mustFind(db.batches, id, "Batch not found");
@@ -32,8 +32,10 @@ export const pharmacyHandlers = [
       const q = querySearch(ctx.query)?.toLowerCase();
       const form = ctx.query.get("form");
       const all = queryBool(ctx.query, "include_inactive");
+      const otcOnly = queryBool(ctx.query, "otc");
       const rows = db.medicines
         .filter((m) => all || m.is_active)
+        .filter((m) => !otcOnly || m.otc)
         .filter((m) => !form || m.form === form)
         .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.generic_name ?? "").toLowerCase().includes(q))
         .sort((a, b) => a.name.localeCompare(b.name) || (a.strength ?? "").localeCompare(b.strength ?? ""));
@@ -53,8 +55,11 @@ export const pharmacyHandlers = [
       const strength = v.str("strength", { required: true, min: 1, max: 50 });
       const price = v.money("unit_price");
       const reorder = v.int("reorder_level", { min: 0, max: 1_000_000 });
+      const drugClass = v.str("drug_class", { min: 2, max: 100 });
+      const otc = v.bool("otc", { notNull: true });
       v.done();
       if (price) ctx.require("medicines:price");
+      if (otc === true) ctx.require("pharmacy:manage");
       if (db.medicines.some((m) => sameMedicine({ name: name!, form: form!, strength: strength! }, m))) {
         throw conflict("This medicine (same name, form and strength) is already in the catalogue");
       }
@@ -64,8 +69,10 @@ export const pharmacyHandlers = [
         generic_name: generic ?? null,
         form: form!,
         strength: strength!,
+        drug_class: drugClass ?? null,
         unit_price: price ? money(cents(price)) : null,
         reorder_level: reorder ?? 0,
+        otc: otc ?? false,
         is_active: true,
         created_at: nowIso(),
       };
@@ -91,8 +98,12 @@ export const pharmacyHandlers = [
     const price = v.money("unit_price", { notNull: m.unit_price !== null });
     const reorder = v.int("reorder_level", { min: 0, max: 1_000_000, notNull: true });
     const active = v.bool("is_active", { notNull: true });
+    const drugClass = v.str("drug_class", { min: 2, max: 100 });
+    const otc = v.bool("otc", { notNull: true });
     v.done();
     if (CATALOGUE_FIELDS.some((f) => v.has(f))) ctx.require("medicines:manage");
+    // Guide 3.10: only pharmacy:manage changes `otc`.
+    if (typeof otc === "boolean" && otc !== m.otc) ctx.require("pharmacy:manage");
     const newPrice = price ? money(cents(price)) : price;
     if (newPrice !== undefined && newPrice !== m.unit_price) ctx.require("medicines:price");
     const next = { name: name ?? m.name, form: form ?? m.form, strength: strength ?? m.strength };
@@ -107,6 +118,8 @@ export const pharmacyHandlers = [
     if (newPrice !== undefined) m.unit_price = newPrice;
     if (typeof reorder === "number") m.reorder_level = reorder;
     if (typeof active === "boolean") m.is_active = active;
+    if (drugClass !== undefined) m.drug_class = drugClass;
+    if (typeof otc === "boolean") m.otc = otc;
     auditCtx(ctx, {
       action: before !== m.unit_price ? "medicine.price_changed" : "medicine.updated",
       resource_type: "medicine",
@@ -159,6 +172,7 @@ export const pharmacyHandlers = [
         unit_cost: cost ? money(cents(cost)) : null,
         supplier: supplier ?? null,
         received_at: nowIso(),
+        expiry_corrections: [],
       };
       db.batches.push(b);
       addMovement(b, "received", quantity!, null, null, ctx.actor, now);

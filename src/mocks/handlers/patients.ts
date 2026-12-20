@@ -48,6 +48,7 @@ interface PatientInput {
   emergency_contact_name?: string | null;
   emergency_contact_relationship?: string | null;
   emergency_contact_phone?: string | null;
+  sms_reminders?: boolean | null;
 }
 
 function readPatient(body: Record<string, unknown>, creating: boolean): { input: PatientInput; confirmNew: boolean } {
@@ -65,6 +66,7 @@ function readPatient(body: Record<string, unknown>, creating: boolean): { input:
     emergency_contact_name: v.str("emergency_contact_name", { min: 2, max: 200 }),
     emergency_contact_relationship: v.str("emergency_contact_relationship", { max: 50 }),
     emergency_contact_phone: v.phone("emergency_contact_phone"),
+    sms_reminders: v.bool("sms_reminders", { notNull: true }),
   };
   const confirmNew = v.bool("confirm_new") === true;
   if (input.date_of_birth && input.date_of_birth > today()) {
@@ -170,6 +172,10 @@ export const patientHandlers = [
         emergency_contact_name: input.emergency_contact_name ?? null,
         emergency_contact_relationship: input.emergency_contact_relationship ?? null,
         emergency_contact_phone: input.emergency_contact_phone ?? null,
+        sms_reminders: input.sms_reminders ?? true,
+        merged_into: null,
+        merged_at: null,
+        merged_by: null,
         created_at: now,
         updated_at: now,
       };

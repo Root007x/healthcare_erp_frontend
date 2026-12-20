@@ -13,47 +13,14 @@ import type {
   Severity,
   StaffType,
 } from "@/api/types";
+import { permissionMeaning } from "@/lib/labels";
 
 /* ------------------------------------------------------- permissions */
 
-export const PERMISSIONS: Permission[] = [
-  { code: "users:read", description: "View staff accounts" },
-  { code: "users:manage", description: "Invite, update and deactivate accounts, assign their roles, resend invitations, sign users out" },
-  { code: "roles:read", description: "View roles and the list of permissions" },
-  { code: "roles:manage", description: "Create, rename and delete roles, change their permissions" },
-  { code: "departments:read", description: "View departments and specializations" },
-  { code: "departments:manage", description: "Create and change departments and specializations" },
-  { code: "staff:read", description: "View staff records, doctor profiles and the doctor directory" },
-  { code: "staff:manage", description: "Create and change staff records and doctor profiles, link accounts" },
-  { code: "schedules:read", description: "View doctors' weekly schedules and leave" },
-  { code: "schedules:manage", description: "Change schedules, record and cancel leave" },
-  { code: "patients:read", description: "Find patients and view identity and contact details" },
-  { code: "patients:manage", description: "Register patients and change their details" },
-  { code: "medical_history:read", description: "View medical history (every view is audited)" },
-  { code: "medical_history:write", description: "Record and revise medical history" },
-  { code: "appointments:read", description: "View appointments, free slots and doctors' queues" },
-  { code: "appointments:manage", description: "Book, reschedule, cancel, check in, add walk-ins; run any doctor's queue" },
-  { code: "consultations:read", description: "View consultations, their versions and clinical notes (audited)" },
-  { code: "consultations:write", description: "Write and sign consultations, for your own appointments as the doctor" },
-  { code: "clinical_notes:write", description: "Add clinical notes" },
-  { code: "medicines:read", description: "View the medicine catalogue" },
-  { code: "medicines:manage", description: "Add and change medicines (not their price)" },
-  { code: "medicines:price", description: "Set and change medicines' selling prices" },
-  { code: "prescriptions:read", description: "View prescriptions (audited)" },
-  { code: "prescriptions:write", description: "Issue and cancel prescriptions, for your own consultations as the doctor" },
-  { code: "services:read", description: "View the price list" },
-  { code: "services:manage", description: "Add services and change prices" },
-  { code: "billing:read", description: "View invoices, payments, refunds and balances" },
-  { code: "billing:collect", description: "Issue invoices and take payments" },
-  { code: "billing:discount", description: "Give discounts on invoices" },
-  { code: "billing:refund", description: "Refund payments and void invoices" },
-  { code: "pharmacy:read", description: "View stock, batches, the ledger and stock alerts" },
-  { code: "pharmacy:manage", description: "Receive stock, adjust and write off; see the pharmacy report; receive the daily stock alert email" },
-  { code: "pharmacy:dispense", description: "Dispense against prescriptions" },
-  { code: "audit:read", description: "Search the audit log" },
-  { code: "reports:financial", description: "Revenue report and the dashboard's money figures" },
-  { code: "reports:operational", description: "Appointments, patients and pharmacy reports, and the dashboard" },
-];
+export const PERMISSIONS: Permission[] = Object.entries(permissionMeaning).map(([code, description]) => ({
+  code,
+  description,
+}));
 
 /* ------------------------------------------------------------- roles */
 
@@ -79,7 +46,9 @@ export const ROLES: RoleFixture[] = [
       "users:read", "users:manage", "roles:read", "roles:manage", "departments:read", "departments:manage",
       "staff:read", "staff:manage", "schedules:read", "schedules:manage", "patients:read", "patients:manage",
       "appointments:read", "appointments:manage", "medicines:read", "medicines:manage", "medicines:price",
-      "services:read", "services:manage", "billing:read", "reports:financial", "reports:operational",
+      "services:read", "services:manage", "billing:read", "cash_shifts:manage", "purchasing:approve",
+      "reports:financial", "reports:operational", "wards:manage", "admissions:read", "payouts:read",
+      "vaccines:manage", "payers:read", "payers:manage",
     ],
   },
   {
@@ -90,6 +59,9 @@ export const ROLES: RoleFixture[] = [
       "departments:read", "staff:read", "schedules:read", "patients:read", "medical_history:read",
       "medical_history:write", "appointments:read", "consultations:read", "consultations:write",
       "clinical_notes:write", "medicines:read", "prescriptions:read", "prescriptions:write", "pharmacy:read",
+      "admissions:read", "attachments:read", "attachments:write", "patients:export", "immunizations:read",
+      "immunizations:write", "consents:read", "consents:write", "vital_records:read", "births:record",
+      "deaths:certify", "lab:read", "lab:order", "imaging:read", "imaging:order", "inpatient_care:read",
     ],
   },
   {
@@ -99,7 +71,10 @@ export const ROLES: RoleFixture[] = [
     permissions: [
       "departments:read", "staff:read", "schedules:read", "patients:read", "medical_history:read",
       "medical_history:write", "appointments:read", "consultations:read", "clinical_notes:write",
-      "medicines:read", "prescriptions:read", "pharmacy:read",
+      "medicines:read", "prescriptions:read", "pharmacy:read", "admissions:read", "admissions:manage",
+      "attachments:read", "attachments:write", "immunizations:read", "immunizations:write", "consents:read",
+      "consents:write", "vital_records:read", "births:record", "lab:read", "imaging:read",
+      "inpatient_care:read", "nursing:write",
     ],
   },
   {
@@ -109,6 +84,8 @@ export const ROLES: RoleFixture[] = [
     permissions: [
       "departments:read", "staff:read", "schedules:read", "patients:read", "patients:manage",
       "appointments:read", "appointments:manage", "services:read", "billing:read", "billing:collect",
+      "admissions:read", "admissions:manage", "attachments:write", "payers:read", "claims:manage",
+      "lab:order", "imaging:order",
     ],
   },
   {
@@ -116,7 +93,8 @@ export const ROLES: RoleFixture[] = [
     description: "Pharmacy: stock, batches, the medicine catalogue and dispensing",
     is_system: false,
     permissions: [
-      "medicines:read", "medicines:manage", "prescriptions:read", "pharmacy:read", "pharmacy:manage", "pharmacy:dispense",
+      "patients:read", "medicines:read", "medicines:manage", "prescriptions:read", "pharmacy:read",
+      "pharmacy:manage", "pharmacy:dispense", "purchasing:order",
     ],
   },
   {
@@ -124,8 +102,9 @@ export const ROLES: RoleFixture[] = [
     description: "Accounts: price list, invoices, payments, refunds, discounts and the revenue report",
     is_system: false,
     permissions: [
-      "services:read", "services:manage", "billing:read", "billing:collect", "billing:discount", "billing:refund",
-      "reports:financial", "medicines:price",
+      "services:read", "services:manage", "billing:read", "billing:collect", "billing:discount",
+      "billing:refund", "reports:financial", "medicines:price", "admissions:read", "payouts:read",
+      "payouts:manage", "purchasing:bill", "purchasing:pay", "payers:read", "claims:manage", "claims:settle",
     ],
   },
   {
@@ -133,6 +112,30 @@ export const ROLES: RoleFixture[] = [
     description: "Reviews the audit log",
     is_system: false,
     permissions: ["audit:read"],
+  },
+  {
+    name: "lab_technician",
+    description: "Laboratory: collect samples and enter results",
+    is_system: false,
+    permissions: ["patients:read", "lab:read", "lab:process"],
+  },
+  {
+    name: "pathologist",
+    description: "Laboratory: verify results and keep the test catalogue",
+    is_system: false,
+    permissions: ["patients:read", "lab:read", "lab:process", "lab:verify", "lab:manage"],
+  },
+  {
+    name: "radiographer",
+    description: "Imaging: do exams and draft reports",
+    is_system: false,
+    permissions: ["patients:read", "imaging:read", "imaging:perform"],
+  },
+  {
+    name: "radiologist",
+    description: "Imaging: write and sign reports, keep the exam catalogue",
+    is_system: false,
+    permissions: ["patients:read", "imaging:read", "imaging:perform", "imaging:report", "imaging:manage"],
   },
 ];
 
@@ -440,37 +443,41 @@ export interface MedicineFixture {
   /** Stock plan: [quantity on hand, days until expiry][] per batch. */
   batches: [number, number][];
   active?: boolean;
+  /** Sold over the counter without a prescription (guide 3.10). */
+  otc?: boolean;
+  /** Two medicines of one class count as the same drug in the safety checks. */
+  drugClass?: string;
 }
 
 export const MEDICINES: MedicineFixture[] = [
-  { name: "Paracetamol", generic: "Paracetamol", form: "tablet", strength: "500 mg", price: "1.50", reorder: 500, maker: "Sample Pharma Ltd", batches: [[1200, 420], [800, 60]] },
-  { name: "Paracetamol", generic: "Paracetamol", form: "syrup", strength: "120 mg/5 ml", price: "45.00", reorder: 40, maker: "Sample Pharma Ltd", batches: [[85, 300]] },
-  { name: "Amoxicillin", generic: "Amoxicillin", form: "capsule", strength: "500 mg", price: "8.00", reorder: 200, maker: "Demo Labs", batches: [[350, 200], [60, -10]] },
-  { name: "Azithromycin", generic: "Azithromycin", form: "tablet", strength: "500 mg", price: "35.00", reorder: 60, maker: "Demo Labs", batches: [[45, 150]] },
-  { name: "Cefixime", generic: "Cefixime", form: "capsule", strength: "200 mg", price: "30.00", reorder: 60, maker: "Demo Labs", batches: [[140, 380]] },
-  { name: "Ciprofloxacin", generic: "Ciprofloxacin", form: "tablet", strength: "500 mg", price: "14.00", reorder: 100, maker: "Example Healthcare", batches: [[240, 75], [100, 500]] },
+  { name: "Paracetamol", generic: "Paracetamol", form: "tablet", strength: "500 mg", price: "1.50", reorder: 500, maker: "Sample Pharma Ltd", batches: [[1200, 420], [800, 60]] , otc: true },
+  { name: "Paracetamol", generic: "Paracetamol", form: "syrup", strength: "120 mg/5 ml", price: "45.00", reorder: 40, maker: "Sample Pharma Ltd", batches: [[85, 300]] , otc: true },
+  { name: "Amoxicillin", generic: "Amoxicillin", form: "capsule", strength: "500 mg", price: "8.00", reorder: 200, maker: "Demo Labs", batches: [[350, 200], [60, -10]] , drugClass: "Penicillin" },
+  { name: "Azithromycin", generic: "Azithromycin", form: "tablet", strength: "500 mg", price: "35.00", reorder: 60, maker: "Demo Labs", batches: [[45, 150]] , drugClass: "Macrolide" },
+  { name: "Cefixime", generic: "Cefixime", form: "capsule", strength: "200 mg", price: "30.00", reorder: 60, maker: "Demo Labs", batches: [[140, 380]] , drugClass: "Cephalosporin" },
+  { name: "Ciprofloxacin", generic: "Ciprofloxacin", form: "tablet", strength: "500 mg", price: "14.00", reorder: 100, maker: "Example Healthcare", batches: [[240, 75], [100, 500]] , drugClass: "Fluoroquinolone" },
   { name: "Metronidazole", generic: "Metronidazole", form: "tablet", strength: "400 mg", price: "2.50", reorder: 200, maker: "Example Healthcare", batches: [[600, 260]] },
-  { name: "Omeprazole", generic: "Omeprazole", form: "capsule", strength: "20 mg", price: "6.00", reorder: 300, maker: "Sample Pharma Ltd", batches: [[900, 330], [150, 25]] },
-  { name: "Esomeprazole", generic: "Esomeprazole", form: "tablet", strength: "40 mg", price: "10.00", reorder: 150, maker: "Sample Pharma Ltd", batches: [[420, 400]] },
-  { name: "Antacid", generic: "Aluminium hydroxide + Magnesium hydroxide", form: "suspension", strength: "200 ml", price: "85.00", reorder: 30, maker: "Example Healthcare", batches: [[48, 210]] },
-  { name: "Metformin", generic: "Metformin hydrochloride", form: "tablet", strength: "500 mg", price: "4.00", reorder: 400, maker: "Demo Labs", batches: [[1500, 540]] },
-  { name: "Gliclazide", generic: "Gliclazide", form: "tablet", strength: "80 mg", price: "7.00", reorder: 150, maker: "Demo Labs", batches: [[310, 300]] },
+  { name: "Omeprazole", generic: "Omeprazole", form: "capsule", strength: "20 mg", price: "6.00", reorder: 300, maker: "Sample Pharma Ltd", batches: [[900, 330], [150, 25]] , otc: true, drugClass: "Proton pump inhibitor" },
+  { name: "Esomeprazole", generic: "Esomeprazole", form: "tablet", strength: "40 mg", price: "10.00", reorder: 150, maker: "Sample Pharma Ltd", batches: [[420, 400]] , drugClass: "Proton pump inhibitor" },
+  { name: "Antacid", generic: "Aluminium hydroxide + Magnesium hydroxide", form: "suspension", strength: "200 ml", price: "85.00", reorder: 30, maker: "Example Healthcare", batches: [[48, 210]] , otc: true },
+  { name: "Metformin", generic: "Metformin hydrochloride", form: "tablet", strength: "500 mg", price: "4.00", reorder: 400, maker: "Demo Labs", batches: [[1500, 540]] , drugClass: "Biguanide" },
+  { name: "Gliclazide", generic: "Gliclazide", form: "tablet", strength: "80 mg", price: "7.00", reorder: 150, maker: "Demo Labs", batches: [[310, 300]] , drugClass: "Sulfonylurea" },
   { name: "Insulin (soluble)", generic: "Human insulin", form: "injection", strength: "100 IU/ml, 10 ml", price: "520.00", reorder: 10, maker: "Example Biotech", batches: [[6, 120]] },
-  { name: "Amlodipine", generic: "Amlodipine", form: "tablet", strength: "5 mg", price: "5.00", reorder: 300, maker: "Sample Pharma Ltd", batches: [[700, 450]] },
+  { name: "Amlodipine", generic: "Amlodipine", form: "tablet", strength: "5 mg", price: "5.00", reorder: 300, maker: "Sample Pharma Ltd", batches: [[700, 450]] , drugClass: "Calcium channel blocker" },
   { name: "Losartan", generic: "Losartan potassium", form: "tablet", strength: "50 mg", price: "8.00", reorder: 200, maker: "Sample Pharma Ltd", batches: [[520, 365]] },
   { name: "Atorvastatin", generic: "Atorvastatin", form: "tablet", strength: "10 mg", price: "9.00", reorder: 200, maker: "Demo Labs", batches: [[380, 600]] },
   { name: "Aspirin", generic: "Acetylsalicylic acid", form: "tablet", strength: "75 mg", price: "1.00", reorder: 300, maker: "Example Healthcare", batches: [[1000, 700], [200, -40]] },
   { name: "Clopidogrel", generic: "Clopidogrel", form: "tablet", strength: "75 mg", price: "12.00", reorder: 150, maker: "Demo Labs", batches: [[90, 280]] },
   { name: "Salbutamol", generic: "Salbutamol", form: "inhaler", strength: "100 mcg/dose", price: "250.00", reorder: 20, maker: "Example Respiratory", batches: [[34, 500]] },
   { name: "Montelukast", generic: "Montelukast sodium", form: "tablet", strength: "10 mg", price: null, reorder: 100, maker: "Example Respiratory", batches: [[200, 400]] },
-  { name: "Cetirizine", generic: "Cetirizine hydrochloride", form: "tablet", strength: "10 mg", price: "2.00", reorder: 200, maker: "Sample Pharma Ltd", batches: [[650, 320]] },
+  { name: "Cetirizine", generic: "Cetirizine hydrochloride", form: "tablet", strength: "10 mg", price: "2.00", reorder: 200, maker: "Sample Pharma Ltd", batches: [[650, 320]] , otc: true },
   { name: "Fexofenadine", generic: "Fexofenadine", form: "tablet", strength: "120 mg", price: "8.00", reorder: 100, maker: "Sample Pharma Ltd", batches: [[220, 45]] },
   { name: "ORS", generic: "Oral rehydration salts", form: "powder", strength: "1 sachet (500 ml)", price: "6.00", reorder: 300, maker: "Example Healthcare", batches: [[120, 600]] },
-  { name: "Zinc", generic: "Zinc sulphate", form: "syrup", strength: "10 mg/5 ml", price: "40.00", reorder: 30, maker: "Example Healthcare", batches: [[55, 180]] },
+  { name: "Zinc", generic: "Zinc sulphate", form: "syrup", strength: "10 mg/5 ml", price: "40.00", reorder: 30, maker: "Example Healthcare", batches: [[55, 180]] , otc: true },
   { name: "Ibuprofen", generic: "Ibuprofen", form: "tablet", strength: "400 mg", price: "3.00", reorder: 300, maker: "Demo Labs", batches: [[480, 390]] },
   { name: "Diclofenac gel", generic: "Diclofenac diethylamine", form: "cream", strength: "1%, 30 g", price: "90.00", reorder: 25, maker: "Demo Labs", batches: [[40, 230]] },
   { name: "Calcium + Vitamin D3", generic: "Calcium carbonate + Cholecalciferol", form: "tablet", strength: "500 mg + 200 IU", price: "6.00", reorder: 200, maker: "Example Healthcare", batches: [[600, 520]] },
-  { name: "Vitamin D3", generic: "Cholecalciferol", form: "capsule", strength: "40000 IU", price: null, reorder: 50, maker: "Example Healthcare", batches: [] },
+  { name: "Vitamin D3", generic: "Cholecalciferol", form: "capsule", strength: "40000 IU", price: null, reorder: 50, maker: "Example Healthcare", batches: [] , otc: true },
   { name: "Ceftriaxone", generic: "Ceftriaxone", form: "injection", strength: "1 g vial", price: "190.00", reorder: 40, maker: "Example Biotech", batches: [[18, 85]] },
   { name: "Normal saline", generic: "Sodium chloride 0.9%", form: "infusion", strength: "500 ml", price: "95.00", reorder: 60, maker: "Example Biotech", batches: [[150, 700]] },
   { name: "Chloramphenicol eye drops", generic: "Chloramphenicol", form: "drops", strength: "0.5%, 10 ml", price: "55.00", reorder: 20, maker: "Example Healthcare", batches: [[24, 15]] },

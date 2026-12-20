@@ -131,6 +131,7 @@ export function AppointmentStatusMark({ status }: { status: AppointmentStatus })
 export const invoiceTone: Record<InvoiceStatus, Tone> = {
   unpaid: "alert",
   partially_paid: "caution",
+  awaiting_payer: "calm",
   paid: "scrub",
   void: "muted",
 };

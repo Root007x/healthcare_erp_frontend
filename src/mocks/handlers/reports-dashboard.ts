@@ -85,8 +85,36 @@ const byKey = <T,>(key: (x: T) => string) => (a: T, b: T) => {
   return x < y ? -1 : x > y ? 1 : 0;
 };
 
-const REVENUE_COUNTS = ["invoices", "payments", "refunds"] as const;
-const REVENUE_AMOUNTS = ["invoiced", "discounts", "collected", "refunded", "net_collected"] as const;
+const REVENUE_COUNTS = ["invoices", "returns", "payments", "refunds", "payer_payments", "payer_refunds", "write_offs", "credit_notes"] as const;
+const REVENUE_AMOUNTS = [
+  "invoiced",
+  "discounts",
+  "returned",
+  "collected",
+  "refunded",
+  "net_collected",
+  "from_payers",
+  "refunded_to_payers",
+  "written_off",
+  "credited",
+] as const;
+
+/**
+ * Revenue figures the mock doesn't record yet (medicine returns, payers, write-offs,
+ * credit notes): zero, so the shapes match the backend's.
+ */
+const NOT_YET_RECORDED = {
+  returns: 0,
+  returned: "0.00",
+  payer_payments: 0,
+  from_payers: "0.00",
+  payer_refunds: 0,
+  refunded_to_payers: "0.00",
+  write_offs: 0,
+  written_off: "0.00",
+  credit_notes: 0,
+  credited: "0.00",
+};
 const APPOINTMENT_COUNTS = ["total", "walk_ins", "completed", "cancelled", "no_show", "open"] as const;
 
 export const reportHandlers = [
@@ -120,9 +148,28 @@ export const reportHandlers = [
           refunds: ref.length,
           refunded: money(refunded),
           net_collected: money(collected - refunded),
+          ...NOT_YET_RECORDED,
         };
       });
-      const columns = ["day", "invoices", "invoiced", "discounts", "payments", "collected", "refunds", "refunded", "net_collected"] as const;
+      const columns = [
+        "day",
+        "invoices",
+        "invoiced",
+        "discounts",
+        "returns",
+        "returned",
+        "payments",
+        "collected",
+        "refunds",
+        "refunded",
+        "net_collected",
+        "payer_payments",
+        "from_payers",
+        "write_offs",
+        "written_off",
+        "credit_notes",
+        "credited",
+      ] as const;
       if (wantsCsv(ctx)) return csvResponse("revenue", dateFrom, dateTo, rows, columns);
 
       const collectedBy: Record<string, number> = {};
@@ -262,12 +309,26 @@ export const reportHandlers = [
           form: m.form,
           received: sum("received"),
           dispensed: -sum("dispensed"),
+          returned: sum("returned"),
           adjusted: sum("adjustment"),
           written_off: -sum("write_off"),
+          returned_to_supplier: -sum("supplier_return"),
           dispensed_value: money(valueOf[m.id] ?? 0),
         };
       });
-    const columns = ["medicine_id", "name", "strength", "form", "received", "dispensed", "adjusted", "written_off", "dispensed_value"] as const;
+    const columns = [
+      "medicine_id",
+      "name",
+      "strength",
+      "form",
+      "received",
+      "dispensed",
+      "returned",
+      "adjusted",
+      "written_off",
+      "returned_to_supplier",
+      "dispensed_value",
+    ] as const;
     if (wantsCsv(ctx)) return csvResponse("pharmacy", dateFrom, dateTo, rows, columns, ["name", "strength"]);
     const handovers = db.dispensations.filter((d) => inRange(d.dispensed_at));
     const report: PharmacyReport = {
@@ -311,6 +372,7 @@ export const reportHandlers = [
           refunds: refunds.length,
           refunded: money(refunded),
           net_collected: money(collected - refunded),
+          ...NOT_YET_RECORDED,
         };
       }
 

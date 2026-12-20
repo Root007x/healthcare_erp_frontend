@@ -86,6 +86,8 @@ export const prescriptionHandlers = [
         issued_by: ctx.actor,
         issued_at: nowIso(),
         cancellation: null,
+        override_reason: null,
+        overridden_warnings: null,
       };
       db.prescriptions.push(rx);
       auditCtx(ctx, { action: "prescription.issued", resource_type: "prescription", resource_id: rx.id, patient_id: patientOfPrescription(rx), details: { items: items.length } });

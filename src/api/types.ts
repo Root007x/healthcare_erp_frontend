@@ -30,6 +30,41 @@ export interface TokenPair {
   expires_in: number;
 }
 
+/** `POST /auth/login` when the account has two-factor login on (guide 3.1). */
+export interface TwoFactorChallenge {
+  two_factor_required: true;
+  /** Send back with the code to `POST /auth/login/2fa`. Never keep it past the page. */
+  challenge: string;
+  /** Seconds left to send the code. */
+  expires_in: number;
+}
+
+export type LoginResult = TokenPair | TwoFactorChallenge;
+
+/** `GET /auth/2fa`. */
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabled_at: Instant | null;
+  /** Unused recovery codes (0 while off). */
+  recovery_codes_left: number;
+  /** Whether the hospital requires it for staff. */
+  required: boolean;
+}
+
+/** `POST /auth/2fa/setup`. */
+export interface TwoFactorSetup {
+  /** Base32, to type into the app by hand. */
+  secret: string;
+  otpauth_uri: string;
+  /** The QR code to scan, as an inline SVG. */
+  qr_svg: string;
+}
+
+/** `POST /auth/2fa/enable` and `/recovery-codes`: shown once only. */
+export interface RecoveryCodes {
+  codes: string[];
+}
+
 export interface RoleRef {
   id: Uuid;
   name: string;
@@ -42,6 +77,8 @@ export interface CurrentUser {
   roles: RoleRef[];
   is_active: boolean;
   email_verified: boolean;
+  /** Whether sign-in also needs an app code. */
+  two_factor_enabled: boolean;
   created_at: Instant;
   permissions: string[];
 }
@@ -195,6 +232,12 @@ export interface Patient {
   emergency_contact_name: string | null;
   emergency_contact_relationship: string | null;
   emergency_contact_phone: string | null;
+  /** Text reminders by SMS (guide 3.2); default true. */
+  sms_reminders: boolean;
+  /** Set when this record was a duplicate merged into another: open that one instead. */
+  merged_into: PatientSummary | null;
+  merged_at: Instant | null;
+  merged_by: PersonRef | null;
   created_at: Instant;
   updated_at?: Instant;
 }
@@ -240,7 +283,10 @@ export type AppointmentEventType =
   | "checked_in"
   | "called"
   | "completed"
-  | "no_show";
+  | "no_show"
+  | "marked_urgent"
+  | "urgency_cleared"
+  | "returned_to_queue";
 
 /** One step in an appointment's trail (backend `AppointmentEventPublic`). */
 export interface AppointmentEvent {
@@ -264,7 +310,15 @@ export interface Appointment {
   start_at: Instant | null;
   end_at: Instant | null;
   queue_number: number | null;
+  /** Called in before everyone else waiting (guide 3.4). */
+  urgent: boolean;
+  /** Called in but wasn't there: everyone else waiting is called first. */
+  stepped_out_at: Instant | null;
   reason_for_visit: string | null;
+  /** The consultation whose follow-up this visit is. */
+  follow_up_of: Uuid | null;
+  /** The referral this visit is for. */
+  referral_id: Uuid | null;
   cancel_reason: string | null;
   created_at: Instant;
 }
@@ -428,6 +482,19 @@ export type Route =
 
 export type PrescriptionStatus = "active" | "cancelled";
 
+export type SafetyWarningKind = "allergy" | "duplicate_drug";
+
+/**
+ * A safety check that refused a prescription, sale or ward medicine order: a `409` with
+ * `body.warnings`. Resend with `override_reason` only if the person confirms.
+ */
+export interface SafetyWarning {
+  kind: SafetyWarningKind;
+  message: string;
+  medicine_ids: Uuid[];
+  allergy_entry_id?: Uuid | null;
+}
+
 export interface PrescriptionItem {
   id: Uuid;
   medicine: MedicineRef;
@@ -450,6 +517,9 @@ export interface Prescription {
   issued_by: PersonRef;
   issued_at: Instant;
   cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+  /** Why the doctor prescribed despite `overridden_warnings`. */
+  override_reason: string | null;
+  overridden_warnings: SafetyWarning[] | null;
 }
 
 /* ---------- Billing ---------- */
@@ -470,14 +540,25 @@ export interface Service {
   price: Money;
   doctor: DoctorRef | null;
   department: DepartmentRef | null;
+  /** The doctor's percentage of what each bill for it is paid; only with `doctor`. */
+  doctor_share_percent: string | null;
   is_active: boolean;
 }
 
-export type InvoiceStatus = "unpaid" | "partially_paid" | "paid" | "void";
-export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer" | "other";
+export type InvoiceStatus = "unpaid" | "partially_paid" | "awaiting_payer" | "paid" | "void";
+/** `deposit` only comes from settling an admission: never offer it in a payment form. */
+export type PaymentMethod =
+  | "cash"
+  | "card"
+  | "mobile_banking"
+  | "bank_transfer"
+  | "other"
+  | "deposit";
 
 /** An invoice line (backend `InvoiceItemPublic`): a catalogue service or a dispensed medicine. */
 export interface InvoiceLine {
+  /** Names the line in a credit note. */
+  id: Uuid;
   /** Order on the invoice, from 0; unique within the invoice. */
   position: number;
   service_id: Uuid | null;
@@ -495,6 +576,8 @@ export interface Refund {
   amount: Money;
   method: PaymentMethod;
   reason: string;
+  /** The cash shift the cash came out of; null unless paid out in cash. */
+  cash_shift_id: Uuid | null;
   refunded_by: PersonRef;
   refunded_at: Instant;
 }
@@ -506,6 +589,8 @@ export interface Payment {
   amount: Money;
   method: PaymentMethod;
   reference: string | null;
+  /** The cash shift the cash went into; null unless paid in cash. */
+  cash_shift_id: Uuid | null;
   received_by: PersonRef;
   received_at: Instant;
   refunded: Money;
@@ -518,13 +603,27 @@ export interface Invoice {
   number: string;
   patient: PatientSummary;
   appointment_id: Uuid | null;
+  /** The hospital stay it was issued during. */
+  admission_id: Uuid | null;
+  /** The medicine handover this invoice bills, if any. */
+  dispensation_id: Uuid | null;
   items: InvoiceLine[];
   subtotal: Money;
   discount_amount: Money;
   discount_reason: string | null;
   total: Money;
+  /** Taken off for medicines the patient gave back. */
+  returned: Money;
+  /** Taken off by credit notes (not cancelled). */
+  credited: Money;
+  /** Billed to insurers and companies instead of the patient. */
+  covered: Money;
+  /** What insurers and companies still owe on it. */
+  payer_due: Money;
   paid: Money;
+  /** Includes money back from medicine returns and credit notes. */
   refunded: Money;
+  /** What the patient still owes: total - returned - credited - covered - (paid - refunded). */
   balance: Money;
   status: InvoiceStatus;
   currency: string;
@@ -533,6 +632,50 @@ export interface Invoice {
   /** Set once the invoice is void. */
   void: InvoiceVoid | null;
   payments: Payment[];
+  claims: InvoiceClaim[];
+  /** Oldest first, cancelled ones included. */
+  credit_notes: CreditNote[];
+}
+
+export type CreditKind = "correction" | "discount" | "written_off";
+
+/** Backend `CreditNotePublic` (guide 3.9). */
+export interface CreditNote {
+  id: Uuid;
+  number: string;
+  invoice_id: Uuid;
+  /** Null: the bill as a whole. */
+  invoice_item_id: Uuid | null;
+  kind: CreditKind;
+  amount: Money;
+  reason: string;
+  /** Money given back with it. */
+  refunds: Refund[];
+  issued_by: PersonRef;
+  issued_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
+export type ClaimStatus = "open" | "settled" | "handed_back";
+export type AdjustmentKind = "back_to_patient" | "written_off";
+
+/** A claim as the invoice shows it (backend `InvoiceClaimPublic`). */
+export interface InvoiceClaim {
+  id: Uuid;
+  number: string;
+  payer: { id: Uuid; name: string; kind?: string };
+  member_number: string;
+  cover_percent: string | null;
+  approval_reference: string | null;
+  amount: Money;
+  handed_back: Money;
+  written_off: Money;
+  received: Money;
+  refunded: Money;
+  outstanding: Money;
+  status: ClaimStatus;
+  claimed_by: PersonRef;
+  claimed_at: Instant;
 }
 
 /** Why, when and by whom an invoice was voided (backend `InvoiceVoidPublic`). */
@@ -542,17 +685,22 @@ export interface InvoiceVoid {
   voided_at: Instant;
 }
 
-export interface PaymentReceipt {
+/** What a receipt says the invoice stood at before it (returns, claims, credit notes). */
+interface ReceiptInvoiceFigures {
   invoice_number: string;
   invoice_total: Money;
+  invoice_returned: Money;
+  invoice_covered: Money;
+  invoice_credited: Money;
+}
+
+export interface PaymentReceipt extends ReceiptInvoiceFigures {
   balance_after: Money;
   currency: string;
   payment: Payment;
 }
 
-export interface RefundReceipt {
-  invoice_number: string;
-  invoice_total: Money;
+export interface RefundReceipt extends ReceiptInvoiceFigures {
   balance_after: Money;
   currency: string;
   payment_receipt_number: string;
@@ -572,6 +720,9 @@ export interface OpenInvoice {
   id: Uuid;
   number: string;
   total: Money;
+  returned: Money;
+  covered: Money;
+  credited: Money;
   balance: Money;
   issued_at: Instant;
 }
@@ -607,8 +758,11 @@ export interface Medicine {
   generic_name: string | null;
   form: MedicineForm;
   strength: string;
+  drug_class: string | null;
   unit_price: Money | null;
   reorder_level: number;
+  /** May be sold over the counter, without a prescription. */
+  otc: boolean;
   is_active: boolean;
   created_at: Instant;
 }
@@ -632,6 +786,16 @@ export interface Batch {
   unit_cost: Money | null;
   supplier: string | null;
   received_at: Instant;
+  /** Earlier expiry dates put right, oldest first (usually none). */
+  expiry_corrections: ExpiryCorrection[];
+}
+
+export interface ExpiryCorrection {
+  from_date: Day;
+  to_date: Day;
+  reason: string;
+  corrected_by: PersonRef;
+  corrected_at: Instant;
 }
 
 /** `GET /pharmacy/expiring` (backend `ExpiringBatch`), soonest first. */
@@ -642,7 +806,13 @@ export interface ExpiringBatch {
   days_left: number;
 }
 
-export type MovementKind = "received" | "dispensed" | "adjustment" | "write_off";
+export type MovementKind =
+  | "received"
+  | "dispensed"
+  | "returned"
+  | "adjustment"
+  | "write_off"
+  | "supplier_return";
 
 export interface StockMovement {
   id: Uuid;
@@ -669,11 +839,18 @@ export interface DispensingLineStatus {
 
 /** What one handover took from one batch (backend `DispensedFromBatch`). No batch id. */
 export interface DispensedFromBatch {
-  prescription_item_id: Uuid;
+  /** Names this line when returning medicines. */
+  id: Uuid;
+  /** Null for ward supplies and over-the-counter sales. */
+  prescription_item_id: Uuid | null;
+  /** The stay's medicine order, for a ward supply. */
+  medication_order_id: Uuid | null;
   medicine: MedicineRef;
   batch_number: string;
   expiry_date: Day;
   quantity: number;
+  /** Units of this line the patient has given back. */
+  returned: number;
 }
 
 /** The invoice raised for a handover. It carries no currency: use `config.currency`. */
@@ -694,12 +871,47 @@ export interface DispensingStatus {
 /** One handover (backend `DispensationPublic`), also the 201 of `POST .../dispense`. */
 export interface Dispensation {
   id: Uuid;
-  prescription_id: Uuid;
+  /** Null for ward supplies and over-the-counter sales. */
+  prescription_id: Uuid | null;
+  /** The stay, for a ward supply. */
+  admission_id: Uuid | null;
+  patient_id: Uuid;
   /** Raised for exactly what was handed over. */
   invoice: InvoiceReference;
   items: DispensedFromBatch[];
+  /** Medicines given back, oldest first. */
+  returns: MedicineReturn[];
   dispensed_by: PersonRef;
   dispensed_at: Instant;
+  /** Why an over-the-counter sale went ahead despite safety warnings. */
+  override_reason: string | null;
+  overridden_warnings: SafetyWarning[] | null;
+}
+
+export interface ReturnedLine {
+  dispensation_item_id: Uuid;
+  medicine: MedicineRef;
+  batch_number: string;
+  quantity: number;
+  resellable: boolean;
+  amount: Money;
+}
+
+/** Backend `MedicineReturnPublic` (`RT-000001`). */
+export interface MedicineReturn {
+  id: Uuid;
+  number: string;
+  dispensation_id: Uuid;
+  invoice: InvoiceReference;
+  /** Still owed right after; null when listed under a dispensation. */
+  invoice_balance: Money | null;
+  items: ReturnedLine[];
+  amount: Money;
+  reason: string;
+  /** Null when listed under a dispensation. */
+  refunds: Refund[] | null;
+  returned_by: PersonRef;
+  returned_at: Instant;
 }
 
 /* ---------- Reports, dashboard, audit ---------- */
@@ -733,12 +945,26 @@ export interface RevenueFigures {
   /** Their totals, after discounts. */
   invoiced: Money;
   discounts: Money;
+  /** Medicine returns recorded in the period. */
+  returns: number;
+  /** Value of medicines given back; not part of `invoiced`. */
+  returned: Money;
   payments: number;
   collected: Money;
   refunds: number;
   refunded: Money;
-  /** collected - refunded; may be negative. */
+  /** From patients: collected - refunded; may be negative. */
   net_collected: Money;
+  /** Payments from insurers and companies, not reversed. */
+  payer_payments: number;
+  /** Not part of `collected` or `net_collected`. */
+  from_payers: Money;
+  payer_refunds: number;
+  refunded_to_payers: Money;
+  write_offs: number;
+  written_off: Money;
+  credit_notes: number;
+  credited: Money;
 }
 
 export interface RevenueDay extends RevenueFigures {
@@ -823,9 +1049,14 @@ export interface PatientsReport {
 export interface MedicineFigures {
   received: number;
   dispensed: number;
+  /** Units handed back by patients, including ones written off. */
+  returned: number;
   /** Net of stock-count corrections, + or -. */
   adjusted: number;
+  /** Including unresellable returned units. */
   written_off: number;
+  /** Units sent back to suppliers. */
+  returned_to_supplier: number;
   /** Billed for what was dispensed (invoices not void). */
   dispensed_value: Money;
 }

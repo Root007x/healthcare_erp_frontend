@@ -156,6 +156,7 @@ export function seed() {
       role_ids: role ? [roleId[role]] : [],
       is_active: active,
       email_verified: verified,
+      two_factor_enabled: false,
       created_at: iso(at(addDays(T, -420 + accountSeq++ * 11), "10:30")),
     };
     db.users.push(u);
@@ -344,6 +345,11 @@ export function seed() {
       emergency_contact_name: child ? guardian : rng.chance(0.8) ? `${rng.pick(female ? MALE_FIRST : FEMALE_FIRST)} ${lastName}` : null,
       emergency_contact_relationship: child ? "Father" : rng.pick(RELATIONSHIPS),
       emergency_contact_phone: `+8801${rng.pick(["7", "8", "9"])}${rng.int(10, 99)}000${String(400 + i).padStart(3, "0")}`,
+      // A few patients would rather not get texts (guide 3.2).
+      sms_reminders: i % 9 !== 4,
+      merged_into: null,
+      merged_at: null,
+      merged_by: null,
       created_at: iso(created),
       updated_at: iso(created),
     };
@@ -454,8 +460,10 @@ export function seed() {
       generic_name: m.generic,
       form: m.form,
       strength: m.strength,
+      drug_class: m.drugClass ?? null,
       unit_price: m.price,
       reorder_level: m.reorder,
+      otc: m.otc === true,
       is_active: m.active !== false,
       created_at: iso(at(addDays(T, -400), "09:00")),
     });
@@ -473,6 +481,7 @@ export function seed() {
         unit_cost: m.price ? (cents(m.price) * 0.7 / 100).toFixed(2) : null,
         supplier: m.maker,
         received_at: iso(receivedMs),
+        expiry_corrections: [],
       };
       db.batches.push(b);
       addMovement(b, "received", qty, null, null, PHARM, receivedMs);
@@ -492,6 +501,7 @@ export function seed() {
       unit_cost: "1.05",
       supplier: "Sample Pharma Ltd",
       received_at: iso(receivedMs),
+      expiry_corrections: [],
     };
     db.batches.push(old);
     addMovement(old, "received", 300, null, null, PHARM, receivedMs);
@@ -517,6 +527,7 @@ export function seed() {
       price: s.price,
       doctor_id: null,
       department_id: s.department ? deptId[s.department] : null,
+      doctor_share_percent: null,
       is_active: s.active !== false,
     });
   }
@@ -532,6 +543,8 @@ export function seed() {
       price: fx.fee,
       doctor_id: row.id,
       department_id: deptId[fx.home],
+      // The doctor's part of what each bill for their fee is paid (guide 3.9).
+      doctor_share_percent: k % 3 === 2 ? null : k % 2 === 0 ? "70.00" : "60.00",
       is_active: fx.active !== false,
     });
   });
@@ -566,7 +579,11 @@ export function seed() {
       start_at: input.slot ? iso(input.slot.start) : null,
       end_at: input.slot ? iso(input.slot.end) : null,
       queue_number: null,
+      urgent: false,
+      stepped_out_at: null,
       reason_for_visit: input.reason,
+      follow_up_of: null,
+      referral_id: null,
       checked_in_at: null,
       called_at: null,
       completed_at: null,
@@ -692,6 +709,8 @@ export function seed() {
       issued_by: author,
       issued_at: iso(ms),
       cancellation: null,
+      override_reason: null,
+      overridden_warnings: null,
     };
     db.prescriptions.push(rx);
     const appt = byId(db.appointments, c.appointment_id)!;

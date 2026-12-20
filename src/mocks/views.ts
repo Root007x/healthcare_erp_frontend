@@ -81,6 +81,7 @@ export function userView(u: UserRow): User {
     roles: db.roles.filter((r) => u.role_ids.includes(r.id)).map((r) => ({ id: r.id, name: r.name })),
     is_active: u.is_active,
     email_verified: u.email_verified,
+    two_factor_enabled: u.two_factor_enabled,
     created_at: u.created_at,
   };
 }
@@ -217,7 +218,11 @@ export function appointmentView(a: AppointmentRow): Appointment {
     end_at: a.end_at,
     queue_date: a.queue_date,
     queue_number: a.queue_number,
+    urgent: a.urgent,
+    stepped_out_at: a.stepped_out_at,
     reason_for_visit: a.reason_for_visit,
+    follow_up_of: a.follow_up_of,
+    referral_id: a.referral_id,
     cancel_reason: a.cancel_reason,
     created_at: a.created_at,
   };
@@ -291,6 +296,8 @@ export function prescriptionView(rx: PrescriptionRow): Prescription {
     issued_by: rx.issued_by,
     issued_at: rx.issued_at,
     cancellation: rx.cancellation,
+    override_reason: rx.override_reason,
+    overridden_warnings: rx.overridden_warnings,
   };
 }
 
@@ -311,6 +318,7 @@ export function refundView(r: RefundRow): Refund {
     amount: r.amount,
     method: r.method,
     reason: r.reason,
+    cash_shift_id: r.cash_shift_id,
     refunded_by: r.refunded_by,
     refunded_at: r.refunded_at,
   };
@@ -334,10 +342,16 @@ export function invoiceView(inv: InvoiceRow): Invoice {
     ...rest,
     patient: patientRef(patient_id),
     items: items.map(({ category: _category, ...line }) => line),
+    returned: money(f.returned),
+    credited: money(f.credited),
+    covered: money(f.covered),
+    payer_due: money(f.payer_due),
     paid: money(f.paid),
     refunded: money(f.refunded),
     balance: money(f.balance),
     status: f.status,
+    claims: [],
+    credit_notes: [],
     payments: db.payments
       .filter((p) => p.invoice_id === inv.id)
       .sort((a, b) => a.received_at.localeCompare(b.received_at))
@@ -382,19 +396,27 @@ export function dispensationView(d: DispensationRow): Dispensation {
   return {
     id: d.id,
     prescription_id: d.prescription_id,
+    admission_id: d.admission_id,
+    patient_id: d.patient_id,
     invoice: { id: d.invoice_id, number: inv?.number ?? "", total: inv?.total ?? "0.00" },
     items: d.lines.map((l) => {
       const b = byId(db.batches, l.batch_id);
       return {
+        id: l.id,
         prescription_item_id: l.prescription_item_id,
+        medication_order_id: null,
         medicine: medicineRef(l.medicine_id),
         batch_number: b?.batch_number ?? "",
         expiry_date: b?.expiry_date ?? "",
         quantity: l.quantity,
+        returned: 0,
       };
     }),
+    returns: [],
     dispensed_by: d.dispensed_by,
     dispensed_at: d.dispensed_at,
+    override_reason: d.override_reason,
+    overridden_warnings: d.overridden_warnings,
   };
 }
 

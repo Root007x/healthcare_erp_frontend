@@ -90,6 +90,7 @@ export const userRoleHandlers = [
         role_ids: roles.map((r) => r.id),
         is_active: true,
         email_verified: false,
+        two_factor_enabled: false,
         created_at: nowIso(),
       };
       db.users.push(user);

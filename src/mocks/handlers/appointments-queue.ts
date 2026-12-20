@@ -105,7 +105,11 @@ export const appointmentHandlers = [
         start_at: iso(slot.start),
         end_at: iso(slot.end),
         queue_number: null,
+        urgent: false,
+        stepped_out_at: null,
         reason_for_visit: reason ?? null,
+        follow_up_of: null,
+        referral_id: null,
         checked_in_at: null,
         called_at: null,
         completed_at: null,
@@ -130,6 +134,7 @@ export const appointmentHandlers = [
       const doctorId = v.uuid("doctor_id", { required: true });
       const departmentId = v.uuid("department_id", { required: true });
       const reason = v.str("reason_for_visit", { max: 500 });
+      const urgent = v.bool("urgent", { notNull: true });
       v.done();
       const { patient, doctor } = bookingParties(patientId, doctorId, departmentId);
       const t = today();
@@ -150,7 +155,11 @@ export const appointmentHandlers = [
         start_at: null,
         end_at: null,
         queue_number: nextQueueNumber(doctor.id, t),
+        urgent: urgent === true,
+        stepped_out_at: null,
         reason_for_visit: reason ?? null,
+        follow_up_of: null,
+        referral_id: null,
         checked_in_at: iso(now),
         called_at: null,
         completed_at: null,

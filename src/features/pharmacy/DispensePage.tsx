@@ -731,8 +731,9 @@ function HandoverLines({ dispensation }: { dispensation: Dispensation }) {
 function hasSplit(d: Dispensation) {
   const seen = new Set<string>();
   for (const l of d.items) {
-    if (seen.has(l.prescription_item_id)) return true;
-    seen.add(l.prescription_item_id);
+    const key = l.prescription_item_id ?? l.medicine.id;
+    if (seen.has(key)) return true;
+    seen.add(key);
   }
   return false;
 }

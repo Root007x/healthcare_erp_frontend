@@ -63,8 +63,10 @@ type Unconfirmed = { state: "checking" | "checked" | "failed"; summary: string }
 const kindTone: Record<MovementKind, Tone> = {
   received: "scrub",
   dispensed: "calm",
+  returned: "scrub",
   adjustment: "neutral",
   write_off: "alert",
+  supplier_return: "muted",
 };
 
 function BatchDetail() {

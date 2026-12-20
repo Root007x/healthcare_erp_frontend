@@ -17,7 +17,7 @@ import { cents, MAX_MONEY_CENTS, money } from "../lib/money";
 import { uuid } from "../lib/random";
 import { dayOf, nowIso } from "../lib/time";
 import { queryBool, queryDay, querySearch, Validator } from "../lib/validate";
-import { db, type ServiceRow } from "../store";
+import { db, type InvoiceRow, type ServiceRow } from "../store";
 import { invoiceView, patientRef, paymentView, refundView, serviceView } from "../views";
 import { auditCtx } from "./guards";
 import { getPatient } from "./patients";
@@ -31,12 +31,31 @@ const getService = (id: string) => mustFind(db.services, id, "Service not found"
 const getInvoice = (id: string) => mustFind(db.invoices, id, "Invoice not found");
 const getPayment = (id: string) => mustFind(db.payments, id, "Payment not found");
 
+/** Guide 8: 0 to 100, at most two decimals; returned as "12.50". */
+function sharePercent(v: Validator, field: string): string | null | undefined {
+  const raw = v.money(field);
+  if (raw && cents(raw) > 10000) v.push("less_than_equal", [field], "Input should be less than or equal to 100", raw);
+  return raw ? money(cents(raw)) : raw;
+}
+
 function checkServiceRefs(doctorId: string | null | undefined, departmentId: string | null | undefined) {
   if (doctorId) {
     const d = byId(db.staff, doctorId);
     if (!d || d.staff_type !== "doctor") throw badRequest("Unknown doctor");
   }
   if (departmentId && !byId(db.departments, departmentId)) throw badRequest("Unknown department");
+}
+
+/** What a receipt says the invoice stood at (backend `PaymentReceipt`, `RefundReceipt`). */
+function receiptFigures(inv: InvoiceRow) {
+  const f = invoiceFigures(inv);
+  return {
+    invoice_number: inv.number,
+    invoice_total: inv.total,
+    invoice_returned: money(f.returned),
+    invoice_covered: money(f.covered),
+    invoice_credited: money(f.credited),
+  };
 }
 
 export const billingHandlers = [
@@ -73,6 +92,8 @@ export const billingHandlers = [
       const price = v.money("price", { required: true });
       const doctorId = v.uuid("doctor_id");
       const deptId = v.uuid("department_id");
+      const share = sharePercent(v, "doctor_share_percent");
+      if (share && !doctorId) v.rule("A doctor's share needs the service's doctor_id");
       v.done();
       if (db.services.some((s) => s.code === code)) throw conflict("A service with this code already exists");
       checkServiceRefs(doctorId, deptId);
@@ -84,6 +105,7 @@ export const billingHandlers = [
         price: money(cents(price!)),
         doctor_id: doctorId ?? null,
         department_id: deptId ?? null,
+        doctor_share_percent: share ?? null,
         is_active: true,
       };
       db.services.push(s);
@@ -107,8 +129,11 @@ export const billingHandlers = [
       const category = v.oneOf("category", CATEGORIES, { notNull: true });
       const price = v.money("price", { notNull: true });
       const active = v.bool("is_active", { notNull: true });
+      const share = sharePercent(v, "doctor_share_percent");
+      if (share && !s.doctor_id) v.rule("A doctor's share needs the service's doctor_id");
       v.done();
       const before = s.price;
+      if (share !== undefined) s.doctor_share_percent = share;
       if (name) s.name = name;
       if (category) s.category = category;
       if (price) s.price = money(cents(price));
@@ -219,8 +244,7 @@ export const billingHandlers = [
       const p = recordPayment(inv, amountCents, method!, reference ?? null, ctx.actor, Date.now());
       auditCtx(ctx, { action: "payment.received", resource_type: "payment", resource_id: p.id, patient_id: inv.patient_id, details: { amount: p.amount, receipt_number: p.receipt_number, invoice: inv.number } });
       const receipt: PaymentReceipt = {
-        invoice_number: inv.number,
-        invoice_total: inv.total,
+        ...receiptFigures(inv),
         balance_after: money(invoiceFigures(inv).balance),
         currency: CURRENCY,
         payment: paymentView(p),
@@ -272,8 +296,7 @@ export const billingHandlers = [
       const r = recordRefund(p, cents(amount!), method!, reason!, ctx.actor, Date.now());
       auditCtx(ctx, { action: "refund.created", resource_type: "refund", resource_id: r.id, patient_id: inv.patient_id, details: { number: r.number, amount: r.amount } });
       const receipt: RefundReceipt = {
-        invoice_number: inv.number,
-        invoice_total: inv.total,
+        ...receiptFigures(inv),
         balance_after: money(invoiceFigures(inv).balance),
         currency: CURRENCY,
         payment_receipt_number: p.receipt_number,
@@ -298,7 +321,16 @@ export const billingHandlers = [
         patient: patientRef(p.id),
         currency: CURRENCY,
         outstanding: money(open.reduce((s, { f }) => s + f.balance, 0)),
-        open_invoices: open.map(({ i, f }) => ({ id: i.id, number: i.number, total: i.total, balance: money(f.balance), issued_at: i.issued_at })),
+        open_invoices: open.map(({ i, f }) => ({
+          id: i.id,
+          number: i.number,
+          total: i.total,
+          returned: money(f.returned),
+          covered: money(f.covered),
+          credited: money(f.credited),
+          balance: money(f.balance),
+          issued_at: i.issued_at,
+        })),
       };
     },
     { perms: ["billing:read"] },

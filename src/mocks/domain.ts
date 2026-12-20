@@ -250,21 +250,36 @@ export interface InvoiceFigures {
   paid: number;
   refunded: number;
   net: number;
+  /** Medicines given back, credit notes and claims on payers, in cents. */
+  returned: number;
+  credited: number;
+  covered: number;
+  payer_due: number;
   balance: number;
   status: InvoiceStatus;
 }
 
-/** Guide 7.5: status and balance are calculated, never stored. */
+/**
+ * Guide 7.5: status and balance are calculated, never stored.
+ * balance = total - returned - credited - covered - (paid - refunded).
+ * The mock has no medicine returns, credit notes or claims yet, so those are 0.
+ */
 export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const payments = db.payments.filter((p) => p.invoice_id === inv.id);
   const paid = payments.reduce((s, p) => s + cents(p.amount), 0);
   const refunded = payments.reduce((s, p) => s + paymentRefunded(p), 0);
   const net = paid - refunded;
+  const returned = 0;
+  const credited = 0;
+  const covered = 0;
+  const payer_due = 0;
   const total = cents(inv.total);
-  if (inv.void) return { paid, refunded, net, balance: 0, status: "void" };
-  const balance = total - net;
-  const status: InvoiceStatus = balance <= 0 ? "paid" : net > 0 ? "partially_paid" : "unpaid";
-  return { paid, refunded, net, balance, status };
+  const base = { paid, refunded, net, returned, credited, covered, payer_due };
+  if (inv.void) return { ...base, balance: 0, status: "void" };
+  const balance = total - returned - credited - covered - net;
+  const status: InvoiceStatus =
+    balance <= 0 ? (payer_due > 0 ? "awaiting_payer" : "paid") : net > 0 ? "partially_paid" : "unpaid";
+  return { ...base, balance, status };
 }
 
 export interface NewLine {
@@ -284,8 +299,11 @@ export function createInvoice(input: {
   discount_reason?: string | null;
   issued_by: PersonRef;
   at: number;
+  dispensation_id?: Uuid | null;
+  admission_id?: Uuid | null;
 }): InvoiceRow {
   const items: InvoiceLineRow[] = input.lines.map((l, position) => ({
+    id: uuid(),
     position,
     service_id: l.service_id,
     medicine_id: l.medicine_id,
@@ -302,6 +320,8 @@ export function createInvoice(input: {
     number: nextNumber("invoice"),
     patient_id: input.patient_id,
     appointment_id: input.appointment_id,
+    admission_id: input.admission_id ?? null,
+    dispensation_id: input.dispensation_id ?? null,
     items,
     subtotal: money(subtotal),
     discount_amount: money(discount),
@@ -331,6 +351,7 @@ export function recordPayment(
     amount: money(amountCents),
     method,
     reference,
+    cash_shift_id: null,
     received_by: by,
     received_at: iso(atMs),
   };
@@ -353,6 +374,7 @@ export function recordRefund(
     amount: money(amountCents),
     method,
     reason,
+    cash_shift_id: null,
     refunded_by: by,
     refunded_at: iso(atMs),
   };
@@ -476,7 +498,7 @@ export function dispense(
       if (left <= 0) break;
       const take = Math.min(left, b.quantity_on_hand);
       left -= take;
-      lines.push({ prescription_item_id: itemId, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
+      lines.push({ id: uuid(), prescription_item_id: itemId, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
       movements.push({ batch: b, qty: take });
     }
     invoiceLines.push({
@@ -496,14 +518,19 @@ export function dispense(
     lines: invoiceLines,
     issued_by: by,
     at: atMs,
+    dispensation_id: dispensationId,
   });
   for (const m of movements) addMovement(m.batch, "dispensed", -m.qty, null, invoice.number, by, atMs);
 
   const d: DispensationRow = {
     id: dispensationId,
     prescription_id: rx.id,
+    patient_id: appointment?.patient_id ?? "",
+    admission_id: null,
     dispensed_by: by,
     dispensed_at: iso(atMs),
+    override_reason: null,
+    overridden_warnings: null,
     lines,
     invoice_id: invoice.id,
   };

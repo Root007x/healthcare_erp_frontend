@@ -45,6 +45,9 @@ export const appointmentEventLabel: Record<AppointmentEventType, string> = {
   called: "Called in",
   completed: "Completed",
   no_show: "No-show",
+  marked_urgent: "Marked urgent",
+  urgency_cleared: "Urgency cleared",
+  returned_to_queue: "Wasn't there when called",
 };
 
 export const consultationStatusLabel: Record<ConsultationStatus, string> = {
@@ -128,6 +131,7 @@ export const medicineFormLabel = (f: MedicineForm) => f.charAt(0).toUpperCase() 
 export const invoiceStatusLabel: Record<InvoiceStatus, string> = {
   unpaid: "Unpaid",
   partially_paid: "Partly paid",
+  awaiting_payer: "Waiting for insurer",
   paid: "Paid",
   void: "Void",
 };
@@ -138,6 +142,7 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   mobile_banking: "Mobile banking",
   bank_transfer: "Bank transfer",
   other: "Other",
+  deposit: "From deposit",
 };
 
 export const serviceCategoryLabel: Record<ServiceCategory, string> = {
@@ -152,8 +157,10 @@ export const serviceCategoryLabel: Record<ServiceCategory, string> = {
 export const movementKindLabel: Record<MovementKind, string> = {
   received: "Received",
   dispensed: "Dispensed",
+  returned: "Returned by patient",
   adjustment: "Stock count correction",
   write_off: "Written off",
+  supplier_return: "Returned to supplier",
 };
 
 export const sexLabel: Record<Sex, string> = {
@@ -230,7 +237,10 @@ export function stockStatusesOf(row: { usable: number; expired: number; low: boo
   return out.length ? out : ["in_stock"];
 }
 
-/** Guide 5.1: what each permission lets a person do. */
+/**
+ * Guide 5.1: what each permission lets a person do, in the order the backend lists them.
+ * The mock API builds `GET /permissions` from this list too.
+ */
 export const permissionMeaning: Record<string, string> = {
   "users:read": "View staff accounts",
   "users:manage": "Invite, update and deactivate accounts, assign their roles, resend invitations, sign users out",
@@ -244,8 +254,22 @@ export const permissionMeaning: Record<string, string> = {
   "schedules:manage": "Change schedules, record and cancel leave",
   "patients:read": "Find patients and view identity and contact details",
   "patients:manage": "Register patients and change their details",
+  "patients:merge": "Merge a patient registered twice into the record that stays",
+  "patients:export": "Export a patient's whole record as PDF or JSON, with patients:read (every export is audited)",
+  "attachments:read": "View and download files on patients' records (every view is audited)",
+  "attachments:write": "Upload files to patients' records; withdraw wrong ones (with attachments:read)",
   "medical_history:read": "View medical history (every view is audited)",
   "medical_history:write": "Record and revise medical history",
+  "vitals:read": "View patients' vital signs (every view is audited)",
+  "vitals:write": "Record patients' vital signs and withdraw your own mistaken ones",
+  "immunizations:read": "View patients' vaccinations and the doses they are due (every view is audited)",
+  "immunizations:write": "Record vaccinations given (or from a card) and withdraw your own mistaken ones",
+  "vaccines:manage": "Keep the vaccine list and the vaccination schedules",
+  "consents:read": "View patients' consents and refusals (every view is audited)",
+  "consents:write": "Record consents and refusals, and their withdrawal",
+  "vital_records:read": "View birth and death records and print their notifications (every view is audited)",
+  "births:record": "Record births and cancel your own",
+  "deaths:certify": "Certify deaths as a doctor and cancel your own",
   "appointments:read": "View appointments, free slots and doctors' queues",
   "appointments:manage": "Book, reschedule, cancel, check in, add walk-ins; run any doctor's queue",
   "consultations:read": "View consultations, their versions and clinical notes (audited)",
@@ -260,11 +284,37 @@ export const permissionMeaning: Record<string, string> = {
   "services:manage": "Add services and change prices",
   "billing:read": "View invoices, payments, refunds and balances",
   "billing:collect": "Issue invoices and take payments",
-  "billing:discount": "Give discounts on invoices",
+  "billing:discount": "Give discounts on invoices and issue credit notes",
   "billing:refund": "Refund payments and void invoices",
+  "cash_shifts:manage": "See all cashiers' shifts and close a shift for a cashier who left",
+  "payouts:read": "See every doctor's fee earnings and payouts",
+  "payouts:manage": "Pay doctors their share of the fees",
+  "payers:read": "View insurers and companies, patients' policies, claims and payments",
+  "payers:manage": "Add and change insurers and companies that pay patients' bills",
+  "claims:manage": "Record patients' policies and bill insurers and companies",
+  "claims:settle": "Record insurers' and companies' payments, hand claims back to patients, print statements",
+  "lab:read": "View lab orders and verified results (audited)",
+  "lab:order": "Order lab tests; cancel tests without results",
+  "lab:process": "Collect samples, enter results, see them before verification",
+  "lab:verify": "Verify results someone else entered",
+  "lab:manage": "Keep the lab test catalogue",
+  "imaging:read": "View imaging orders and signed reports (audited)",
+  "imaging:order": "Order imaging exams; cancel exams without a report",
+  "imaging:perform": "The imaging worklist: do exams, draft reports, see unsigned ones",
+  "imaging:report": "Write imaging reports and, as a doctor, sign them",
+  "imaging:manage": "Keep the imaging exam catalogue",
   "pharmacy:read": "View stock, batches, the ledger and stock alerts",
   "pharmacy:manage": "Receive stock, adjust and write off; see the pharmacy report; receive the daily stock alert email",
   "pharmacy:dispense": "Dispense against prescriptions",
+  "purchasing:order": "Write purchase orders to suppliers and close them",
+  "purchasing:approve": "Approve or reject purchase orders written by someone else",
+  "purchasing:bill": "Record and cancel suppliers' invoices; see what suppliers are owed",
+  "purchasing:pay": "Pay suppliers (cash from your open cash shift); see what suppliers are owed",
+  "wards:manage": "Add and change wards and beds",
+  "admissions:read": "View the bed board, admissions and their bed history",
+  "admissions:manage": "Admit patients, move them between beds, discharge them",
+  "inpatient_care:read": "Read a stay's ward notes, fluid chart, medicine chart and discharge summary (audited)",
+  "nursing:write": "Write nursing notes, keep the fluid chart and chart medicine doses on a stay",
   "audit:read": "Search the audit log",
   "reports:financial": "Revenue report and the dashboard's money figures",
   "reports:operational": "Appointments, patients and pharmacy reports, and the dashboard",
@@ -277,15 +327,34 @@ export const areaLabel: Record<string, string> = {
   staff: "Staff",
   schedules: "Schedules and leave",
   patients: "Patients",
+  attachments: "Patient files",
   medical_history: "Medical history",
+  vitals: "Vital signs",
+  immunizations: "Vaccinations",
+  vaccines: "Vaccine list and schedules",
+  consents: "Consents",
+  vital_records: "Births and deaths",
+  births: "Births and deaths",
+  deaths: "Births and deaths",
   appointments: "Appointments and queues",
   consultations: "Consultations",
   clinical_notes: "Clinical notes",
   medicines: "Medicine catalogue",
   prescriptions: "Prescriptions",
+  lab: "Laboratory",
+  imaging: "Imaging",
   services: "Price list",
   billing: "Billing",
+  cash_shifts: "Cash shifts",
+  payouts: "Doctor payouts",
+  payers: "Insurers and companies",
+  claims: "Claims",
   pharmacy: "Pharmacy stock",
+  purchasing: "Purchasing",
+  wards: "Wards and beds",
+  admissions: "Admissions",
+  inpatient_care: "Ward care",
+  nursing: "Ward care",
   audit: "Audit log",
   reports: "Reports and dashboard",
 };

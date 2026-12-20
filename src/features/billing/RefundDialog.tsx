@@ -26,7 +26,7 @@ import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { billingKeys, invalidateAfterMoney, usePayment } from "./api";
-import { METHOD_VALUES, PAYMENT_METHODS, moneyField, positiveAmount } from "./moneyFields";
+import { METHOD_VALUES, PAYMENT_METHODS, formMethod, moneyField, positiveAmount } from "./moneyFields";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { RefundReceiptDocument } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
@@ -86,7 +86,7 @@ export function RefundDialog({
     formState: { errors, isSubmitting },
   } = useForm<RefundInput, unknown, RefundOutput>({
     resolver: zodResolver(refundSchema),
-    defaultValues: { amount: payment.refundable, method: payment.method, reason: "" },
+    defaultValues: { amount: payment.refundable, method: formMethod(payment.method), reason: "" },
   });
   const amount = positiveAmount(useWatch({ control, name: "amount" }));
   const method = useWatch({ control, name: "method" });
@@ -250,7 +250,7 @@ export function RefundDialog({
             {reloaded && !reloadError && toCents(payment.refundable) > 0n && (
               <Button
                 onClick={() => {
-                  reset({ amount: payment.refundable, method: payment.method, reason: "" });
+                  reset({ amount: payment.refundable, method: formMethod(payment.method), reason: "" });
                   setStage({ kind: "form" });
                 }}
               >
