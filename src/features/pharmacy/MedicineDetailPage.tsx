@@ -83,9 +83,11 @@ function Detail() {
   const canPrice = can("medicines:price");
   const editLabel = canManage
     ? "Edit details"
-    : medicine.unit_price === null
-      ? "Set selling price"
-      : "Change selling price";
+    : !canPrice
+      ? "Over the counter"
+      : medicine.unit_price === null
+        ? "Set selling price"
+        : "Change selling price";
 
   return (
     <>
@@ -95,7 +97,7 @@ function Detail() {
         description={[medicineFormLabel(medicine.form), medicine.generic_name].filter(Boolean).join(", ")}
         meta={!medicine.is_active && <ActiveStatusMark active={false} />}
         actions={
-          canAny("medicines:manage", "medicines:price") && (
+          canAny("medicines:manage", "medicines:price", "pharmacy:manage") && (
             <Button icon={<EditRounded sx={{ fontSize: 16 }} aria-hidden />} onClick={() => setEditing(true)}>
               {editLabel}
             </Button>
@@ -124,6 +126,11 @@ function Detail() {
             items={[
               { label: "Name", value: medicine.name },
               { label: "Generic name", value: medicine.generic_name },
+              { label: "Drug class", value: medicine.drug_class },
+              {
+                label: "Over the counter",
+                value: medicine.otc ? "Yes, sold without a prescription" : "No, prescription only",
+              },
               { label: "Form", value: medicineFormLabel(medicine.form) },
               { label: "Strength", value: medicine.strength },
               {
@@ -145,7 +152,7 @@ function Detail() {
         {can("pharmacy:read") && <Batches medicine={medicine} />}
       </Box>
 
-      {canAny("medicines:manage", "medicines:price") && (
+      {canAny("medicines:manage", "medicines:price", "pharmacy:manage") && (
         <EditMedicineDialog
           key={`${medicine.id}-${editing}`}
           medicine={medicine}
@@ -175,6 +182,7 @@ function EditMedicineDialog({
   const { can } = useAuth();
   const canManage = can("medicines:manage");
   const canPrice = can("medicines:price");
+  const canOtc = can("pharmacy:manage");
   const [schema] = useState(() => makeMedicineSchema());
   const [topError, setTopError] = useState<string | null>(null);
 
@@ -194,6 +202,7 @@ function EditMedicineDialog({
     const diff: Record<string, unknown> = changedFields(medicineOriginal(medicine), v);
     if (!canManage) CATALOGUE_FIELDS.forEach((k) => delete diff[k]);
     if (!canPrice) delete diff.unit_price;
+    if (!canOtc) delete diff.otc;
     if ("unit_price" in diff && diff.unit_price === null) {
       setError("unit_price", {
         type: "manual",
@@ -267,6 +276,20 @@ function EditMedicineDialog({
                 {...register("generic_name")}
               />
             </Field>
+            <Field
+              label="Drug class"
+              htmlFor="edit-class"
+              error={errors.drug_class?.message}
+              hint="Like Penicillins or NSAIDs. Prescribing checks it against the patient's allergies."
+              optional
+            >
+              <Input
+                {...fieldAria("edit-class", errors.drug_class?.message, true)}
+                maxLength={100}
+                autoComplete="off"
+                {...register("drug_class")}
+              />
+            </Field>
             <Field label="Form" htmlFor="edit-form" error={errors.form?.message} required>
               <Select {...fieldAria("edit-form", errors.form?.message)} {...register("form")}>
                 {medicineForms.map((f) => (
@@ -301,6 +324,9 @@ function EditMedicineDialog({
               <Checkbox label="Active" hint="Inactive medicines can't be prescribed." {...register("is_active")} />
             </Box>
           </Box>
+        )}
+        {canOtc && (
+          <Checkbox label="Sold over the counter" hint="The pharmacy counter may sell it without a prescription." {...register("otc")} />
         )}
 
         {canPrice ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -226,7 +226,13 @@ function PriceList() {
                   </TD>
                   <TD>{serviceCategoryLabel[s.category]}</TD>
                   <TD>
-                    {[s.doctor?.full_name, s.department?.name].filter(Boolean).join(" · ") || (
+                    {[
+                      s.doctor?.full_name,
+                      s.doctor_share_percent !== null ? `doctor's share ${Number(s.doctor_share_percent)}%` : null,
+                      s.department?.name,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || (
                       <Box component="span" sx={{ color: "text.muted" }}>
                         –
                       </Box>
@@ -284,21 +290,30 @@ function PriceList() {
 
 /* ------------------------------------------------------------ add / edit */
 
-const serviceSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .transform((v) => v.toUpperCase())
-    .refine((v) => SERVICE_CODE.test(v), "2 to 30 capital letters, digits or dashes, starting with a letter or digit."),
-  name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(200, "Keep it under 200 characters."),
-  category: z.enum(CATEGORY_VALUES, { message: "Choose a category." }),
-  price: moneyField({ required: true }).transform((v) => normaliseAmount(v) ?? v),
-  doctor_id: z.string().transform((v) => (v === "" ? null : v)),
-  department_id: z.string().transform((v) => (v === "" ? null : v)),
-});
+const serviceSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => SERVICE_CODE.test(v), "2 to 30 capital letters, digits or dashes, starting with a letter or digit."),
+    name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(200, "Keep it under 200 characters."),
+    category: z.enum(CATEGORY_VALUES, { message: "Choose a category." }),
+    price: moneyField({ required: true }).transform((v) => normaliseAmount(v) ?? v),
+    doctor_id: z.string().transform((v) => (v === "" ? null : v)),
+    department_id: z.string().transform((v) => (v === "" ? null : v)),
+    // Guide 8: 0 to 100, at most 2 decimals, only on a doctor's own service.
+    doctor_share_percent: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), "0 to 100, at most 2 decimals.")
+      .transform((v) => (v === "" ? null : normaliseAmount(v))),
+  })
+  // Without a doctor there is no share (the API refuses one).
+  .transform((v) => (v.doctor_id ? v : { ...v, doctor_share_percent: null }));
 type ServiceInput = z.input<typeof serviceSchema>;
 type ServiceOutput = z.output<typeof serviceSchema>;
-const FIELDS = ["code", "name", "category", "price", "doctor_id", "department_id"] as const;
+const FIELDS = ["code", "name", "category", "price", "doctor_id", "department_id", "doctor_share_percent"] as const;
 
 function toForm(s: Service | null): ServiceInput {
   return {
@@ -308,6 +323,7 @@ function toForm(s: Service | null): ServiceInput {
     price: s?.price ?? "",
     doctor_id: s?.doctor?.id ?? "",
     department_id: s?.department?.id ?? "",
+    doctor_share_percent: s?.doctor_share_percent ?? "",
   };
 }
 
@@ -319,6 +335,7 @@ function original(s: Service): Partial<ServiceOutput> {
     price: normaliseAmount(s.price) ?? s.price,
     doctor_id: s.doctor?.id ?? null,
     department_id: s.department?.id ?? null,
+    doctor_share_percent: s.doctor_share_percent === null ? null : normaliseAmount(s.doctor_share_percent),
   };
 }
 
@@ -333,11 +350,13 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ServiceInput, unknown, ServiceOutput>({
     resolver: zodResolver(serviceSchema),
     defaultValues: toForm(service),
   });
+  const hasDoctor = !!useWatch({ control, name: "doctor_id" });
 
   const onSubmit = async (values: ServiceOutput) => {
     setTopError(null);
@@ -493,6 +512,23 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
                   </option>
                 ))}
               </Select>
+            </Field>
+          )}
+          {can("staff:read") && hasDoctor && (
+            <Field
+              label="Doctor's share (%)"
+              htmlFor="svc-share"
+              error={errors.doctor_share_percent?.message}
+              hint="The doctor's part of what each bill for it is paid, 0 to 100. A change applies to bills issued from now on."
+              optional
+            >
+              <Input
+                {...fieldAria("svc-share", errors.doctor_share_percent?.message, true)}
+                inputMode="decimal"
+                autoComplete="off"
+                sx={{ fontVariantNumeric: "tabular-nums" }}
+                {...register("doctor_share_percent")}
+              />
             </Field>
           )}
           {can("departments:read") && (

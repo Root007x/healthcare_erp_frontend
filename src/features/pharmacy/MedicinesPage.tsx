@@ -231,7 +231,9 @@ const EMPTY: MedicineFormInput = {
   form: "" as MedicineForm,
   strength: "",
   reorder_level: "0",
+  drug_class: "",
   unit_price: "",
+  otc: false,
   is_active: true,
 };
 
@@ -247,6 +249,7 @@ function AddMedicineDialog({
   const qc = useQueryClient();
   const { can } = useAuth();
   const canPrice = can("medicines:price");
+  const canOtc = can("pharmacy:manage");
   const [schema] = useState(() => makeMedicineSchema());
   const [topError, setTopError] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
@@ -281,7 +284,9 @@ function AddMedicineDialog({
       reorder_level: v.reorder_level,
     };
     if (v.generic_name) body.generic_name = v.generic_name;
+    if (v.drug_class) body.drug_class = v.drug_class;
     if (canPrice && v.unit_price) body.unit_price = v.unit_price;
+    if (canOtc && v.otc) body.otc = true;
     try {
       const created = await api.post<Medicine>("/medicines", body);
       void qc.invalidateQueries({ queryKey: medicineKeys.all });
@@ -356,6 +361,20 @@ function AddMedicineDialog({
               {...register("generic_name")}
             />
           </Field>
+          <Field
+            label="Drug class"
+            htmlFor="med-class"
+            error={errors.drug_class?.message}
+            hint="Like Penicillins or NSAIDs. Prescribing checks it against the patient's allergies."
+            optional
+          >
+            <Input
+              {...fieldAria("med-class", errors.drug_class?.message, true)}
+              maxLength={100}
+              autoComplete="off"
+              {...register("drug_class")}
+            />
+          </Field>
           <Field label="Form" htmlFor="med-form" error={errors.form?.message} required>
             <Select {...fieldAria("med-form", errors.form?.message)} {...register("form")}>
               <option value="" disabled>
@@ -416,6 +435,11 @@ function AddMedicineDialog({
               sx={{ alignSelf: "flex-end", pb: 1, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}
             >
               Someone with pricing permission sets the selling price. Until then it can&apos;t be dispensed.
+            </Box>
+          )}
+          {canOtc && (
+            <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
+              <Checkbox label="Sold over the counter" hint="The pharmacy counter may sell it without a prescription." {...register("otc")} />
             </Box>
           )}
         </Box>
