@@ -78,7 +78,9 @@ function InvoiceDetail() {
       ? "It bills dispensed medicines, so it can't be voided. Refund the payment below instead."
       : netPaid > 0n
         ? "Refund the payments on this invoice before voiding it."
-        : null;
+        : toCents(inv.covered) > 0n
+          ? "Part of it is billed to an insurer or company. Hand that claim back before voiding."
+          : null;
 
   const voidInvoice = async (reason: string) => {
     try {
@@ -305,6 +307,22 @@ function Totals({ inv }: { inv: Invoice }) {
           <MoneyText amount={inv.total} currency={inv.currency} strong />
         </dd>
       </Box>
+      {/* Guide 7: balance = total − returned − credited − covered − (paid − refunded). */}
+      {takenOff(inv).map((t) => (
+        <Box sx={row} key={t.label}>
+          <Box component="dt" sx={{ color: "text.secondary" }}>
+            {t.label}
+          </Box>
+          <dd>
+            <Discount amount={t.amount} currency={inv.currency} />
+          </dd>
+        </Box>
+      ))}
+      {toCents(inv.payer_due) > 0n && (
+        <Box component="p" sx={{ py: 0.25, fontSize: "0.78rem", lineHeight: "1.1rem", color: "text.muted" }}>
+          <MoneyText amount={inv.payer_due} currency={inv.currency} /> of that is still to come from the insurer.
+        </Box>
+      )}
       <Box sx={row}>
         <Box component="dt" sx={{ color: "text.secondary" }}>
           Paid
@@ -333,6 +351,15 @@ function Totals({ inv }: { inv: Invoice }) {
       </Box>
     </Box>
   );
+}
+
+/** What came off the total besides payments: medicines given back, credit notes, insurers. */
+function takenOff(inv: Invoice): { label: string; amount: string }[] {
+  return [
+    { label: "Medicines returned", amount: inv.returned },
+    { label: "Credit notes", amount: inv.credited },
+    { label: "Covered by insurer or company", amount: inv.covered },
+  ].filter((t) => toCents(t.amount) > 0n);
 }
 
 function Discount({ amount, currency }: { amount: string; currency: string }) {
@@ -611,6 +638,11 @@ function PrintableInvoice({ inv }: { inv: Invoice }) {
             <MoneyText amount={inv.total} currency={inv.currency} />
           </PrintRow>
         </Box>
+        {takenOff(inv).map((t) => (
+          <PrintRow label={t.label} key={t.label}>
+            <Discount amount={t.amount} currency={inv.currency} />
+          </PrintRow>
+        ))}
         <PrintRow label="Paid">
           <MoneyText amount={inv.paid} currency={inv.currency} />
         </PrintRow>

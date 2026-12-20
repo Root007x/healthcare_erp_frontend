@@ -4,6 +4,7 @@ import type { Money, PatientRef, PaymentMethod, PaymentReceipt, PersonRef, Refun
 import { Ident, MoneyText } from "@/components/ui";
 import { config } from "@/config";
 import { paymentMethodLabel } from "@/lib/labels";
+import { toCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { PrintRow } from "./print";
 import Box from "@mui/material/Box";
@@ -19,6 +20,10 @@ export interface ReceiptData {
   received_at: string;
   invoice_number: string;
   invoice_total: Money;
+  /** As of the payment: medicines returned, insurers' cover and credit notes before it. */
+  invoice_returned?: Money;
+  invoice_covered?: Money;
+  invoice_credited?: Money;
   /** Known only on the receipt returned by the payment itself. */
   balance_after?: Money | null;
   currency: string;
@@ -35,6 +40,9 @@ export function receiptData(r: PaymentReceipt): ReceiptData {
     received_at: r.payment.received_at,
     invoice_number: r.invoice_number,
     invoice_total: r.invoice_total,
+    invoice_returned: r.invoice_returned,
+    invoice_covered: r.invoice_covered,
+    invoice_credited: r.invoice_credited,
     balance_after: r.balance_after,
     currency: r.currency,
   };
@@ -42,6 +50,34 @@ export function receiptData(r: PaymentReceipt): ReceiptData {
 
 export function personName(person: PersonRef | null | undefined) {
   return person?.full_name || person?.email || "Unknown";
+}
+
+/** Guide 1: what the receipt says came off the invoice before it, when anything did. */
+function ReceiptTakenOff({
+  currency,
+  returned,
+  covered,
+  credited,
+}: {
+  currency: string;
+  returned?: Money;
+  covered?: Money;
+  credited?: Money;
+}) {
+  const rows = [
+    { label: "Medicines returned", amount: returned },
+    { label: "Credit notes", amount: credited },
+    { label: "Covered by insurer or company", amount: covered },
+  ].filter((r): r is { label: string; amount: Money } => !!r.amount && toCents(r.amount) > 0n);
+  return (
+    <>
+      {rows.map((r) => (
+        <PrintRow key={r.label} label={r.label}>
+          − <MoneyText amount={r.amount} currency={currency} />
+        </PrintRow>
+      ))}
+    </>
+  );
 }
 
 /** The receipt itself: same markup on screen and on paper. */
@@ -72,6 +108,12 @@ export function PaymentReceiptDocument({ data, patient }: { data: ReceiptData; p
         <PrintRow label="Invoice total">
           <MoneyText amount={data.invoice_total} currency={data.currency} />
         </PrintRow>
+        <ReceiptTakenOff
+          currency={data.currency}
+          returned={data.invoice_returned}
+          covered={data.invoice_covered}
+          credited={data.invoice_credited}
+        />
       </Box>
       <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         <PrintRow label="Amount paid" strong>
@@ -124,6 +166,12 @@ export function RefundReceiptDocument({ receipt, patient }: { receipt: RefundRec
         <PrintRow label="Original payment">
           <Ident>{receipt.payment_receipt_number}</Ident>
         </PrintRow>
+        <ReceiptTakenOff
+          currency={receipt.currency}
+          returned={receipt.invoice_returned}
+          covered={receipt.invoice_covered}
+          credited={receipt.invoice_credited}
+        />
       </Box>
       <Box sx={{ borderBottom: 1, borderStyle: "dashed", borderColor: "outline.strong", py: 1 }}>
         <PrintRow label="Amount refunded" strong>
