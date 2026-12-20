@@ -11,6 +11,7 @@ import {
   LoadingBlock,
   Notice,
   PatientIdentity,
+  StatusMark,
   Table,
   TBody,
   TD,
@@ -68,7 +69,9 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
 
   const q = queue.data;
   const current = q.in_consultation;
-  const waiting = [...q.waiting].sort(byNumber);
+  // The server sends `waiting` in calling order: urgent first, then by number, then those
+  // who weren't there when called (guide 3.4). Keep it; the numbers themselves never change.
+  const waiting = q.waiting;
   const done = [...q.done].sort(byNumber);
   const arriving = toArrive.data?.items ?? [];
   const callBlocked = current
@@ -206,6 +209,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
         actions={actions}
         // One step, as before the extraction: no confirmation, focus stays put.
         onComplete={(a) => actions.fire(a, "complete")}
+        canSendBack={current ? appointmentPermits(current, ctx).backToWaiting.show : false}
+        onSendBack={(a) => actions.fire(a, "back-to-waiting")}
       />
 
       <section aria-labelledby="waiting-heading">
@@ -251,7 +256,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
               color: "text.secondary",
             }}
           >
-            Nobody is waiting. Checked-in patients and walk-ins appear here in queue order.
+            Nobody is waiting. Checked-in patients and walk-ins appear here in calling order: urgent patients
+            first.
           </Box>
         ) : (
           <Box
@@ -273,6 +279,8 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                   key={a.id}
                   data-appt-row={a.id}
                   sx={{
+                    // Urgent patients carry the alert colour down their edge as well as the label.
+                    boxShadow: a.urgent ? "inset 4px 0 0 var(--mui-palette-error-main)" : undefined,
                     display: "grid",
                     gridTemplateColumns: { xs: "3.75rem minmax(0,1fr)", sm: "5.5rem minmax(0,1fr) auto" },
                     alignItems: "center",
@@ -329,6 +337,16 @@ export function QueueBoard({ doctorId, mode }: { doctorId: string; mode: Mode })
                       )}
                       {a.kind === "walk_in" || !a.start_at ? "Walk-in" : `Booked for ${formatTime(a.start_at)}`}
                     </Box>
+                    {(a.urgent || a.stepped_out_at) && (
+                      <Box sx={{ mt: 0.5, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                        {a.urgent && <StatusMark tone="alert">Urgent</StatusMark>}
+                        {a.stepped_out_at && (
+                          <Box component="span" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
+                            Wasn&apos;t there when called at {formatTime(a.stepped_out_at)}
+                          </Box>
+                        )}
+                      </Box>
+                    )}
                   </Box>
                   <Box sx={{ gridColumnStart: { xs: 2, sm: "auto" } }}>
                     <RowActions

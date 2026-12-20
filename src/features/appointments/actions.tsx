@@ -122,8 +122,10 @@ export function useAppointmentDialogs(actions: AppointmentActions) {
           a ? (
             <p>
               {describeWhen(a)}, with {a.doctor.full_name}.{" "}
-              {a.status === "checked_in" ? "They leave the queue." : "The booked time is freed."} This can&apos;t be
+              {a.status === "scheduled" ? "The booked time is freed." : "They leave the queue."} This can&apos;t be
               undone.
+              {a.status === "in_consultation" &&
+                " Only possible while the doctor hasn't opened a consultation for them."}
             </p>
           ) : undefined
         }
@@ -258,7 +260,8 @@ export function RowActions({
     );
   }
 
-  const hasMenuActions = p.reschedule.show || p.noShow.show || p.cancel.show;
+  const hasMenuActions =
+    p.reschedule.show || p.noShow.show || p.cancel.show || p.priority.show || p.backToWaiting.show;
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.75 }}>
@@ -278,6 +281,16 @@ export function RowActions({
       >
         <MenuItem onSelect={() => router.push(`/appointments/${a.id}`)}>Open appointment</MenuItem>
         {hasMenuActions && <MenuSeparator />}
+        {p.priority.show && (
+          <MenuItem onSelect={() => void actions.setUrgent(a, !a.urgent || !!a.stepped_out_at)}>
+            {!a.urgent ? "Mark urgent" : a.stepped_out_at ? "Back now: call in first" : "Back to normal order"}
+          </MenuItem>
+        )}
+        {p.backToWaiting.show && (
+          <MenuItem onSelect={() => actions.fire(a, "back-to-waiting", moreRef.current)}>
+            <MenuText label="Not here: back to waiting" reason="Everyone else waiting is called first." />
+          </MenuItem>
+        )}
         {p.reschedule.show && (
           <MenuItem
             disabled={!!p.reschedule.reason}

@@ -32,6 +32,21 @@ function bookingParties(patientId: string | null | undefined, doctorId: string |
   return { patient, doctor };
 }
 
+/**
+ * Calling order (backend `Appointment.queue_order`): those who weren't there when called
+ * last, missed longest ago first; the others urgent first, then by queue number.
+ */
+function callingOrder(x: AppointmentRow, y: AppointmentRow) {
+  const missed = (a: AppointmentRow) => (a.stepped_out_at ? Date.parse(a.stepped_out_at) : 0);
+  return missed(x) - missed(y) || Number(!x.urgent) - Number(!y.urgent) || (x.queue_number ?? 0) - (y.queue_number ?? 0);
+}
+
+const ALREADY_SEEN = "The doctor already opened a consultation for this patient; complete it instead";
+
+function requireNotOpened(a: AppointmentRow) {
+  if (db.consultations.some((c) => c.appointment_id === a.id)) throw badRequest(ALREADY_SEEN);
+}
+
 function inConsultation(doctorId: string, day: string) {
   return db.appointments.find((a) => a.doctor_id === doctorId && a.queue_date === day && a.status === "in_consultation");
 }
@@ -40,6 +55,7 @@ function callIn(ctx: Ctx, a: AppointmentRow) {
   const busy = inConsultation(a.doctor_id, a.queue_date);
   if (busy) throw conflict(`Queue number ${busy.queue_number} is still in consultation; complete it first`);
   a.status = "in_consultation";
+  a.stepped_out_at = null;
   a.called_at = nowIso();
   addEvent(a, "called", ctx.actor, Date.now());
   auditCtx(ctx, { action: "appointment.called", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id, details: { queue_number: a.queue_number } });
@@ -266,12 +282,15 @@ export const appointmentHandlers = [
     const v = new Validator(ctx.body);
     const note = v.str("note", { max: 500 });
     v.done();
-    if (a.status !== "scheduled" && a.status !== "checked_in") throw badRequest(`${aStatus(a.status)} can't be marked as a no-show`);
-    if (a.queue_date > today()) throw badRequest("This appointment is on a later day; cancel it instead");
+    if (a.status === "in_consultation") requireNotOpened(a);
+    else if (a.status !== "scheduled" && a.status !== "checked_in") {
+      throw badRequest("Only patients who haven't been seen can be marked no-show");
+    }
+    if (a.queue_date > today()) throw badRequest("A future appointment can't be a no-show yet; cancel it instead");
     if (a.status === "scheduled" && a.start_at && Date.parse(a.start_at) > Date.now()) {
       throw badRequest("This appointment hasn't started yet; cancel it instead");
     }
-    const wasWaiting = a.status === "checked_in";
+    const wasWaiting = a.status !== "scheduled";
     a.status = "no_show";
     addEvent(a, "no_show", ctx.actor, Date.now(), note ?? (wasWaiting ? "Left without being seen" : "Didn't arrive"));
     auditCtx(ctx, { action: "appointment.no_show", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
@@ -289,7 +308,7 @@ export const appointmentHandlers = [
     return {
       doctor: doctorRef(doctor.id),
       date,
-      waiting: day.filter((a) => a.status === "checked_in").sort(byNumber).map((a) => appointmentView(a)),
+      waiting: day.filter((a) => a.status === "checked_in").sort(callingOrder).map((a) => appointmentView(a)),
       in_consultation: current ? appointmentView(current) : null,
       done: day.filter((a) => a.status === "completed" || a.status === "no_show").sort(byNumber).map((a) => appointmentView(a)),
     };
@@ -303,9 +322,40 @@ export const appointmentHandlers = [
     if (busy) throw conflict(`Queue number ${busy.queue_number} is still in consultation; complete it first`);
     const next = db.appointments
       .filter((a) => a.doctor_id === doctor.id && a.queue_date === t && a.status === "checked_in")
-      .sort((x, y) => (x.queue_number ?? 0) - (y.queue_number ?? 0))[0];
+      .sort(callingOrder)[0];
     if (!next) throw notFound("Nobody is waiting");
     return callIn(ctx, next);
+  }),
+
+  /* Guide 3.4: urgent patients, and a called patient who wasn't there. */
+  route("put", "/appointments/:appointmentId/priority", (ctx: Ctx) => {
+    const a = getAppointment(ctx.params.appointmentId);
+    requireDoctorOr(ctx, a.doctor_id, "appointments:manage");
+    const v = new Validator(ctx.body);
+    const urgent = v.bool("urgent", { required: true, notNull: true });
+    v.done();
+    if (a.status !== "checked_in") throw badRequest("Only patients waiting in the queue can be marked urgent");
+    if (a.queue_date !== today()) throw badRequest("This queue isn't today's");
+    const isBack = urgent === true && a.stepped_out_at !== null;
+    if (a.urgent === urgent && !isBack) return appointmentView(a);
+    a.urgent = urgent!;
+    if (urgent) a.stepped_out_at = null;
+    addEvent(a, urgent ? "marked_urgent" : "urgency_cleared", ctx.actor, Date.now());
+    auditCtx(ctx, { action: urgent ? "appointment.marked_urgent" : "appointment.urgency_cleared", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
+    return appointmentView(a);
+  }),
+
+  route("post", "/appointments/:appointmentId/back-to-waiting", (ctx: Ctx) => {
+    const a = getAppointment(ctx.params.appointmentId);
+    requireDoctorOr(ctx, a.doctor_id, "appointments:manage");
+    if (a.status !== "in_consultation") throw badRequest("Only a patient who was called in can go back to waiting");
+    if (a.queue_date !== today()) throw badRequest("This queue isn't today's");
+    requireNotOpened(a);
+    a.status = "checked_in";
+    a.stepped_out_at = nowIso();
+    addEvent(a, "returned_to_queue", ctx.actor, Date.now());
+    auditCtx(ctx, { action: "appointment.returned_to_queue", resource_type: "appointment", resource_id: a.id, patient_id: a.patient_id });
+    return appointmentView(a);
   }),
 ];
 

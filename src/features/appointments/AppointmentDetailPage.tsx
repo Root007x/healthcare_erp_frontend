@@ -18,6 +18,7 @@ import {
   PageHeader,
   Person,
   Section,
+  StatusMark,
   WithReason,
 } from "@/components/ui";
 import { useHospitalToday } from "@/lib/hooks";
@@ -63,6 +64,7 @@ function Detail() {
             <PatientFacts patientId={a.patient.id} />
             <AppointmentStatusMark status={a.status} />
             {a.kind === "walk_in" && <span>Walk-in</span>}
+            {a.urgent && <StatusMark tone="alert">Urgent</StatusMark>}
           </>
         }
         actions={<HeaderLinks a={a} />}
@@ -126,6 +128,9 @@ function Detail() {
               },
               { label: "Booked", value: <DateTimeText iso={a.created_at} /> },
               { label: "Reason for visit", value: a.reason_for_visit, wide: true },
+              ...(a.stepped_out_at
+                ? [{ label: "Wasn't there when called", value: <DateTimeText iso={a.stepped_out_at} /> }]
+                : []),
               ...(a.cancel_reason ? [{ label: "Reason for cancelling", value: a.cancel_reason, wide: true }] : []),
             ]}
           />
@@ -188,7 +193,15 @@ function ActionBar({ a, permits: p }: { a: Appointment; permits: Permits }) {
   // "Open consultation" is the treating doctor's main action; completing comes after it.
   const consultationIsPrimary =
     a.status === "in_consultation" && doctorId === a.doctor.id && can("consultations:write");
-  const any = p.checkIn.show || p.call.show || p.complete.show || p.reschedule.show || p.noShow.show || p.cancel.show;
+  const any =
+    p.checkIn.show ||
+    p.call.show ||
+    p.complete.show ||
+    p.reschedule.show ||
+    p.noShow.show ||
+    p.cancel.show ||
+    p.priority.show ||
+    p.backToWaiting.show;
   if (!any) return null;
 
   return (
@@ -236,6 +249,24 @@ function ActionBar({ a, permits: p }: { a: Appointment; permits: Permits }) {
           onClick={(e) => complete(a, e.currentTarget)}
         >
           Complete visit
+        </Button>
+      )}
+      {p.backToWaiting.show && (
+        <Button
+          disabled={busy}
+          loading={actions.isBusy(a.id, "back-to-waiting")}
+          onClick={(e) => actions.fire(a, "back-to-waiting", e.currentTarget)}
+        >
+          Not here: back to waiting
+        </Button>
+      )}
+      {p.priority.show && (
+        <Button
+          disabled={busy}
+          loading={actions.isBusy(a.id, "priority")}
+          onClick={() => void actions.setUrgent(a, !a.urgent || !!a.stepped_out_at)}
+        >
+          {!a.urgent ? "Mark urgent" : a.stepped_out_at ? "Back now: call in first" : "Back to normal order"}
         </Button>
       )}
       {p.reschedule.show &&

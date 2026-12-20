@@ -2,7 +2,7 @@
 
 import type { Appointment } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button, ButtonLink, PatientIdentity } from "@/components/ui";
+import { Button, ButtonLink, PatientIdentity, StatusMark } from "@/components/ui";
 import { formatTime } from "@/lib/time";
 import { useAppointment } from "@/features/appointments/api";
 import type { AppointmentActions } from "@/features/appointments/useAppointmentAction";
@@ -30,6 +30,8 @@ export function NowServing({
   canOpenConsultation,
   actions,
   onComplete,
+  canSendBack,
+  onSendBack,
 }: {
   current: Appointment | null;
   mode: "desk" | "doctor";
@@ -38,6 +40,9 @@ export function NowServing({
   canOpenConsultation: boolean;
   actions: AppointmentActions;
   onComplete: (a: Appointment, from: HTMLElement) => void;
+  /** Called in but not in the room (guide 3.4): only while no consultation is open. */
+  canSendBack: boolean;
+  onSendBack: (a: Appointment) => void;
 }) {
   const calledAt = useCalledAt(current?.id);
   return (
@@ -115,6 +120,11 @@ export function NowServing({
                 Called in at {formatTime(calledAt)}
               </Box>
             )}
+            {current.urgent && (
+              <Box sx={{ mt: 0.5 }}>
+                <StatusMark tone="alert">Urgent</StatusMark>
+              </Box>
+            )}
             {current.reason_for_visit && mode === "doctor" && (
               <Box component="p" sx={{ mt: 0.5, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
                 {current.reason_for_visit}
@@ -139,6 +149,16 @@ export function NowServing({
                 onClick={(e) => onComplete(current, e.currentTarget)}
               >
                 Complete visit
+              </Button>
+            )}
+            {canSendBack && (
+              <Button
+                variant="ghost"
+                disabled={actions.isBusy(current.id)}
+                loading={actions.isBusy(current.id, "back-to-waiting")}
+                onClick={() => onSendBack(current)}
+              >
+                Not here: back to waiting
               </Button>
             )}
           </Box>

@@ -18,6 +18,10 @@ export interface Permits {
   noShow: Permit;
   call: Permit;
   complete: Permit;
+  /** Called in but not in the room: wait again, behind the others (guide 3.4). */
+  backToWaiting: Permit;
+  /** Mark urgent, or back to normal order: waiting in today's queue only. */
+  priority: Permit;
 }
 
 export interface ActionContext {
@@ -42,6 +46,8 @@ export function appointmentPermits(a: Appointment, ctx: ActionContext): Permits 
   const isFuture = a.queue_date > ctx.today;
   const started = a.start_at ? Date.parse(a.start_at) <= ctx.now.getTime() : true;
   const open = a.status === "scheduled" || a.status === "checked_in";
+  // Called in, but no consultation opened yet: the server checks that part (400 otherwise).
+  const calledIn = a.status === "in_consultation";
 
   return {
     reschedule:
@@ -58,7 +64,7 @@ export function appointmentPermits(a: Appointment, ctx: ActionContext): Permits 
         : HIDE,
     cancel: open && ctx.canManage && !isPast ? OK : HIDE,
     noShow:
-      open && canQueue && !isFuture
+      (open || calledIn) && canQueue && !isFuture
         ? a.status === "scheduled" && !started
           ? { show: true, reason: `Possible from ${formatTime(a.start_at)}, once the appointment time has passed.` }
           : OK
@@ -70,6 +76,8 @@ export function appointmentPermits(a: Appointment, ctx: ActionContext): Permits 
           : { show: true, reason: "Only patients in today's queue can be called in." }
         : HIDE,
     complete: a.status === "in_consultation" && canQueue ? OK : HIDE,
+    backToWaiting: calledIn && canQueue && isToday ? OK : HIDE,
+    priority: a.status === "checked_in" && canQueue && isToday ? OK : HIDE,
   };
 }
 

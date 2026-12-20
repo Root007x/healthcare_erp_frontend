@@ -8,7 +8,7 @@ import type { Appointment, AppointmentStatus } from "@/api/types";
 import { apiErrorToast } from "@/components/ui";
 import { invalidateFrontDesk } from "./api";
 
-export type AppointmentAction = "check-in" | "call" | "complete" | "no-show" | "cancel";
+export type AppointmentAction = "check-in" | "call" | "complete" | "no-show" | "cancel" | "back-to-waiting";
 
 const OUTCOME: Record<AppointmentAction, AppointmentStatus> = {
   "check-in": "checked_in",
@@ -16,6 +16,7 @@ const OUTCOME: Record<AppointmentAction, AppointmentStatus> = {
   complete: "completed",
   "no-show": "no_show",
   cancel: "cancelled",
+  "back-to-waiting": "checked_in",
 };
 
 export function successMessage(action: AppointmentAction, a: Appointment): string {
@@ -31,6 +32,8 @@ export function successMessage(action: AppointmentAction, a: Appointment): strin
       return `${who} marked as no-show`;
     case "cancel":
       return `Appointment for ${who} cancelled`;
+    case "back-to-waiting":
+      return `${who} is waiting again. Everyone else is called first.`;
   }
 }
 
@@ -170,7 +173,10 @@ export function useAppointmentAction() {
     [run, afterRefresh],
   );
 
-  /** "Call next patient": the lowest waiting number (guide 3.4). 404 means nobody is waiting. */
+  /**
+   * "Call next patient" (guide 3.4): the server picks urgent patients first, then the
+   * lowest number, then those who weren't there when called. 404: nobody is waiting.
+   */
   const callNext = useCallback(
     async (doctorId: string) => {
       const key = `${doctorId}:next`;
@@ -189,13 +195,38 @@ export function useAppointmentAction() {
     [mark, refetchAll],
   );
 
+  /**
+   * Urgent or back to normal order (guide 3.4): `PUT /appointments/{id}/priority`.
+   * Setting the same value again is harmless, so a lost response needs no check.
+   */
+  const setUrgent = useCallback(
+    async (a: Pick<Appointment, "id" | "patient">, urgent: boolean) => {
+      const key = `${a.id}:priority`;
+      mark(key, true);
+      try {
+        await api.put<Appointment>(`/appointments/${a.id}/priority`, { urgent });
+        toast.success(
+          urgent
+            ? `${a.patient.full_name} is urgent: called in before everyone else waiting`
+            : `${a.patient.full_name} is back in normal order`,
+        );
+      } catch (err) {
+        apiErrorToast(err);
+      } finally {
+        mark(key, false);
+        refetchAll();
+      }
+    },
+    [mark, refetchAll],
+  );
+
   const isBusy = useCallback(
-    (id: string, action?: AppointmentAction | "next") =>
+    (id: string, action?: AppointmentAction | "next" | "priority") =>
       action ? !!busy[`${id}:${action}`] : Object.keys(busy).some((k) => k.startsWith(`${id}:`)),
     [busy],
   );
 
-  return { run, fire, callNext, isBusy, afterRefresh };
+  return { run, fire, callNext, setUrgent, isBusy, afterRefresh };
 }
 
 export type AppointmentActions = ReturnType<typeof useAppointmentAction>;

@@ -11,6 +11,7 @@ import { useDoctors } from "@/api/lookups";
 import { config } from "@/config";
 import { Guard } from "@/components/shell/Guard";
 import {
+  Checkbox,
   AppointmentStatusMark,
   Button,
   ButtonLink,
@@ -361,6 +362,7 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
   const doctor = useDoctorChoice(presetDoctor);
   const [department, setDepartment] = useState("");
   const [reason, setReason] = useState("");
+  const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -389,10 +391,13 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
         doctor_id: doctor.value.id,
         department_id: departmentId,
         reason_for_visit: nullIfBlank(reason) ?? undefined,
+        urgent,
       });
       void invalidateFrontDesk(qc);
       toast.success(
-        a.queue_number != null
+        a.urgent && a.queue_number != null
+          ? `${a.patient.full_name} joined the queue as urgent. Queue number ${a.queue_number}, called in first`
+          : a.queue_number != null
           ? `${a.patient.full_name} joined the queue. Queue number ${a.queue_number}`
           : `${a.patient.full_name} joined the queue`,
         { duration: 12_000 },
@@ -462,6 +467,13 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
 
         <Section title="Reason for visit" description="Optional.">
           <ReasonField id="walkin_reason" label="Reason for visit" value={reason} onChange={setReason} hideLabel />
+          <Checkbox
+            sx={{ mt: 2 }}
+            label="Urgent"
+            hint="Called in before everyone else waiting. Nobody already with the doctor is interrupted."
+            checked={urgent}
+            onChange={(e) => setUrgent(e.target.checked)}
+          />
         </Section>
 
         <SubmitError

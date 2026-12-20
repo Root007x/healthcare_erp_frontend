@@ -1041,6 +1041,15 @@ export function seed() {
     { status: "scheduled", offset: 5 },
     { status: "walk_in", offset: 0, patient: walkInNew },
   ]);
+  // The walk-in came in short of breath: marked urgent, so called in before the others (guide 3.4).
+  {
+    const urgent = db.appointments.find((a) => a.doctor_id === demo.row.id && a.queue_date === T && a.kind === "walk_in");
+    if (urgent) {
+      urgent.urgent = true;
+      urgent.reason_for_visit = "Short of breath since this morning";
+      addEvent(urgent, "marked_urgent", FRONT, Date.parse(urgent.created_at) + MIN);
+    }
+  }
 
   const others = activeDoctors.slice(1);
   for (const { fx, row, user } of others) {
