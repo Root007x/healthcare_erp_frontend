@@ -73,7 +73,7 @@ export function StaffDetailPage() {
 function StaffDetail() {
   const { staffId } = useParams<{ staffId: string }>();
   const { data: staff, error, refetch } = useStaffMember(staffId);
-  const { can, doctorId } = useAuth();
+  const { can, doctorId, user: me } = useAuth();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<null | "deactivate" | "reactivate">(null);
   const qc = useQueryClient();
@@ -91,8 +91,16 @@ function StaffDetail() {
       if (next && typeof next === "object" && "id" in next) qc.setQueryData(adminKeys.staffDetail(staff.id), next);
     } finally {
       invalidateStaff(qc);
+      // Guide 3.12: deactivating also deactivates the linked login.
+      if (staff.user_id) void qc.invalidateQueries({ queryKey: adminKeys.users });
     }
-    toast.success(is_active ? "Staff record reactivated" : "Staff record deactivated");
+    toast.success(
+      is_active
+        ? "Staff record reactivated"
+        : staff.user_id
+          ? "Staff record and login deactivated"
+          : "Staff record deactivated",
+    );
   };
 
   return (
@@ -118,7 +126,15 @@ function StaffDetail() {
             {manage && !editing && <Button onClick={() => setEditing(true)}>Edit details</Button>}
             {manage &&
               (staff.is_active ? (
-                <Button variant="quiet-danger" onClick={() => setConfirm("deactivate")}>
+                <Button
+                  variant="quiet-danger"
+                  onClick={() => setConfirm("deactivate")}
+                  disabledReason={
+                    staff.user_id && staff.user_id === me?.id
+                      ? "This is your own record: someone else has to deactivate it."
+                      : null
+                  }
+                >
                   Deactivate
                 </Button>
               ) : (
@@ -185,6 +201,12 @@ function StaffDetail() {
             ? "The doctor can't be booked any more and their account stops acting as the doctor. This is refused while they head a department or still have appointments today or later; the message says how many."
             : "This is refused while they head a department."}
         </p>
+        {staff.user_id && (
+          <Box component="p" sx={{ mt: 1 }}>
+            Their login is deactivated too and signed out everywhere, so they can&apos;t sign in. That also needs
+            permission to manage users, and every permission the login holds.
+          </Box>
+        )}
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === "reactivate"}
@@ -198,6 +220,11 @@ function StaffDetail() {
             ? "The doctor can be booked again, and their linked account acts as the doctor again."
             : "They appear in pickers again."}
         </p>
+        {staff.user_id && (
+          <Box component="p" sx={{ mt: 1 }}>
+            Their login stays off. Turn it back on under Users if they should sign in again.
+          </Box>
+        )}
       </ConfirmDialog>
     </>
   );

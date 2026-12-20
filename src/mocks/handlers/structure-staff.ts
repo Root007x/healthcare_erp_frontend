@@ -8,7 +8,8 @@ import { nowIso, today } from "../lib/time";
 import { queryBool, querySearch, Validator } from "../lib/validate";
 import { db, type DepartmentRow, type SpecializationRow, type StaffRow } from "../store";
 import { departmentView, doctorView, staffView } from "../views";
-import { auditCtx, requireCanManage } from "./guards";
+import { revokeUser } from "./auth";
+import { auditCtx, requireCanManage, requireHolds } from "./guards";
 
 const STAFF_TYPES: readonly StaffType[] = ["doctor", "nurse", "receptionist", "pharmacist", "accountant", "lab_technician", "administrator", "other"];
 const EMPLOYMENT: readonly EmploymentType[] = ["full_time", "part_time", "visiting"];
@@ -303,6 +304,13 @@ export const structureStaffHandlers = [
           ).length;
           if (upcoming) throw conflict(`This doctor has ${upcoming} appointment(s) still to happen. Reschedule or cancel them first.`);
         }
+        // Guide 3.12: the linked login goes with the record, under the users' rules.
+        const login = s.user_id ? byId(db.users, s.user_id) : undefined;
+        if (login?.is_active) {
+          if (login.id === ctx.user.id) throw badRequest("You can't change your own active status");
+          requireHolds(ctx, ["users:manage"]);
+          requireCanManage(ctx, login);
+        }
       }
       if (fullName) s.full_name = fullName;
       if (type) s.staff_type = type;
@@ -313,7 +321,15 @@ export const structureStaffHandlers = [
       if (deptId !== undefined) s.department_id = deptId;
       if (joined !== undefined) s.hire_date = joined;
       s.updated_at = nowIso();
-      if (typeof active === "boolean") s.is_active = active;
+      if (typeof active === "boolean") {
+        const login = s.user_id ? byId(db.users, s.user_id) : undefined;
+        if (active === false && s.is_active && login?.is_active) {
+          login.is_active = false;
+          revokeUser(login.id);
+          auditCtx(ctx, { action: "user.deactivated", resource_type: "user", resource_id: login.id });
+        }
+        s.is_active = active;
+      }
       auditCtx(ctx, { action: "staff.updated", resource_type: "staff", resource_id: s.id, details: { fields: Object.keys(ctx.body) } });
       return staffView(s);
     },
