@@ -11,6 +11,8 @@ import {
   Ident,
   KeyValues,
   LoadingBlock,
+  Notice,
+  Person,
   Section,
   Tab,
   TabList,
@@ -48,6 +50,44 @@ function Chart() {
 
   if (error) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!patient) return <LoadingBlock label="Opening the chart" />;
+
+  // Guide 3.2: a merged duplicate keeps nothing of its own (it all moved to the record
+  // that stays) and takes no new records: point there and offer no actions.
+  if (patient.merged_into) {
+    return (
+      <>
+        <ChartHeader patient={patient} />
+        <Notice
+          tone="caution"
+          sx={{ mt: 3 }}
+          title={`Merged into ${patient.merged_into.patient_number}`}
+          action={
+            <ButtonLink href={`/patients/${patient.merged_into.id}`} size="sm">
+              Open {patient.merged_into.patient_number}
+            </ButtonLink>
+          }
+        >
+          This patient was registered twice. Everything recorded here moved to{" "}
+          {patient.merged_into.full_name} ({patient.merged_into.patient_number})
+          {patient.merged_at && (
+            <>
+              {" "}
+              on <DateTimeText iso={patient.merged_at} />
+            </>
+          )}
+          {patient.merged_by && (
+            <>
+              {" "}
+              by <Person person={patient.merged_by} />
+            </>
+          )}. Use that record from now on.
+        </Notice>
+        <Box sx={{ mt: 3 }}>
+          <Details patient={patient} />
+        </Box>
+      </>
+    );
+  }
 
   // Each tab appears only for people who may read it; every clinical read is audited.
   const tabs = [
@@ -145,8 +185,8 @@ function ChartHeader({ patient }: { patient: Patient }) {
           ))}
         </Box>
       </Box>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        {can("appointments:manage") && (
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, "&:empty": { display: "none" } }}>
+        {!patient.merged_into && can("appointments:manage") && (
           <ButtonLink
             href={`/appointments/new?patient=${patient.id}`}
             icon={<EventAvailableRounded sx={{ fontSize: 16 }} />}
@@ -154,7 +194,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
             Book appointment
           </ButtonLink>
         )}
-        {can("billing:collect") && (
+        {!patient.merged_into && can("billing:collect") && (
           <ButtonLink
             href={`/billing/invoices/new?patient=${patient.id}`}
             icon={<ReceiptLongRounded sx={{ fontSize: 16 }} />}
@@ -162,7 +202,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
             New invoice
           </ButtonLink>
         )}
-        {can("patients:manage") && (
+        {!patient.merged_into && can("patients:manage") && (
           <ButtonLink href={`/patients/${patient.id}/edit`} icon={<EditRounded sx={{ fontSize: 16 }} />}>
             Edit details
           </ButtonLink>
@@ -206,6 +246,7 @@ function Details({ patient }: { patient: Patient }) {
         <KeyValues
           items={[
             { label: "Phone", value: patient.phone },
+            { label: "Text reminders", value: patient.sms_reminders ? "Yes" : "No, don't text" },
             { label: "Email", value: patient.email },
             { label: "Address", value: patient.address, wide: true },
             {

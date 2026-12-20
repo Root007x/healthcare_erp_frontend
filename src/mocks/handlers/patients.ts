@@ -90,6 +90,7 @@ function likelyDuplicates(input: PatientInput): PatientMatch[] {
   const phone = input.phone ?? null;
   return db.patients
     .filter((p) => {
+      if (p.merged_into) return false;
       const sameName = !!name && norm(p.full_name) === name;
       const sameDob = !!dob && p.date_of_birth === dob;
       const samePhone = !!phone && p.phone === phone;
@@ -119,7 +120,8 @@ export const patientHandlers = [
     (ctx: Ctx) => {
       const q = querySearch(ctx.query);
       const rows = db.patients
-        .filter((p) => !q || matchesSearch(p, q))
+        // Guide 3.2: search no longer finds a merged duplicate.
+        .filter((p) => !p.merged_into && (!q || matchesSearch(p, q)))
         .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.patient_number.localeCompare(a.patient_number));
       return page(ctx, rows, patientView);
     },
@@ -261,6 +263,9 @@ export const patientHandlers = [
       const onset = v.day("onset_date");
       if (onset && onset > today()) v.push("value_error", ["onset_date"], "Value error, The onset date can't be in the future", onset);
       v.done();
+      if (category === "immunization") {
+        throw badRequest(`Record vaccinations on the patient's vaccination chart (/patients/${p.id}/immunizations)`);
+      }
       const version: HistoryVersion = {
         version: 1,
         title: title!,

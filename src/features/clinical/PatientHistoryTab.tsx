@@ -287,11 +287,14 @@ function HistoryFields({
             <option value="" disabled>
               Choose a category
             </option>
-            {options(historyCategoryLabel).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
+            {/* Guide 3.7: vaccinations go on the vaccination chart; old entries still revise. */}
+            {options(historyCategoryLabel)
+              .filter((o) => o.value !== "immunization")
+              .map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
           </Select>
         </Field>
       )}

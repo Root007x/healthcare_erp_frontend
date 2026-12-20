@@ -61,6 +61,7 @@ function makeSchema(today: string) {
       dob_is_estimated: z.boolean(),
       blood_group: z.string().transform((v) => (v === "" ? null : v)),
       phone: optionalPhone,
+      sms_reminders: z.boolean(),
       email: z
         .string()
         .trim()
@@ -96,6 +97,7 @@ const FIELDS = [
   "dob_is_estimated",
   "blood_group",
   "phone",
+  "sms_reminders",
   "email",
   "national_id",
   "address",
@@ -112,6 +114,8 @@ function toForm(p?: Patient): FormInput {
     dob_is_estimated: p?.dob_is_estimated ?? false,
     blood_group: p?.blood_group ?? "",
     phone: p?.phone ?? "",
+    // Guide 3.3: on unless the patient asks not to be texted.
+    sms_reminders: p?.sms_reminders ?? true,
     email: p?.email ?? "",
     national_id: p?.national_id ?? "",
     address: p?.address ?? "",
@@ -130,6 +134,7 @@ function original(p: Patient): Partial<FormOutput> {
     dob_is_estimated: p.dob_is_estimated,
     blood_group: p.blood_group,
     phone: p.phone,
+    sms_reminders: p.sms_reminders,
     email: p.email,
     national_id: p.national_id,
     address: p.address,
@@ -325,6 +330,13 @@ function PatientForm({ patient }: { patient?: Patient }) {
             <Field label="Email" htmlFor="email" error={errors.email?.message} optional>
               <Input {...fieldAria("email", errors.email?.message)} type="email" {...register("email")} />
             </Field>
+            <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
+              <Checkbox
+                label="Text reminders"
+                hint="Appointment reminders and follow-up dates by SMS to the phone above. Untick if the patient asks not to be texted."
+                {...register("sms_reminders")}
+              />
+            </Box>
             <Field
               label="Address"
               htmlFor="address"

@@ -1128,5 +1128,26 @@ export function seed() {
   log(past(at(addDays(T, -1), "14:00"), 60), MANAGER, "schedule.replaced", "doctor", doctorNamed("Dr Shahida Akter").id);
   log(past(at(addDays(T, -2), "10:00"), 60), null, "auth.login_failed", null, null, null, { email: "frontdesk@demo.test" });
 
+  /* ------------------------------------------------ merged duplicate */
+
+  // Patient 12 registered a second time a week ago, merged back the next day (guide 3.2).
+  // Search skips it; opening its number shows the "Merged into" banner.
+  const kept = patientNo(12);
+  const dupAt = at(addDays(T, -7), "10:15");
+  const dup: PatientRow = {
+    ...kept,
+    id: rng.uuid(),
+    patient_number: nextNumber("patient"),
+    national_id: null,
+    created_at: iso(dupAt),
+    updated_at: iso(dupAt + 24 * HOUR),
+    merged_into: { id: kept.id, patient_number: kept.patient_number, full_name: kept.full_name, sex: kept.sex, date_of_birth: kept.date_of_birth, phone: kept.phone },
+    merged_at: iso(dupAt + 24 * HOUR),
+    merged_by: ADMIN,
+  };
+  db.patients.push(dup);
+  log(dupAt, FRONT, "patient.created", "patient", dup.id, dup.id, { patient_number: dup.patient_number });
+  log(dupAt + 24 * HOUR, ADMIN, "patient.merged", "patient", dup.id, kept.id, { into: kept.patient_number });
+
   db.audit.sort((x, y) => x.at.localeCompare(y.at));
 }
