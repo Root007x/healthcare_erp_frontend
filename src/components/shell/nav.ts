@@ -2,6 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
 import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRounded";
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
+import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
@@ -113,6 +114,7 @@ export const NAV: NavGroup[] = [
       { href: "/admin/roles", label: "Roles", icon: AdminPanelSettingsRounded, all: ["roles:read"] },
       { href: "/admin/staff", label: "Staff register", icon: BadgeRounded, all: ["staff:read"] },
       { href: "/admin/departments", label: "Departments", icon: ApartmentRounded, all: ["departments:read"] },
+      { href: "/admin/vaccines", label: "Vaccines", icon: VaccinesRounded, all: ["vaccines:manage"] },
     ],
   },
 ];

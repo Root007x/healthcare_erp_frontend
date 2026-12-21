@@ -57,6 +57,9 @@
  *   Texts sent: reminders for visits and follow-ups of the last two weeks; one failed for
  *   good, tomorrow's first one waits to retry. P-000020 was registered again yesterday as
  *   P-000062 (with a latex allergy): the admin can merge it.
+ *   Vaccinations: the "EPI Bangladesh (under 5)" schedule (a retired Td one for women);
+ *   under-5s have their card doses, one missing MR dose 2 (overdue). Nafisa Rahman, ten
+ *   weeks old, has her 10-week doses due and a withdrawn PCV dose.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

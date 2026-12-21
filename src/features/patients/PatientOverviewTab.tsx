@@ -232,7 +232,7 @@ export function PatientOverviewTab({ patientId }: { patientId: string }) {
           {due.map((d, i) => (
             <span key={`${d.schedule.id}-${d.vaccine.id}-${d.dose_number}`}>
               {i > 0 && "; "}
-              {d.vaccine.name} dose {d.dose_number} ({doseStatusLabel[d.status].toLowerCase()}, since <DayText day={d.due_on} />)
+              {d.vaccine.name} dose {d.dose_number} ({doseStatusLabel[d.status].toLowerCase()}, due <DayText day={d.due_on} />)
             </span>
           ))}
         </Notice>

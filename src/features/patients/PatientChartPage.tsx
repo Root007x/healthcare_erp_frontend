@@ -25,6 +25,8 @@ import {
 } from "@/components/ui";
 import { useSearchParamState } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
+import { ageText } from "@/lib/time";
+import { useHospitalToday } from "@/lib/hooks";
 import { AllergyBanner } from "@/features/clinical/AllergyBanner";
 import { PatientConsultationsTab } from "@/features/clinical/PatientConsultationsTab";
 import { PatientHistoryTab } from "@/features/clinical/PatientHistoryTab";
@@ -36,6 +38,7 @@ import { usePatient } from "./api";
 import { PatientReferralsTab } from "@/features/referrals/PatientReferralsTab";
 import { PatientDocumentsTab } from "@/features/documents/PatientDocumentsTab";
 import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
+import { VaccinationsTab } from "@/features/vaccinations/VaccinationsTab";
 import { PatientOverviewTab } from "./PatientOverviewTab";
 import { ExportRecordDialog } from "./ExportRecordDialog";
 import { MergePatientDialog } from "./MergePatientDialog";
@@ -110,6 +113,7 @@ function Chart() {
     { key: "appointments", label: "Appointments", show: can("appointments:read") },
     { key: "history", label: "Medical history", show: can("medical_history:read") },
     { key: "vitals", label: "Vital signs", show: can("vitals:read") },
+    { key: "vaccinations", label: "Vaccinations", show: can("immunizations:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
@@ -145,6 +149,9 @@ function Chart() {
         <TabPanel value="vitals">
           {current === "vitals" && <VitalSignsTab patientId={patient.id} patientName={patient.full_name} />}
         </TabPanel>
+        <TabPanel value="vaccinations">
+          {current === "vaccinations" && <VaccinationsTab patientId={patient.id} patientName={patient.full_name} />}
+        </TabPanel>
         <TabPanel value="consultations">
           {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}
         </TabPanel>
@@ -161,10 +168,11 @@ function Chart() {
 
 function ChartHeader({ patient }: { patient: Patient }) {
   const { can } = useAuth();
+  const today = useHospitalToday();
   const [dialog, setDialog] = useState<"export" | "merge" | null>(null);
   const facts = [
     sexLabel[patient.sex],
-    patient.age !== null ? `${patient.age} years${patient.dob_is_estimated ? " (estimated)" : ""}` : null,
+    ageText(patient, today),
     patient.blood_group ? `Blood group ${patient.blood_group}` : null,
     patient.phone,
   ].filter(Boolean) as string[];

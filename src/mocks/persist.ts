@@ -30,7 +30,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v15: prescription templates.
 // v16: vital signs; doctor and nurse hold vitals:read and vitals:write.
 // v17: texts sent to patients; an unmerged duplicate patient.
-const DB_KEY = `${DB_PREFIX}v17`;
+// v18: vaccines, vaccination schedules and doses given.
+const DB_KEY = `${DB_PREFIX}v18`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

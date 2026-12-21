@@ -14,6 +14,10 @@ import type {
   ReferralUrgency,
   VitalSigns,
   SmsMessage,
+  Vaccine,
+  VaccinationSchedule,
+  VaccinationScheduleDose,
+  Immunization,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -374,6 +378,16 @@ export interface PrescriptionTemplateRow {
 
 export type VitalSignsRow = Omit<VitalSigns, "bmi" | "entered_in_error">;
 
+export type VaccineRow = Vaccine;
+
+export interface VaccinationScheduleRow extends Omit<VaccinationSchedule, "doses"> {
+  doses: (Omit<VaccinationScheduleDose, "vaccine"> & { vaccine_id: Uuid })[];
+}
+
+export interface ImmunizationRow extends Omit<Immunization, "vaccine" | "entered_in_error"> {
+  vaccine_id: Uuid;
+}
+
 export interface SmsRow extends SmsMessage {
   patient_id: Uuid;
 }
@@ -439,6 +453,9 @@ export interface Store {
   prescriptionTemplates: PrescriptionTemplateRow[];
   vitalSigns: VitalSignsRow[];
   sms: SmsRow[];
+  vaccines: VaccineRow[];
+  vaccinationSchedules: VaccinationScheduleRow[];
+  immunizations: ImmunizationRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -499,6 +516,9 @@ export function emptyStore(): Store {
     prescriptionTemplates: [],
     vitalSigns: [],
     sms: [],
+    vaccines: [],
+    vaccinationSchedules: [],
+    immunizations: [],
     cashShifts: [],
     medicines: [],
     batches: [],

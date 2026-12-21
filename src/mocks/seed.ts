@@ -9,6 +9,7 @@
  * Randomness is seeded, so account, staff and patient ids are the same on every load.
  */
 import type {
+  AgeStep,
   AppointmentKind,
   ConsultationContent,
   ConsultationVersion,
@@ -78,6 +79,8 @@ import {
   type ReferralRow,
   type VitalSignsRow,
   type SmsRow,
+  type ImmunizationRow,
+  type VaccinationScheduleRow,
   type PrescriptionItemRow,
   type CertificateRow,
   type ReferralLetterRow,
@@ -1780,6 +1783,139 @@ export function seed() {
         },
       ],
     });
+  }
+
+  /* --------------------------------------------------- vaccinations */
+
+  // Guide 3.2: the national under-5 schedule (with an age limit, so adults aren't charted
+  // against it), a retired schedule for women, a retired vaccine. Under-5s have their
+  // card doses copied in; one misses the second MR dose (overdue). A ten-week-old had
+  // BCG and the 6-week doses here, so the 10-week ones are due.
+  {
+    const vaccine = (name: string, description: string, active = true) => {
+      const v = { id: rng.uuid(), name, description, is_active: active };
+      db.vaccines.push(v);
+      return v.id;
+    };
+    const BCG = vaccine("BCG", "Tuberculosis, at birth");
+    const PENTA = vaccine("Pentavalent (DPT-HepB-Hib)", "Diphtheria, tetanus, whooping cough, hepatitis B, Hib");
+    const OPV = vaccine("bOPV", "Oral polio");
+    const PCV = vaccine("PCV", "Pneumococcal conjugate");
+    const IPV = vaccine("fIPV", "Inactivated polio, fractional dose");
+    const MR = vaccine("MR", "Measles and rubella");
+    const TD = vaccine("Td", "Tetanus and diphtheria");
+    vaccine("Hepatitis B (adult)", "Three doses for adults at risk");
+    vaccine("Measles (single)", "Replaced by MR", false);
+    const dose = (vaccine_id: string, dose_number: number, due_age: number, due_age_unit: AgeStep, min?: number) => ({
+      vaccine_id,
+      dose_number,
+      due_age,
+      due_age_unit,
+      min_days_after_previous: min ?? null,
+    });
+    const epi: VaccinationScheduleRow = {
+      id: rng.uuid(),
+      name: "EPI Bangladesh (under 5)",
+      description: "The national Expanded Programme on Immunization for infants",
+      sex: null,
+      until_age: 5,
+      until_age_unit: "years",
+      is_active: true,
+      doses: [
+        dose(BCG, 1, 0, "days"),
+        dose(PENTA, 1, 6, "weeks"),
+        dose(OPV, 1, 6, "weeks"),
+        dose(PCV, 1, 6, "weeks"),
+        dose(IPV, 1, 6, "weeks"),
+        dose(PENTA, 2, 10, "weeks", 28),
+        dose(OPV, 2, 10, "weeks", 28),
+        dose(PCV, 2, 10, "weeks", 28),
+        dose(PENTA, 3, 14, "weeks", 28),
+        dose(OPV, 3, 14, "weeks", 28),
+        dose(IPV, 2, 14, "weeks", 28),
+        dose(PCV, 3, 18, "weeks", 28),
+        dose(MR, 1, 9, "months"),
+        dose(MR, 2, 15, "months", 28),
+      ],
+    };
+    db.vaccinationSchedules.push(epi, {
+      id: rng.uuid(),
+      name: "Td for women (15 to 49)",
+      description: "Now given at the antenatal clinic instead",
+      sex: "female",
+      until_age: 50,
+      until_age_unit: "years",
+      is_active: false,
+      doses: [dose(TD, 1, 15, "years"), dose(TD, 2, 15, "years", 28), dose(TD, 3, 15, "years", 180)],
+    });
+
+    const dueOf = (born: string, d: (typeof epi.doses)[number]) => {
+      const [y, m, dd] = born.split("-").map(Number);
+      if (d.due_age_unit === "days") return addDays(born, d.due_age);
+      if (d.due_age_unit === "weeks") return addDays(born, d.due_age * 7);
+      const total = m - 1 + d.due_age;
+      return `${y + Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}-${String(Math.min(dd, 28)).padStart(2, "0")}`;
+    };
+    const give = (patientId: string, d: (typeof epi.doses)[number], on: string, here: boolean, by = NURSE) => {
+      const row: ImmunizationRow = {
+        id: rng.uuid(),
+        patient_id: patientId,
+        vaccine_id: d.vaccine_id,
+        dose_number: d.dose_number,
+        given_on: on,
+        given_here: here,
+        batch_number: here ? `${String.fromCharCode(65 + rng.int(0, 25))}${rng.int(1000, 9999)}` : null,
+        site: here ? (d.vaccine_id === OPV ? "oral" : d.vaccine_id === BCG ? "left_arm" : rng.pick(["left_thigh", "right_thigh"] as const)) : null,
+        appointment_id: null,
+        notes: here ? null : "From the patient's EPI card",
+        withdrawal: null,
+        recorded_by: by,
+        recorded_at: iso(at(here ? on : addDays(T, -rng.int(20, 200)), "10:30")),
+      };
+      db.immunizations.push(row);
+      return row;
+    };
+    const fiveAgo = `${Number(T.slice(0, 4)) - 5}${T.slice(4)}`;
+    const under5 = db.patients.filter((p) => !p.merged_into && p.date_of_birth && p.date_of_birth > fiveAgo);
+    under5.forEach((p, i) => {
+      for (const d of epi.doses) {
+        const due = dueOf(p.date_of_birth!, d);
+        if (due > addDays(T, -10)) continue;
+        if (i === 0 && d.vaccine_id === MR && d.dose_number === 2) continue;
+        give(p.id, d, addDays(due, rng.int(0, 9)), false);
+      }
+    });
+
+    // The ten-week-old, registered at birth.
+    const born = addDays(T, -71);
+    const baby: PatientRow = {
+      ...patientNo(38),
+      id: rng.uuid(),
+      patient_number: nextNumber("patient"),
+      full_name: "Nafisa Rahman",
+      sex: "female",
+      date_of_birth: born,
+      dob_is_estimated: false,
+      blood_group: null,
+      email: null,
+      national_id: null,
+      emergency_contact_name: "Shapla Rahman",
+      emergency_contact_relationship: "Mother",
+      created_at: iso(at(born, "14:10")),
+      updated_at: iso(at(born, "14:10")),
+      merged_into: null,
+      merged_at: null,
+      merged_by: null,
+    };
+    db.patients.push(baby);
+    for (const d of epi.doses) {
+      const due = dueOf(born, d);
+      if (due > T || d.dose_number > 1) continue;
+      give(baby.id, d, d.vaccine_id === BCG ? born : addDays(due, 1), true);
+    }
+    // A PCV 2 recorded on her by mistake (it was her cousin's), withdrawn by the nurse.
+    const slip = give(baby.id, epi.doses.find((d) => d.vaccine_id === PCV && d.dose_number === 2)!, addDays(T, -2), true);
+    slip.withdrawal = { reason: "Given to her cousin; recorded on the wrong chart", withdrawn_by: NURSE, withdrawn_at: iso(at(addDays(T, -2), "11:05")) };
   }
 
   /* ------------------------------------------------- credit notes */
