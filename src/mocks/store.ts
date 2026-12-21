@@ -43,6 +43,13 @@ import type {
 export interface UserRow extends Omit<User, "roles"> {
   password: string;
   role_ids: Uuid[];
+  /** Two-factor login (guide 3.1): base32 secret, set from set-up until turned off. */
+  totp_secret?: string | null;
+  /** The last code step used, so a code works once. */
+  totp_last_step?: number | null;
+  two_factor_enabled_at?: string | null;
+  /** Unused recovery codes, `abcde-fghij` (the backend keeps digests). */
+  recovery_codes?: string[];
 }
 
 export type RoleRow = Role;
@@ -211,6 +218,8 @@ export interface RefreshTokenRow {
 export interface AuthStore {
   access: Record<string, AccessTokenRow>;
   refresh: Record<string, RefreshTokenRow>;
+  /** The backend's TWO_FACTOR_REQUIRED; `__mockApi.requireTwoFactor(true)` turns it on. */
+  twoFactorRequired?: boolean;
 }
 
 /* ----------------------------------------------------------------- store */

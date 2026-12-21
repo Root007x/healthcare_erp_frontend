@@ -74,6 +74,10 @@ import {
 } from "./store";
 
 export const DEMO_PASSWORD = "demo-password";
+/** auditor@'s two-factor key: add it to an authenticator app, or `__mockApi.totp("auditor@demo.test")`. */
+export const DEMO_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+/** auditor@'s recovery codes, abcde-aaaaa to uvwxy-bbbbb; each works once until `__mockApi.reset()`. */
+export const DEMO_RECOVERY_CODES = "abcde fghij klmno pqrst uvwxy".split(" ").flatMap((a) => [`${a}-aaaaa`, `${a}-bbbbb`]);
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -221,6 +225,14 @@ export function seed() {
   for (const acc of EXTRA_ACCOUNTS.slice(1)) addUser(acc.email, acc.name, acc.role, acc.active, acc.verified);
   // The pending invitation went out two days ago.
   userByEmail["nadia.islam@demo.test"].created_at = iso(at(addDays(T, -2), "11:20"));
+  // Two-factor login is on for the auditor (guide 3.1): fixed key and recovery codes, see browser.ts.
+  Object.assign(userByEmail["auditor@demo.test"], {
+    two_factor_enabled: true,
+    two_factor_enabled_at: iso(at(addDays(T, -40), "09:15")),
+    totp_secret: DEMO_TOTP_SECRET,
+    totp_last_step: null,
+    recovery_codes: DEMO_RECOVERY_CODES.slice(),
+  } satisfies Partial<UserRow>);
 
   const heads: Record<string, string> = {
     MED: "Dr Farhana Rahman",

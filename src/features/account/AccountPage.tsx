@@ -30,6 +30,7 @@ import { applyServerErrors } from "@/lib/forms";
 import { useCooldown } from "@/lib/hooks";
 import { areaLabel, humanize, permissionMeaning, staffTypeLabel } from "@/lib/labels";
 import { useChangePassword, useLogoutEverywhere, useUpdateMyName } from "./api";
+import { TwoFactorSection } from "./TwoFactorSection";
 import Box from "@mui/material/Box";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 
@@ -43,6 +44,7 @@ export function AccountPage() {
         <Details />
         <NameForm />
         <PasswordForm />
+        <TwoFactorSection />
         <SignOutEverywhere />
         <Permissions />
       </Box>

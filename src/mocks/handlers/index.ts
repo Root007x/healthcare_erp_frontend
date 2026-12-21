@@ -14,10 +14,12 @@ import { prescriptionHandlers } from "./prescriptions";
 import { reportHandlers } from "./reports-dashboard";
 import { scheduleHandlers } from "./schedules";
 import { structureStaffHandlers } from "./structure-staff";
+import { twoFactorHandlers } from "./two-factor";
 import { userRoleHandlers } from "./users-roles";
 
 export const handlers = [
   ...authHandlers,
+  ...twoFactorHandlers,
   ...userRoleHandlers,
   ...structureStaffHandlers,
   ...scheduleHandlers,

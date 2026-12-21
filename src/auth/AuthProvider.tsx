@@ -3,9 +3,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { api, isApiError, login as apiLogin, logout as apiLogout, onSignedOut } from "@/api/client";
+import {
+  api,
+  isApiError,
+  isTwoFactorRequired,
+  login as apiLogin,
+  loginWithCode,
+  logout as apiLogout,
+  onSignedOut,
+  onTwoFactorRequired,
+} from "@/api/client";
 import { loadSession, subscribeSession } from "@/api/session";
-import type { CurrentUser, Staff } from "@/api/types";
+import type { CurrentUser, Staff, TwoFactorChallenge } from "@/api/types";
 
 import { ME_KEY, STAFF_ME_KEY } from "./keys";
 export { ME_KEY, STAFF_ME_KEY };
@@ -22,7 +31,9 @@ interface AuthContextValue {
   /** Active doctor record linked to this account: the id for "my queue". */
   doctorId: string | null;
   isActiveNurse: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Resolves to the challenge when the account needs a code as well. */
+  signIn: (email: string, password: string) => Promise<TwoFactorChallenge | null>;
+  finishSignIn: (challenge: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => void;
 }
@@ -52,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return await api.get<Staff>("/staff/me", undefined, signal);
       } catch (e) {
         if (isApiError(e) && e.status === 404) return null;
+        // Until two-factor login is set up, only the account screens work.
+        if (isTwoFactorRequired(e)) return null;
         throw e;
       }
     },
@@ -78,9 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const offSession = subscribeSession((s) => {
       if (!s) toLogin();
     });
+    // Guide 3.1: the hospital requires two-factor login and this account has none yet.
+    const offTwoFactor = onTwoFactorRequired(() => {
+      if (pathRef.current !== "/account") router.replace("/account?setup=two-factor");
+    });
     return () => {
       offSignedOut();
       offSession();
+      offTwoFactor();
     };
   }, [qc, router]);
 
@@ -95,7 +113,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       signingOutRef.current = false;
-      await apiLogin(email, password);
+      const challenge = await apiLogin(email, password);
+      if (challenge) return challenge;
+      qc.removeQueries();
+      await qc.fetchQuery({ queryKey: ME_KEY, queryFn: () => api.get<CurrentUser>("/users/me") });
+      return null;
+    },
+    [qc],
+  );
+
+  const finishSignIn = useCallback(
+    async (challenge: string, code: string) => {
+      signingOutRef.current = false;
+      await loginWithCode(challenge, code);
       qc.removeQueries();
       await qc.fetchQuery({ queryKey: ME_KEY, queryFn: () => api.get<CurrentUser>("/users/me") });
     },
@@ -128,10 +158,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       doctorId: staff && staff.staff_type === "doctor" && staff.is_active ? staff.id : null,
       isActiveNurse: !!staff && staff.staff_type === "nurse" && staff.is_active,
       signIn,
+      finishSignIn,
       signOut,
       refreshMe,
     }),
-    [user, staff, hasSession, meQuery.isPending, staffQuery.isPending, permissions, can, canAll, canAny, signIn, signOut, refreshMe],
+    [
+      user,
+      staff,
+      hasSession,
+      meQuery.isPending,
+      staffQuery.isPending,
+      permissions,
+      can,
+      canAll,
+      canAny,
+      signIn,
+      finishSignIn,
+      signOut,
+      refreshMe,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

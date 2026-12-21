@@ -20,7 +20,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v7: the guide's December update: appointments carry `urgent`, `stepped_out_at`,
 //     `follow_up_of`, `referral_id`; patients `sms_reminders` and merge fields; invoice
 //     lines `id`; payments and refunds `cash_shift_id`; dispensation lines `id`.
-const DB_KEY = `${DB_PREFIX}v7`;
+// v8: users carry two-factor fields; auditor@ has it on.
+const DB_KEY = `${DB_PREFIX}v8`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**
@@ -72,6 +73,7 @@ export function syncAuth() {
     const saved = JSON.parse(raw) as AuthStore;
     auth.access = saved.access ?? {};
     auth.refresh = saved.refresh ?? {};
+    auth.twoFactorRequired = saved.twoFactorRequired ?? false;
   } catch {
     /* storage blocked: this tab's memory is the truth */
   }

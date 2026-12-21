@@ -97,6 +97,10 @@ function missingMessage(codes: string[]) {
   return `Missing permission: ${codes.join(" or ")}`;
 }
 
+const TWO_FACTOR_REQUIRED = "Set up two-factor login first (POST /auth/2fa/setup): the hospital requires it";
+const TWO_FACTOR_OPEN = (path: string) =>
+  path.startsWith("/auth/") || path === "/users/me" || path === "/users/me/password";
+
 export function route(method: Method, path: string, handler: Handler, opts: RouteOptions = {}) {
   return http[method](`${config.apiBaseUrl}${path}`, async ({ request, params }) => {
     await delay(80 + Math.floor(Math.random() * 170));
@@ -128,6 +132,11 @@ export function route(method: Method, path: string, handler: Handler, opts: Rout
           if (!codes.some((c) => perms.has(c))) throw forbidden(missingMessage(codes));
         },
       };
+      // Guide 3.1: when the hospital requires two-factor login, a staff account without
+      // it may only use its account endpoints until it sets it up.
+      if (user && auth.twoFactorRequired && !user.two_factor_enabled && perms.size > 0 && !TWO_FACTOR_OPEN(path)) {
+        throw forbidden(TWO_FACTOR_REQUIRED);
+      }
       if (opts.perms) ctx.require(...opts.perms);
 
       const result = await handler(ctx);

@@ -22,6 +22,12 @@
  *   - Forgot password / invitations print a working link to the browser console. The
  *     reset endpoint also accepts the token "demo" (does nothing, returns 204).
  *   - Public sign-up's email verification code is always 123456.
+ *   - Two-factor login is on for auditor@demo.test. Its key is JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+ *     (add it to any authenticator app), `__mockApi.totp("auditor@demo.test")` prints the
+ *     current code for any account that has a key, and the recovery codes are
+ *     abcde-aaaaa, abcde-bbbbb, fghij-aaaaa ... uvwxy-bbbbb (each works once).
+ *   - `__mockApi.requireTwoFactor(true)` plays the hospital requiring it: staff without
+ *     it get 403 "Set up two-factor login first ..." until they set it up.
  *
  * DATA
  *   Seeded relative to today in Asia/Dhaka (see seed.ts): today always has a queue with
@@ -32,11 +38,18 @@
 import { setupWorker } from "msw/browser";
 import { db, initDb, resetMockData } from "./db";
 import { handlers } from "./handlers";
-import { flush } from "./persist";
+import { currentCode } from "./lib/totp";
+import { flush, persistSoon } from "./persist";
+import { auth } from "./store";
 
 declare global {
   interface Window {
-    __mockApi?: { db: typeof db; reset: () => void };
+    __mockApi?: {
+      db: typeof db;
+      reset: () => void;
+      totp: (email: string) => Promise<string>;
+      requireTwoFactor: (on: boolean) => void;
+    };
   }
 }
 
@@ -57,6 +70,16 @@ export async function startMockWorker(): Promise<void> {
       reset: () => {
         resetMockData();
         window.location.reload();
+      },
+      totp: async (email) => {
+        const secret = db.users.find((u) => u.email === email.trim().toLowerCase())?.totp_secret;
+        if (!secret) throw new Error(`No two-factor key for ${email}: set it up in My account first.`);
+        return currentCode(secret);
+      },
+      requireTwoFactor: (on) => {
+        auth.twoFactorRequired = on;
+        persistSoon();
+        console.info(`[mock api] Two-factor login is ${on ? "now required of staff" : "optional again"}.`);
       },
     };
     window.addEventListener("pagehide", flush);

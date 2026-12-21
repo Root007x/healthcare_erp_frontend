@@ -216,6 +216,7 @@ function Users() {
                 <TH>Email</TH>
                 <TH>Roles</TH>
                 <TH>Status</TH>
+                <TH>Two-factor</TH>
                 <TH>Created</TH>
               </tr>
             </THead>
@@ -262,6 +263,15 @@ function Users() {
                   </TD>
                   <TD>
                     <UserStatusMark user={u} />
+                  </TD>
+                  <TD>
+                    {u.two_factor_enabled ? (
+                      "On"
+                    ) : (
+                      <Box component="span" sx={{ color: "text.muted" }}>
+                        Off
+                      </Box>
+                    )}
                   </TD>
                   <TD>
                     <DateTimeText iso={u.created_at} />

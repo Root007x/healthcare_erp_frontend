@@ -123,6 +123,10 @@ function UserDetail() {
                 label: "Email confirmed",
                 value: user.email_verified ? "Yes" : "Not yet: the invitation hasn't been accepted",
               },
+              {
+                label: "Two-factor login",
+                value: user.two_factor_enabled ? "On: sign-in also asks for an app code" : "Off",
+              },
             ]}
           />
           {canManage && (
@@ -176,7 +180,7 @@ function UserDetail() {
 
 function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: boolean; manageReason: string | null }) {
   const qc = useQueryClient();
-  const [confirm, setConfirm] = useState<null | "deactivate" | "reactivate" | "revoke">(null);
+  const [confirm, setConfirm] = useState<null | "deactivate" | "reactivate" | "revoke" | "reset-2fa">(null);
   const [resending, setResending] = useState(false);
   const [resendError, setResendError] = useState<unknown>(null);
   const pending = userStatus(user) === "pending";
@@ -214,6 +218,14 @@ function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: bo
         <WithReason reason={manageReason}>
           <Button onClick={() => setConfirm("revoke")} disabled={!!manageReason}>
             Sign out everywhere
+          </Button>
+        </WithReason>
+      )}
+      {/* Guide 3.1: for a lost phone. Never your own: you turn yours off with a code. */}
+      {!isSelf && user.two_factor_enabled && (
+        <WithReason reason={manageReason}>
+          <Button onClick={() => setConfirm("reset-2fa")} disabled={!!manageReason}>
+            Reset two-factor login
           </Button>
         </WithReason>
       )}
@@ -268,6 +280,27 @@ function AccountActions({ user, isSelf, manageReason }: { user: User; isSelf: bo
         }}
       >
         <p>They can sign in again with their existing password and roles.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "reset-2fa"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={`Reset two-factor login for ${user.full_name || user.email}?`}
+        confirmLabel="Reset two-factor login"
+        tone="danger"
+        onConfirm={async () => {
+          try {
+            await api.post(`/users/${user.id}/2fa/reset`);
+            toast.success("Two-factor login reset");
+          } finally {
+            refresh();
+          }
+        }}
+      >
+        <p>
+          Use this when they have lost their phone and their recovery codes. Two-factor login is turned off, they are
+          signed out everywhere and emailed about it, and they sign in with their password alone until they set it up
+          again. Make sure it is really them asking.
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === "revoke"}

@@ -6,7 +6,7 @@ import {
   sessionFromTokens,
   type Session,
 } from "./session";
-import type { TokenPair } from "./types";
+import type { LoginResult, TokenPair, TwoFactorChallenge } from "./types";
 
 /* ------------------------------------------------------------------ errors */
 
@@ -75,6 +75,21 @@ function signOutLocally() {
   clearSession();
   signedOutListeners.forEach((l) => l());
 }
+
+/* ------------------------------------------------- two-factor required hook */
+
+/**
+ * Guide 3.1: when the hospital requires two-factor login, an account without it gets
+ * this 403 from every screen. It is caught once, here, and the app routes to set-up.
+ */
+const TWO_FACTOR_REQUIRED = "Set up two-factor login first";
+const twoFactorListeners = new Set<() => void>();
+export function onTwoFactorRequired(listener: () => void) {
+  twoFactorListeners.add(listener);
+  return () => twoFactorListeners.delete(listener);
+}
+export const isTwoFactorRequired = (e: unknown) =>
+  isApiError(e) && e.status === 403 && e.detail.startsWith(TWO_FACTOR_REQUIRED);
 
 /* ------------------------------------------------------------- refreshing */
 
@@ -261,6 +276,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
         await sleep(150 + Math.random() * 450);
         continue;
       }
+      if (isTwoFactorRequired(err)) twoFactorListeners.forEach((l) => l());
       throw err;
     }
 
@@ -284,9 +300,21 @@ export const api = {
 
 /* ----------------------------------------------------------- auth helpers */
 
-export async function login(email: string, password: string) {
-  const tokens = await request<TokenPair>("POST", "/auth/login", {
+/** Signs in, or returns the challenge when the account needs a code too (guide 3.1). */
+export async function login(email: string, password: string): Promise<TwoFactorChallenge | null> {
+  const result = await request<LoginResult>("POST", "/auth/login", {
     body: { email, password },
+    anonymous: true,
+  });
+  if ("two_factor_required" in result && result.two_factor_required) return result;
+  saveSession(sessionFromTokens(result as TokenPair));
+  return null;
+}
+
+/** The second step: a code from the authenticator app, or a recovery code. */
+export async function loginWithCode(challenge: string, code: string) {
+  const tokens = await request<TokenPair>("POST", "/auth/login/2fa", {
+    body: { challenge, code },
     anonymous: true,
   });
   saveSession(sessionFromTokens(tokens));

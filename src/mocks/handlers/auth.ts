@@ -14,6 +14,7 @@ import { nowIso } from "../lib/time";
 import { Validator } from "../lib/validate";
 import { auth, db, type UserRow } from "../store";
 import { userView } from "../views";
+import { startChallenge } from "./two-factor";
 
 const ACCESS_TTL_S = 900;
 const REFRESH_TTL_MS = 7 * 86_400_000;
@@ -68,6 +69,8 @@ export const authHandlers = [
       }
       if (!user.is_active) throw forbidden("Account disabled");
       if (!user.email_verified) throw forbidden("Email not verified");
+      // Guide 3.1: with two-factor login on, the password only earns a challenge.
+      if (user.two_factor_enabled) return startChallenge(user);
       audit({ actor: personRef(user), action: "auth.login", resource_type: "user", resource_id: user.id, request_id: ctx.requestId });
       return issueTokens(user.id);
     },
