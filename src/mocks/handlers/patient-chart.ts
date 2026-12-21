@@ -3,16 +3,41 @@
  * `patient_overview.py` and `vital_signs.py`. The overview leaves out, rather than
  * refuses, each section the reader may not see; every read is audited.
  */
-import type { OverviewSection, PatientOverview, VitalMeasurements } from "@/api/types";
+import { config } from "@/config";
+import type {
+  Appointment,
+  HistoryEntryDetail,
+  OverviewSection,
+  PatientMergeResult,
+  PatientOverview,
+  Prescription,
+  SmsMessage,
+  VitalMeasurements,
+  VitalSigns,
+} from "@/api/types";
 import { byId, CURRENCY, invoiceFigures } from "../domain";
-import { badRequest, fail, forbidden } from "../lib/errors";
+import { badRequest, conflict, fail, forbidden } from "../lib/errors";
+import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
 import { created, page, route, type Ctx } from "../lib/http";
 import { money } from "../lib/money";
 import { uuid } from "../lib/random";
 import { addDays, dayOf, nowIso, parseInstant, today } from "../lib/time";
 import { queryBool, Validator } from "../lib/validate";
-import { db, type PatientRow, type PrescriptionRow, type VitalSignsRow } from "../store";
-import { historyView, patientView, prescriptionView, vitalSignsView } from "../views";
+import { db, type PatientRow, type PrescriptionRow, type SmsRow, type VitalSignsRow } from "../store";
+import {
+  appointmentView,
+  certificateView,
+  consultationDetailView,
+  historyDetailView,
+  historyView,
+  invoiceView,
+  patientRef,
+  patientView,
+  prescriptionView,
+  referralLetterView,
+  referralView,
+  vitalSignsView,
+} from "../views";
 import { auditCtx } from "./guards";
 import { getPatient } from "./patients";
 import { patientOfPrescription } from "./prescriptions";
@@ -42,6 +67,26 @@ export const overviewParts: {
   death: () => null,
 };
 
+/** Record-export sections later parts of the chart fill in, keyed by section. */
+export const recordParts: Record<string, (p: PatientRow) => unknown[]> = {};
+
+/** Rows that move with a merge, per backend table; later parts add theirs. */
+export const mergeTables: Record<string, () => { patient_id: string }[]> = {
+  appointments: () => db.appointments,
+  medical_history_entries: () => db.history,
+  invoices: () => db.invoices,
+  credit_notes: () => db.creditNotes,
+  dispensations: () => db.dispensations,
+  referrals: () => db.referrals,
+  medical_certificates: () => db.certificates,
+  referral_letters: () => db.referralLetters,
+  vital_signs: () => db.vitalSigns,
+  sms_messages: () => db.sms,
+};
+
+/** Extra merge refusals later parts add (two deaths, the same baby twice). */
+export const mergeChecks: ((duplicate: PatientRow, survivor: PatientRow) => void)[] = [];
+
 /** The backend's `require_not_merged`: a merged duplicate takes no new records. */
 export function requireNotMerged(p: PatientRow) {
   if (p.merged_into) throw badRequest(`This patient was merged into ${p.merged_into.patient_number}`);
@@ -52,6 +97,33 @@ export function isRunningOn(rx: PrescriptionRow, day: string): boolean {
   if (rx.cancellation) return false;
   const issued = dayOf(rx.issued_at);
   return rx.items.some((i) => i.duration_days == null || addDays(issued, i.duration_days) > day);
+}
+
+/** Who sees which section of an export (backend `patient_record.SECTION_PERMISSIONS`). */
+const RECORD_SECTIONS: [string, string[]][] = [
+  ["medical_history", ["medical_history:read"]],
+  ["vital_signs", ["vitals:read"]],
+  ["immunizations", ["immunizations:read"]],
+  ["consents", ["consents:read"]],
+  ["vital_records", ["vital_records:read"]],
+  ["appointments", ["appointments:read"]],
+  ["consultations", ["consultations:read"]],
+  ["medical_documents", ["consultations:read"]],
+  ["referrals", ["consultations:read"]],
+  ["prescriptions", ["prescriptions:read"]],
+  ["lab_results", ["lab:read", "lab:process", "lab:verify"]],
+  ["imaging_reports", ["imaging:read", "imaging:perform", "imaging:report"]],
+  ["admissions", ["admissions:read"]],
+  ["billing", ["billing:read"]],
+  ["attachments", ["attachments:read"]],
+  ["inpatient_care", ["inpatient_care:read"]],
+];
+
+function readingLine(r: VitalSigns) {
+  const bp = r.systolic_mmhg != null ? `BP ${r.systolic_mmhg}/${r.diastolic_mmhg}` : null;
+  return [bp, r.pulse_bpm != null ? `P ${r.pulse_bpm}` : null, r.temperature_c != null ? `T ${r.temperature_c}` : null, r.spo2_percent != null ? `SpO2 ${r.spo2_percent}` : null, r.weight_kg != null ? `Wt ${r.weight_kg}` : null]
+    .filter(Boolean)
+    .join("  ");
 }
 
 const MEASUREMENTS: (keyof VitalMeasurements)[] = [
@@ -218,5 +290,145 @@ export const patientChartHandlers = [
       return created(vitalSignsView(r));
     },
     { perms: ["vitals:write"] },
+  ),
+  route(
+    "get",
+    "/patients/:patientId/sms",
+    (ctx: Ctx) => {
+      const p = getPatient(ctx.params.patientId);
+      const rows = db.sms
+        .filter((m) => m.patient_id === p.id)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return page(ctx, rows, ({ patient_id: _p, ...m }: SmsRow): SmsMessage => m);
+    },
+    { perms: ["patients:read"] },
+  ),
+
+  route(
+    "post",
+    "/patients/:patientId/merge",
+    (ctx: Ctx): PatientMergeResult => {
+      const duplicate = getPatient(ctx.params.patientId);
+      const v = new Validator(ctx.body);
+      const intoId = v.uuid("into_patient_id", { required: true });
+      v.done();
+      const survivor = getPatient(intoId!);
+      if (duplicate.id === survivor.id) throw badRequest("A patient can't be merged into themselves");
+      for (const x of [duplicate, survivor]) requireNotMerged(x);
+      const upcoming = (pid: string) =>
+        db.appointments.filter((a) => a.patient_id === pid && ["scheduled", "checked_in", "in_consultation"].includes(a.status));
+      const mine = upcoming(duplicate.id);
+      const theirs = upcoming(survivor.id);
+      if (mine.some((a) => theirs.some((b) => a.start_at && b.start_at && a.end_at && b.end_at && a.start_at < b.end_at && b.start_at < a.end_at))) {
+        throw conflict("The two patients have appointments at overlapping times; cancel one of them first");
+      }
+      const queued = (a: { status: string }) => a.status === "checked_in" || a.status === "in_consultation";
+      if (mine.filter(queued).some((a) => theirs.filter(queued).some((b) => a.doctor_id === b.doctor_id && a.queue_date === b.queue_date))) {
+        throw conflict("Both patients are in the same doctor's queue that day; cancel or complete one first");
+      }
+      for (const check of mergeChecks) check(duplicate, survivor);
+      const moved: Record<string, number> = {};
+      for (const [table, rows] of Object.entries(mergeTables)) {
+        let n = 0;
+        for (const r of rows()) {
+          if (r.patient_id === duplicate.id) {
+            r.patient_id = survivor.id;
+            n += 1;
+          }
+        }
+        if (n) moved[table] = n;
+      }
+      const now = nowIso();
+      duplicate.merged_into = patientRef(survivor.id);
+      duplicate.merged_at = now;
+      duplicate.merged_by = ctx.actor;
+      duplicate.updated_at = now;
+      for (const pid of [survivor.id, duplicate.id]) {
+        auditCtx(ctx, {
+          action: "patient.merged",
+          resource_type: "patient",
+          resource_id: survivor.id,
+          patient_id: pid,
+          details: { duplicate: duplicate.id, survivor: survivor.id, moved, alert: true },
+        });
+      }
+      return { patient: patientView(survivor), moved };
+    },
+    { perms: ["patients:merge", "patients:read"] },
+  ),
+
+  route(
+    "get",
+    "/patients/:patientId/record",
+    (ctx: Ctx) => {
+      const p = getPatient(ctx.params.patientId);
+      const format = ctx.query.get("format") ?? "pdf";
+      if (format !== "pdf" && format !== "json") throw fail(422, "format must be pdf or json");
+      const included = RECORD_SECTIONS.filter(([, perms]) => perms.some((x) => ctx.can(x))).map(([s]) => s);
+      const has = (s: string) => included.includes(s);
+      const visits = db.appointments.filter((a) => a.patient_id === p.id);
+      const visitIds = new Set(visits.map((a) => a.id));
+      const sections: Record<string, unknown[] | null> = {
+        medical_history: has("medical_history") ? db.history.filter((e) => e.patient_id === p.id).map(historyDetailView) : null,
+        vital_signs: has("vital_signs") ? readingsOf(p.id, true).map(vitalSignsView) : null,
+        appointments: has("appointments") ? visits.sort((a, b) => a.queue_date.localeCompare(b.queue_date)).map(appointmentView) : null,
+        consultations: has("consultations")
+          ? db.consultations.filter((c) => visitIds.has(c.appointment_id)).map(consultationDetailView)
+          : null,
+        certificates: has("medical_documents") ? db.certificates.filter((c) => c.patient_id === p.id).map(certificateView) : null,
+        referral_letters: has("medical_documents") ? db.referralLetters.filter((c) => c.patient_id === p.id).map(referralLetterView) : null,
+        referrals: has("referrals") ? db.referrals.filter((r) => r.patient_id === p.id).map(referralView) : null,
+        prescriptions: has("prescriptions")
+          ? db.prescriptions.filter((rx) => patientOfPrescription(rx) === p.id).map(prescriptionView)
+          : null,
+        invoices: has("billing") ? db.invoices.filter((i) => i.patient_id === p.id).map(invoiceView) : null,
+        // The mock has no lab, imaging or ward data.
+        lab_orders: has("lab_results") ? [] : null,
+        imaging_orders: has("imaging_reports") ? [] : null,
+        admissions: has("admissions") ? [] : null,
+        inpatient_care: has("inpatient_care") ? [] : null,
+        immunizations: has("immunizations") ? (recordParts.immunizations?.(p) ?? []) : null,
+        consents: has("consents") ? (recordParts.consents?.(p) ?? []) : null,
+        births: has("vital_records") ? (recordParts.births?.(p) ?? []) : null,
+        deaths: has("vital_records") ? (recordParts.deaths?.(p) ?? []) : null,
+        attachments: has("attachments") ? (recordParts.attachments?.(p) ?? []) : null,
+      };
+      auditCtx(ctx, {
+        action: "patient.record_exported",
+        resource_type: "patient",
+        resource_id: p.id,
+        patient_id: p.id,
+        details: { format, sections: included },
+      });
+      const exportedAt = nowIso();
+      if (format === "json") {
+        return { patient: patientView(p), exported_at: exportedAt, included, ...sections };
+      }
+      const lines: PdfLine[] = [
+        { text: config.hospitalName, size: 16, bold: true },
+        { text: `Patient record: ${p.full_name} (${p.patient_number})`, size: 12, gap: 6 },
+        { text: `Exported ${exportedAt.slice(0, 16).replace("T", " ")} by ${ctx.actor.full_name ?? "staff"}`, size: 9, rule: true },
+        { text: "Holds only the sections the reader may see. Files are listed, not included.", size: 8, gap: 6 },
+      ];
+      for (const [name, rows] of Object.entries(sections)) {
+        if (rows === null) continue;
+        lines.push({ text: name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), bold: true, right: `${rows.length}`, gap: 10, rule: true });
+        if (name === "vital_signs") {
+          for (const r of (rows as VitalSigns[]).slice(0, 100)) {
+            lines.push({ text: `${r.measured_at.slice(0, 16).replace("T", " ")}  ${readingLine(r)}${r.entered_in_error ? "  (withdrawn)" : ""}`, size: 8 });
+          }
+        } else if (name === "medical_history") {
+          for (const e of rows as HistoryEntryDetail[]) lines.push({ text: `${e.category.replace(/_/g, " ")}: ${e.current.title} (${e.current.status})`, size: 8 });
+        } else if (name === "appointments") {
+          for (const a of rows as Appointment[]) lines.push({ text: `${a.queue_date}  ${a.doctor.full_name}  ${a.status.replace(/_/g, " ")}`, size: 8 });
+        } else if (name === "prescriptions") {
+          for (const rx of rows as Prescription[]) {
+            lines.push({ text: `${rx.issued_at.slice(0, 10)}  ${rx.items.map((i) => `${i.medicine.name} ${i.dose} ${i.frequency}`).join("; ").slice(0, 110)}`, size: 8 });
+          }
+        }
+      }
+      return pdfResponse(pdfDocument(`Record ${p.patient_number}`, lines), `record_${p.patient_number}.pdf`);
+    },
+    { perms: ["patients:export", "patients:read"] },
   ),
 ];

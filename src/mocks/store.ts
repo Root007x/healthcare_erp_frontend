@@ -13,6 +13,7 @@ import type {
   PaymentMethod,
   ReferralUrgency,
   VitalSigns,
+  SmsMessage,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -373,6 +374,10 @@ export interface PrescriptionTemplateRow {
 
 export type VitalSignsRow = Omit<VitalSigns, "bmi" | "entered_in_error">;
 
+export interface SmsRow extends SmsMessage {
+  patient_id: Uuid;
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -433,6 +438,7 @@ export interface Store {
   referralLetters: ReferralLetterRow[];
   prescriptionTemplates: PrescriptionTemplateRow[];
   vitalSigns: VitalSignsRow[];
+  sms: SmsRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -492,6 +498,7 @@ export function emptyStore(): Store {
     referralLetters: [],
     prescriptionTemplates: [],
     vitalSigns: [],
+    sms: [],
     cashShifts: [],
     medicines: [],
     batches: [],

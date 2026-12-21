@@ -54,6 +54,9 @@
  *   in use), so it needs a change.
  *   Vital signs: the nurse (nurse@) took a set at check-in for most visits of the last
  *   month, so she can withdraw those; one was withdrawn as taken on the wrong patient.
+ *   Texts sent: reminders for visits and follow-ups of the last two weeks; one failed for
+ *   good, tomorrow's first one waits to retry. P-000020 was registered again yesterday as
+ *   P-000062 (with a latex allergy): the admin can merge it.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

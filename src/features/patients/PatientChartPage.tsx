@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
+  Button,
   ButtonLink,
+  Menu,
+  MenuItem,
   DateTimeText,
   DayText,
   ErrorNotice,
@@ -33,8 +37,14 @@ import { PatientReferralsTab } from "@/features/referrals/PatientReferralsTab";
 import { PatientDocumentsTab } from "@/features/documents/PatientDocumentsTab";
 import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
 import { PatientOverviewTab } from "./PatientOverviewTab";
+import { ExportRecordDialog } from "./ExportRecordDialog";
+import { MergePatientDialog } from "./MergePatientDialog";
+import { PatientTexts } from "./PatientTexts";
 import Box from "@mui/material/Box";
 import EditRounded from "@mui/icons-material/EditRounded";
+import FileDownloadRounded from "@mui/icons-material/FileDownloadRounded";
+import MergeRounded from "@mui/icons-material/MergeRounded";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import EventAvailableRounded from "@mui/icons-material/EventAvailableRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 
@@ -124,6 +134,9 @@ function Chart() {
         <TabPanel value="overview">{current === "overview" && <PatientOverviewTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="details">
           <Details patient={patient} />
+          <Box sx={{ mt: 2.5 }}>
+            <PatientTexts patientId={patient.id} />
+          </Box>
         </TabPanel>
         <TabPanel value="appointments">
           {current === "appointments" && <PatientAppointmentsTab patientId={patient.id} />}
@@ -148,6 +161,7 @@ function Chart() {
 
 function ChartHeader({ patient }: { patient: Patient }) {
   const { can } = useAuth();
+  const [dialog, setDialog] = useState<"export" | "merge" | null>(null);
   const facts = [
     sexLabel[patient.sex],
     patient.age !== null ? `${patient.age} years${patient.dob_is_estimated ? " (estimated)" : ""}` : null,
@@ -221,7 +235,33 @@ function ChartHeader({ patient }: { patient: Patient }) {
             Edit details
           </ButtonLink>
         )}
+        {!patient.merged_into && (can("patients:export") || can("patients:merge")) && (
+          <Menu
+            trigger={
+              <Button variant="secondary" icon={<MoreHorizRounded sx={{ fontSize: 16 }} />}>
+                More
+              </Button>
+            }
+          >
+            {can("patients:export") && (
+              <MenuItem icon={<FileDownloadRounded sx={{ fontSize: 18 }} />} onSelect={() => setDialog("export")}>
+                Export record
+              </MenuItem>
+            )}
+            {can("patients:merge") && (
+              <MenuItem icon={<MergeRounded sx={{ fontSize: 18 }} />} onSelect={() => setDialog("merge")} danger>
+                Merge into another patient
+              </MenuItem>
+            )}
+          </Menu>
+        )}
       </Box>
+      {can("patients:export") && (
+        <ExportRecordDialog open={dialog === "export"} onOpenChange={(o) => setDialog(o ? "export" : null)} patient={patient} />
+      )}
+      {can("patients:merge") && (
+        <MergePatientDialog open={dialog === "merge"} onOpenChange={(o) => setDialog(o ? "merge" : null)} duplicate={patient} />
+      )}
     </Box>
   );
 }

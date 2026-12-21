@@ -61,6 +61,7 @@ import {
   type HistoryFixture,
   type VisitTemplate,
 } from "./fixtures";
+import { config } from "@/config";
 import { cents, money } from "./lib/money";
 import { seededRandom } from "./lib/random";
 import { addDays, ageOn, at, dayOf, daysBetween, iso, today, weekdayOf } from "./lib/time";
@@ -76,6 +77,7 @@ import {
   type PurchaseOrderRow,
   type ReferralRow,
   type VitalSignsRow,
+  type SmsRow,
   type PrescriptionItemRow,
   type CertificateRow,
   type ReferralLetterRow,
@@ -1663,6 +1665,121 @@ export function seed() {
       db.vitalSigns.push(row);
       log(ms + MIN, NURSE, "vitals.recorded", "vital_signs", row.id, a.patient_id, { appointment: a.id });
     }
+  }
+
+  /* --------------------------------------------------- texts sent */
+
+  // Guide 3.2: reminders the server texts on its own, for patients with a phone who
+  // didn't opt out. Most sent; one waiting to retry, one failed for good.
+  {
+    const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dayText = (d: string) => {
+      const [y, m, dd] = d.split("-").map(Number);
+      return `${WD[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${String(dd).padStart(2, "0")} ${MON[m - 1]}`;
+    };
+    const hospital = config.hospitalName;
+    const textable = (pid: string) => {
+      const p = byId(db.patients, pid);
+      return p && p.phone && p.sms_reminders && !p.merged_into ? p : null;
+    };
+    let failedForGood = false;
+    let retrying = false;
+    const visits = db.appointments
+      .filter((a) => a.start_at && a.queue_date >= addDays(T, -14) && a.queue_date <= addDays(T, 1) && a.status !== "cancelled")
+      .sort((x, y) => x.start_at!.localeCompare(y.start_at!));
+    for (const a of visits) {
+      const p = textable(a.patient_id);
+      if (!p) continue;
+      const sendMs = Date.parse(a.start_at!) - 20 * HOUR;
+      if (sendMs > NOW) continue;
+      const doctor = byId(db.staff, a.doctor_id)!.full_name;
+      const row: SmsRow = {
+        id: rng.uuid(),
+        patient_id: p.id,
+        kind: "appointment_reminder",
+        phone: p.phone!,
+        text: `${hospital}: reminder of your appointment with ${doctor} on ${dayText(a.queue_date)}, ${a.start_at!.slice(11, 16)}. Please come 15 minutes early.`,
+        status: "sent",
+        error: null,
+        attempts: 1,
+        retry_at: null,
+        created_at: iso(sendMs),
+        sent_at: iso(sendMs + 4000),
+      };
+      if (!retrying && a.queue_date === addDays(T, 1)) {
+        retrying = true;
+        Object.assign(row, { status: "failed", error: "The SMS gateway timed out", attempts: 2, retry_at: iso(Math.max(NOW, sendMs) + 25 * MIN), sent_at: null });
+      } else if (!failedForGood && a.queue_date < T && rng.next() < 0.08) {
+        failedForGood = true;
+        Object.assign(row, { status: "failed", error: "Number not reachable", attempts: 3, sent_at: null });
+      }
+      db.sms.push(row);
+    }
+    for (const c of db.consultations) {
+      const date = c.versions[c.versions.length - 1].follow_up_date;
+      if (!date || date < addDays(T, -14) || date > addDays(T, 1)) continue;
+      const a = byId(db.appointments, c.appointment_id)!;
+      const p = textable(a.patient_id);
+      const sendMs = at(addDays(date, -1), "10:00");
+      if (!p || sendMs > NOW) continue;
+      db.sms.push({
+        id: rng.uuid(),
+        patient_id: p.id,
+        kind: "follow_up_reminder",
+        phone: p.phone!,
+        text: `${hospital}: your doctor asked you to come back for a follow-up on ${dayText(date)}.`,
+        status: "sent",
+        error: null,
+        attempts: 1,
+        retry_at: null,
+        created_at: iso(sendMs),
+        sent_at: iso(sendMs + 3000),
+      });
+    }
+  }
+
+  /* ---------------------------------------- a duplicate to merge */
+
+  // Patient 20 was registered again yesterday by the front desk (a new card), with an
+  // allergy noted on the new record: the admin can merge it into the original.
+  {
+    const orig = patientNo(20);
+    const dupAt = at(addDays(T, -1), "11:40");
+    const twin: PatientRow = {
+      ...orig,
+      id: rng.uuid(),
+      patient_number: nextNumber("patient"),
+      national_id: null,
+      email: null,
+      address: null,
+      created_at: iso(dupAt),
+      updated_at: iso(dupAt),
+      merged_into: null,
+      merged_at: null,
+      merged_by: null,
+    };
+    db.patients.push(twin);
+    log(dupAt, FRONT, "patient.created", "patient", twin.id, twin.id, { patient_number: twin.patient_number });
+    db.history.push({
+      id: rng.uuid(),
+      patient_id: twin.id,
+      category: "allergy",
+      created_at: iso(dupAt + 20 * MIN),
+      versions: [
+        {
+          version: 1,
+          title: "Latex",
+          details: "Rash from gloves at another clinic",
+          severity: "mild",
+          status: "active",
+          onset_date: null,
+          recorded_by: NURSE,
+          recorded_at: iso(dupAt + 20 * MIN),
+          change_reason: null,
+        },
+      ],
+    });
   }
 
   /* ------------------------------------------------- credit notes */

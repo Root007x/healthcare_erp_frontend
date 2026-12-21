@@ -1,14 +1,24 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { Page, Patient } from "@/api/types";
+import type { Page, Patient, SmsMessage } from "@/api/types";
 
 export const patientKeys = {
   all: ["patients"] as const,
   list: (search: string, offset: number, limit: number) => ["patients", "list", { search, offset, limit }] as const,
   detail: (id: string) => ["patients", "detail", id] as const,
+  texts: (id: string, offset: number) => ["patients", "texts", id, offset] as const,
 };
+
+/** Texts sent to the patient, newest first (guide 3.2). Operational, never clinical. */
+export function usePatientTexts(id: string, offset: number, limit: number) {
+  return useQuery({
+    queryKey: patientKeys.texts(id, offset),
+    queryFn: ({ signal }) => api.get<Page<SmsMessage>>(`/patients/${id}/sms`, { offset, limit }, signal),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /**
  * GET /patients (guide 3.2): name, patient number, phone written any way, or exact
