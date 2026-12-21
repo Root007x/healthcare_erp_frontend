@@ -12,6 +12,8 @@ import type {
   AuditEvent,
   PaymentMethod,
   ReferralUrgency,
+  CertificateKind,
+  Day,
   SupplierReturnReason,
   Batch,
   ClinicalNote,
@@ -328,6 +330,34 @@ export interface ReferralRow {
   cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
 }
 
+interface IssuedDocumentRow {
+  id: Uuid;
+  number: string;
+  consultation_id: Uuid;
+  patient_id: Uuid;
+  doctor_id: Uuid;
+  /** Copied from the consultation when issued. */
+  diagnosis: string | null;
+  issued_by: PersonRef;
+  issued_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
+export interface CertificateRow extends IssuedDocumentRow {
+  kind: CertificateKind;
+  unfit_from: Day | null;
+  unfit_until: Day | null;
+  fit_from: Day | null;
+  remarks: string | null;
+}
+
+export interface ReferralLetterRow extends IssuedDocumentRow {
+  referred_to: string;
+  urgency: ReferralUrgency;
+  reason: string;
+  clinical_summary: string | null;
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -384,6 +414,8 @@ export interface Store {
   supplierPayments: SupplierPaymentRow[];
   supplierReturns: SupplierReturnRow[];
   referrals: ReferralRow[];
+  certificates: CertificateRow[];
+  referralLetters: ReferralLetterRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -403,6 +435,8 @@ export interface Store {
     supplierInvoice: number;
     supplierPayment: number;
     supplierReturn: number;
+    certificate: number;
+    referralLetter: number;
     shift: number;
   };
 }
@@ -437,13 +471,15 @@ export function emptyStore(): Store {
     supplierPayments: [],
     supplierReturns: [],
     referrals: [],
+    certificates: [],
+    referralLetters: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, shift: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0 },
   };
 }
 

@@ -6,14 +6,36 @@
 import { config } from "@/config";
 import type { Invoice } from "@/api/types";
 import { creditKindLabel, paymentMethodLabel } from "@/lib/labels";
-import { CURRENCY, invoiceFigures, mustFind } from "../domain";
+import { byId, CURRENCY, invoiceFigures, mustFind } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
 import { db } from "../store";
-import { invoiceView, paymentView, purchaseOrderView } from "../views";
+import { certificateView, invoiceView, paymentView, purchaseOrderView, referralLetterView } from "../views";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "21 Dec 2026" from a day. */
+function day(d: string) {
+  const [y, m, dd] = d.split("-");
+  return `${Number(dd)} ${MONTHS[Number(m) - 1]} ${y}`;
+}
+
+/** The mock's PDFs don't wrap, so long text is split into lines of about 90 characters. */
+function wrap(text: string, width = 90): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      if (line && line.length + word.length + 1 > width) {
+        out.push(line);
+        line = word;
+      } else line = line ? `${line} ${word}` : word;
+    }
+    out.push(line);
+  }
+  return out;
+}
 
 /** "21 Dec 2026, 09:40" from an ISO instant already in hospital time. */
 function when(isoTime: string) {
@@ -146,6 +168,50 @@ export const printoutHandlers = [
         gap: 14,
       });
       return pdfResponse(pdfDocument(`Purchase order ${o.number}`, lines), `${o.number}.pdf`);
+    },
+  ),
+
+  route(
+    "get",
+    "/certificates/:certificateId/pdf",
+    (ctx: Ctx) => {
+      ctx.require("consultations:read");
+      const c = certificateView(mustFind(db.certificates, ctx.params.certificateId, "Certificate not found"));
+      const visit = byId(db.appointments, mustFind(db.consultations, c.consultation_id, "Consultation not found").appointment_id)!;
+      const lines: PdfLine[] = [...letterhead("Medical certificate", c.number, c.issued_at)];
+      if (c.cancellation) lines.push({ text: "NOT VALID: this certificate was cancelled", bold: true, size: 14, gap: 6 });
+      const who = `${c.patient.full_name} (${c.patient.patient_number})`;
+      const statement =
+        c.kind === "sick_leave"
+          ? `This is to certify that ${who} was examined on ${day(visit.queue_date)} and is unfit for work or study from ${day(c.unfit_from!)} to ${day(c.unfit_until!)}, both days included.`
+          : c.kind === "fitness"
+            ? `This is to certify that ${who} was examined on ${day(visit.queue_date)}${c.unfit_from ? `, was unfit from ${day(c.unfit_from)} to ${day(c.unfit_until!)},` : ""} and is fit to resume work or study from ${day(c.fit_from!)}.`
+            : `This is to certify that ${who} attended the hospital for a consultation on ${day(visit.queue_date)}.`;
+      lines.push(...wrap(statement).map((text, i) => ({ text, gap: i === 0 ? 10 : 0 })));
+      if (c.diagnosis) lines.push(...wrap(`Diagnosis: ${c.diagnosis}`).map((text, i) => ({ text, gap: i === 0 ? 8 : 0 })));
+      if (c.remarks) lines.push(...wrap(`Remarks: ${c.remarks}`).map((text, i) => ({ text, gap: i === 0 ? 8 : 0 })));
+      lines.push({ text: c.doctor.full_name, bold: true, gap: 28 }, { text: "Signature and seal", size: 8 });
+      return pdfResponse(pdfDocument(`Medical certificate ${c.number}`, lines), `${c.number}.pdf`);
+    },
+  ),
+
+  route(
+    "get",
+    "/referral-letters/:letterId/pdf",
+    (ctx: Ctx) => {
+      ctx.require("consultations:read");
+      const l = referralLetterView(mustFind(db.referralLetters, ctx.params.letterId, "Referral letter not found"));
+      const lines: PdfLine[] = [...letterhead(l.urgency === "urgent" ? "URGENT referral letter" : "Referral letter", l.number, l.issued_at)];
+      if (l.cancellation) lines.push({ text: "NOT VALID: this letter was cancelled", bold: true, size: 14, gap: 6 });
+      lines.push(
+        { text: `To: ${l.referred_to}`, gap: 8 },
+        { text: `Patient: ${l.patient.full_name} (${l.patient.patient_number})` },
+      );
+      lines.push(...wrap(`Reason for referral: ${l.reason}`).map((text, i) => ({ text, gap: i === 0 ? 10 : 0 })));
+      lines.push(...wrap(`Diagnosis: ${l.diagnosis ?? "None recorded"}`).map((text, i) => ({ text, gap: i === 0 ? 8 : 0 })));
+      if (l.clinical_summary) lines.push(...wrap(`Clinical summary: ${l.clinical_summary}`).map((text, i) => ({ text, gap: i === 0 ? 8 : 0 })));
+      lines.push({ text: l.doctor.full_name, bold: true, gap: 28 }, { text: "Signature and seal", size: 8 });
+      return pdfResponse(pdfDocument(`Referral letter ${l.number}`, lines), `${l.number}.pdf`);
     },
   ),
 ];

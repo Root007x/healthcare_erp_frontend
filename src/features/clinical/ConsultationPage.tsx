@@ -29,6 +29,7 @@ import { ConsultationEditor } from "./ConsultationEditor";
 import { ConsultationNotes } from "./ConsultationNotes";
 import { ConsultationPrescriptions } from "./ConsultationPrescriptions";
 import { ConsultationReferrals } from "@/features/referrals/ConsultationReferrals";
+import { ConsultationDocuments } from "@/features/documents/ConsultationDocuments";
 import { ConsultationSnapshot, ConsultationStatusMark } from "./shared";
 import Box from "@mui/material/Box";
 
@@ -221,6 +222,17 @@ function ConsultationScreen() {
               patientName={patient.full_name}
               doctorId={doctor.id}
               canRefer={editable}
+            />
+          )}
+
+          {consultation && patient && can("consultations:read") && (
+            <ConsultationDocuments
+              consultationId={consultation.id}
+              patientId={patient.id}
+              patientName={patient.full_name}
+              visitDay={appointment?.queue_date ?? null}
+              hasDiagnosis={(consultation.current.diagnoses?.length ?? 0) > 0}
+              canIssue={editable}
             />
           )}
         </Box>

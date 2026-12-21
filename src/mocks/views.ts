@@ -36,6 +36,8 @@ import type {
   FollowUp,
   Referral,
   ReferralListed,
+  Certificate,
+  ReferralLetter,
   SupplierAccount,
   SupplierInvoice,
   SupplierPayment,
@@ -82,6 +84,8 @@ import {
   type PurchaseOrderRow,
   type SupplierRow,
   type ReferralRow,
+  type CertificateRow,
+  type ReferralLetterRow,
   type SupplierInvoiceRow,
   type SupplierPaymentRow,
   type SupplierReturnRow,
@@ -718,6 +722,30 @@ export function referralListedView(r: ReferralRow): ReferralListed {
 
 export function referralView(r: ReferralRow): Referral {
   return { ...referralBase(r), reason: r.reason, referred_by: r.referred_by, cancellation: r.cancellation };
+}
+
+/* ------------------------------------------- certificates and letters */
+
+function issuedBase(d: CertificateRow | ReferralLetterRow) {
+  return {
+    id: d.id,
+    number: d.number,
+    consultation_id: d.consultation_id,
+    patient: patientRef(d.patient_id),
+    doctor: doctorRef(d.doctor_id),
+    diagnosis: d.diagnosis,
+    issued_by: d.issued_by,
+    issued_at: d.issued_at,
+    cancellation: d.cancellation,
+  };
+}
+
+export function certificateView(c: CertificateRow): Certificate {
+  return { ...issuedBase(c), kind: c.kind, unfit_from: c.unfit_from, unfit_until: c.unfit_until, fit_from: c.fit_from, remarks: c.remarks };
+}
+
+export function referralLetterView(l: ReferralLetterRow): ReferralLetter {
+  return { ...issuedBase(l), referred_to: l.referred_to, urgency: l.urgency, reason: l.reason, clinical_summary: l.clinical_summary };
 }
 
 /* ---------------------------------------------------- supplier accounts */

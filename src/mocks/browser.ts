@@ -48,6 +48,8 @@
  *   Follow-ups: some of those dated around today are booked or attended as follow-ups, the
  *   rest due or missed. Referrals: Dr Farhana Rahman (doctor@) made an urgent one to
  *   Cardiology and one to Dr Arif Hossain (booked); another doctor's was cancelled.
+ *   She also issued a sick-leave certificate (diagnosis printed), an attendance one, and a
+ *   referral letter that she cancelled and reissued.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

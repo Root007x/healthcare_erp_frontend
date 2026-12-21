@@ -25,6 +25,7 @@ import {
   audit,
   byId,
   createInvoice,
+  diagnosisLine,
   dispense,
   sellOverTheCounter,
   invoiceFigures,
@@ -74,6 +75,8 @@ import {
   type DeliveryRow,
   type PurchaseOrderRow,
   type ReferralRow,
+  type CertificateRow,
+  type ReferralLetterRow,
   type SupplierInvoiceRow,
   type SupplierPaymentRow,
   type SupplierReturnRow,
@@ -1261,6 +1264,61 @@ export function seed() {
     if (others[2]) {
       const d = otherDoctor(others[2].a);
       refer(others[2], d.doctor!.department_ids[0], null, "routine", "Skin rash not settling with first-line treatment.", "Rash settled at review; referral no longer needed.");
+    }
+  }
+
+  // Certificates and letters from Dr Farhana Rahman's (doctor@) latest signed visits:
+  // a sick-leave certificate with the diagnosis, an attendance one, a letter to an
+  // outside hospital, and one letter cancelled (reissued with a corrected address).
+  {
+    const farhana = db.users.find((u) => u.email === "doctor@demo.test")!;
+    const by = personRef(farhana);
+    const hers = db.consultations
+      .filter((c) => c.signed_at && c.author_id === farhana.id)
+      .map((c) => ({ c, a: byId(db.appointments, c.appointment_id)! }))
+      .sort((x, y) => y.a.queue_date.localeCompare(x.a.queue_date));
+    const base = (x: (typeof hers)[number], minutes: number) => ({
+      id: rng.uuid(),
+      consultation_id: x.c.id,
+      patient_id: x.a.patient_id,
+      doctor_id: x.a.doctor_id,
+      issued_by: by,
+      issued_at: iso(Date.parse(x.c.signed_at!) + minutes * MIN),
+      cancellation: null,
+    });
+    const certify = (x: (typeof hers)[number], row: Omit<CertificateRow, keyof ReturnType<typeof base> | "number" | "diagnosis">, showDiagnosis: boolean) => {
+      const c: CertificateRow = { ...base(x, 3), number: nextNumber("certificate"), diagnosis: showDiagnosis ? diagnosisLine(x.c.versions.at(-1)!) : null, ...row };
+      db.certificates.push(c);
+      log(Date.parse(c.issued_at), by, "certificate.issued", "certificate", c.id, c.patient_id);
+    };
+    const write = (x: (typeof hers)[number], minutes: number, row: Pick<ReferralLetterRow, "referred_to" | "urgency" | "reason" | "clinical_summary">) => {
+      const l: ReferralLetterRow = { ...base(x, minutes), number: nextNumber("referralLetter"), diagnosis: diagnosisLine(x.c.versions.at(-1)!), ...row };
+      db.referralLetters.push(l);
+      log(Date.parse(l.issued_at), by, "referral_letter.issued", "referral_letter", l.id, l.patient_id);
+      return l;
+    };
+    const withDiagnosis = hers.find((x) => x.c.versions.at(-1)!.diagnoses.length);
+    if (withDiagnosis) {
+      const d = withDiagnosis.a.queue_date;
+      certify(withDiagnosis, { kind: "sick_leave", unfit_from: d, unfit_until: addDays(d, 4), fit_from: null, remarks: "Advised rest at home." }, true);
+    }
+    const other = hers.find((x) => x !== withDiagnosis);
+    if (other) certify(other, { kind: "attendance", unfit_from: null, unfit_until: null, fit_from: null, remarks: null }, false);
+    const lettered = hers[2] ?? hers[0];
+    if (lettered) {
+      const old = write(lettered, 5, {
+        referred_to: "Cardiology, Sample Medical College",
+        urgency: "routine",
+        reason: "Echocardiography and specialist opinion.",
+        clinical_summary: "Exertional breathlessness for three months. No chest pain.",
+      });
+      old.cancellation = { reason: "Wrong hospital named; reissued.", cancelled_by: by, cancelled_at: iso(Date.parse(old.issued_at) + 4 * MIN) };
+      write(lettered, 10, {
+        referred_to: "Dr A. Rahman, Cardiology, Sample Heart Institute",
+        urgency: "routine",
+        reason: "Echocardiography and specialist opinion.",
+        clinical_summary: "Exertional breathlessness for three months. No chest pain.",
+      });
     }
   }
 

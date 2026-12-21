@@ -4,6 +4,7 @@
  */
 import type {
   AppointmentEvent,
+  ConsultationVersion,
   AppointmentEventType,
   InvoiceStatus,
   Money,
@@ -122,6 +123,10 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `SPAY-${n}`;
     case "supplierReturn":
       return `SRET-${n}`;
+    case "certificate":
+      return `CERT-${n}`;
+    case "referralLetter":
+      return `REF-${n}`;
     case "shift":
       return `SHIFT-${n}`;
   }
@@ -902,3 +907,11 @@ export function referralStateOf(r: ReferralRow) {
 }
 
 export const hasUpcoming = (linked: (a: AppointmentRow) => boolean) => db.appointments.some((a) => linked(a) && UPCOMING.includes(a.status));
+
+/** A consultation version's diagnoses as one line, `Asthma (J45.909); Rhinitis [provisional]`, or null. */
+export function diagnosisLine(v: ConsultationVersion): string | null {
+  const parts = v.diagnoses.map(
+    (d) => `${d.description}${d.icd10_code ? ` (${d.icd10_code})` : ""}${d.kind === "provisional" ? " [provisional]" : ""}`,
+  );
+  return parts.join("; ") || null;
+}
