@@ -61,7 +61,11 @@ export const overviewParts: {
   vaccinationsDue: (p: PatientRow) => PatientOverview["vaccinations_due"];
   consentsOnFile: (p: PatientRow) => PatientOverview["consents_on_file"];
   death: (p: PatientRow) => PatientOverview["death"];
+  recentLabResults: (p: PatientRow, perms: Set<string>) => NonNullable<PatientOverview["recent_lab_results"]>;
+  recentImagingReports: (p: PatientRow, perms: Set<string>) => NonNullable<PatientOverview["recent_imaging_reports"]>;
 } = {
+  recentLabResults: () => [],
+  recentImagingReports: () => [],
   vaccinationsDue: () => [],
   consentsOnFile: () => [],
   death: () => null,
@@ -180,9 +184,8 @@ export const patientChartHandlers = [
         chronic_conditions: has("medical_history") ? of("chronic_condition") : null,
         current_medications: has("medical_history") ? of("current_medication") : null,
         latest_vital_signs: has("vital_signs") && latest ? vitalSignsView(latest) : null,
-        // The mock has no lab, imaging or ward data yet.
-        recent_lab_results: has("lab_results") ? [] : null,
-        recent_imaging_reports: has("imaging_reports") ? [] : null,
+        recent_lab_results: has("lab_results") ? overviewParts.recentLabResults(p, ctx.perms) : null,
+        recent_imaging_reports: has("imaging_reports") ? overviewParts.recentImagingReports(p, ctx.perms) : null,
         running_prescriptions: has("prescriptions")
           ? db.prescriptions
               .filter((rx) => patientOfPrescription(rx) === p.id && isRunningOn(rx, day))
@@ -382,9 +385,9 @@ export const patientChartHandlers = [
           ? db.prescriptions.filter((rx) => patientOfPrescription(rx) === p.id).map(prescriptionView)
           : null,
         invoices: has("billing") ? db.invoices.filter((i) => i.patient_id === p.id).map(invoiceView) : null,
-        // The mock has no lab, imaging or ward data.
-        lab_orders: has("lab_results") ? [] : null,
-        imaging_orders: has("imaging_reports") ? [] : null,
+        lab_orders: has("lab_results") ? (recordParts.lab_orders?.(p) ?? []) : null,
+        imaging_orders: has("imaging_reports") ? (recordParts.imaging_orders?.(p) ?? []) : null,
+        // The mock has no ward data yet.
         admissions: has("admissions") ? [] : null,
         inpatient_care: has("inpatient_care") ? [] : null,
         immunizations: has("immunizations") ? (recordParts.immunizations?.(p) ?? []) : null,

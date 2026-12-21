@@ -6,6 +6,7 @@ import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
+import ScienceRounded from "@mui/icons-material/ScienceRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
 import EventRepeatRounded from "@mui/icons-material/EventRepeatRounded";
@@ -70,6 +71,12 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/patients", label: "Patients", icon: PeopleAltRounded, all: ["patients:read"] },
       { href: "/doctors", label: "Doctors", icon: MedicalServicesRounded, all: ["staff:read"] },
+    ],
+  },
+  {
+    label: "Diagnostics",
+    items: [
+      { href: "/lab/tests", label: "Lab tests", icon: ScienceRounded, any: ["lab:manage", "lab:process"] },
     ],
   },
   {

@@ -1,5 +1,13 @@
 import type {
   AppointmentEventType,
+  BodySide,
+  ImagingItemStatus,
+  ImagingModality,
+  LabAgeUnit,
+  LabItemStatus,
+  ParameterKind,
+  ResultFlag,
+  SampleType,
   CertificateKind,
   FollowUpState,
   ReferralState,
@@ -535,4 +543,67 @@ export const attachmentKindLabel: Record<AttachmentKind, string> = {
   identity: "ID copy",
   consent_form: "Signed consent form",
   other: "Other",
+};
+
+export const sampleTypeLabel: Record<SampleType, string> = {
+  blood: "Blood",
+  urine: "Urine",
+  stool: "Stool",
+  sputum: "Sputum",
+  swab: "Swab",
+  body_fluid: "Body fluid",
+  other: "Other",
+};
+
+export const parameterKindLabel: Record<ParameterKind, string> = {
+  numeric: "Number",
+  text: "Text",
+};
+
+export const labAgeUnitLabel: Record<LabAgeUnit, string> = {
+  days: "Days",
+  months: "Months",
+  years: "Years",
+};
+
+export const labItemStatusLabel: Record<LabItemStatus, string> = {
+  ordered: "Waiting for the sample",
+  collected: "Waiting for results",
+  entered: "Waiting for verification",
+  verified: "Verified",
+  cancelled: "Cancelled",
+};
+
+export const resultFlagLabel: Record<ResultFlag, string> = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+};
+
+export const priorityLabel: Record<"routine" | "urgent", string> = {
+  routine: "Routine",
+  urgent: "Urgent",
+};
+
+export const imagingItemStatusLabel: Record<ImagingItemStatus, string> = {
+  ordered: "Waiting for the exam",
+  performed: "Waiting for the report",
+  reported: "Waiting for signature",
+  signed: "Signed",
+  cancelled: "Cancelled",
+};
+
+export const imagingModalityLabel: Record<ImagingModality, string> = {
+  xray: "X-ray",
+  ultrasound: "Ultrasound",
+  ct: "CT",
+  mri: "MRI",
+  mammography: "Mammography",
+  fluoroscopy: "Fluoroscopy",
+  other: "Other",
+};
+
+export const bodySideLabel: Record<BodySide, string> = {
+  left: "Left",
+  right: "Right",
 };

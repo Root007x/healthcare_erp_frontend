@@ -4,6 +4,9 @@
  */
 import type {
   DiagnosisKind,
+  LabRange,
+  ParameterKind,
+  SampleType,
   EmploymentType,
   HistoryCategory,
   MedicineForm,
@@ -766,5 +769,126 @@ export const VISITS: VisitTemplate[] = [
     follow_up_instructions: "Return at once if lips or tongue swell",
     tests: [],
     rx: [{ medicine: "Fexofenadine", strength: "120 mg", dose: "1 tablet", route: "oral", frequency: "1+0+0", days: 10, quantity: 10, instructions: null }],
+  },
+];
+
+/* ----------------------------------------------------------- laboratory */
+
+export interface LabParameterFixture {
+  name: string;
+  unit?: string;
+  kind?: ParameterKind;
+  low?: number;
+  high?: number;
+  text?: string;
+  ranges?: Partial<LabRange>[];
+}
+
+export interface LabTestFixture {
+  code: string;
+  name: string;
+  sample: SampleType;
+  /** The laboratory service it is billed at (SERVICES code). */
+  service: string;
+  parameters: LabParameterFixture[];
+}
+
+export const LAB_TESTS: LabTestFixture[] = [
+  {
+    code: "CBC",
+    name: "Complete blood count",
+    sample: "blood",
+    service: "LAB-CBC",
+    parameters: [
+      {
+        name: "Haemoglobin",
+        unit: "g/dL",
+        low: 12,
+        high: 17,
+        ranges: [
+          { age_unit: "days", age_from: 0, age_to: 30, reference_low: 14, reference_high: 24 },
+          { age_unit: "years", age_from: 0, age_to: 12, reference_low: 11, reference_high: 14.5 },
+          { sex: "male", age_unit: "years", age_from: 12, reference_low: 13, reference_high: 17 },
+          { sex: "female", age_unit: "years", age_from: 12, reference_low: 12, reference_high: 15 },
+        ],
+      },
+      { name: "WBC count", unit: "x10^9/L", low: 4, high: 11 },
+      { name: "Platelets", unit: "x10^9/L", low: 150, high: 450 },
+      {
+        name: "ESR",
+        unit: "mm/hr",
+        high: 15,
+        ranges: [
+          { sex: "male", age_unit: "years", age_from: 0, reference_high: 15 },
+          { sex: "female", age_unit: "years", age_from: 0, reference_high: 20 },
+        ],
+      },
+      { name: "Blood film", kind: "text", text: "Normocytic normochromic" },
+    ],
+  },
+  {
+    code: "FBS",
+    name: "Fasting blood sugar",
+    sample: "blood",
+    service: "LAB-FBS",
+    parameters: [{ name: "Glucose (fasting)", unit: "mmol/L", low: 3.9, high: 6.0 }],
+  },
+  {
+    code: "HBA1C",
+    name: "HbA1c",
+    sample: "blood",
+    service: "LAB-HBA1C",
+    parameters: [{ name: "HbA1c", unit: "%", low: 4.0, high: 5.6 }],
+  },
+  {
+    code: "LIPID",
+    name: "Lipid profile",
+    sample: "blood",
+    service: "LAB-LIPID",
+    parameters: [
+      { name: "Total cholesterol", unit: "mmol/L", high: 5.2 },
+      { name: "HDL cholesterol", unit: "mmol/L", low: 1.0 },
+      { name: "LDL cholesterol", unit: "mmol/L", high: 3.4 },
+      { name: "Triglycerides", unit: "mmol/L", high: 1.7 },
+    ],
+  },
+  {
+    code: "CREAT",
+    name: "Serum creatinine",
+    sample: "blood",
+    service: "LAB-CREAT",
+    parameters: [
+      {
+        name: "Creatinine",
+        unit: "µmol/L",
+        low: 44,
+        high: 106,
+        ranges: [
+          { sex: "male", age_unit: "years", age_from: 18, reference_low: 62, reference_high: 106 },
+          { sex: "female", age_unit: "years", age_from: 18, reference_low: 44, reference_high: 80 },
+        ],
+      },
+    ],
+  },
+  {
+    code: "URINE-RE",
+    name: "Urine routine examination",
+    sample: "urine",
+    service: "LAB-URINE",
+    parameters: [
+      { name: "Colour", kind: "text", text: "Pale yellow" },
+      { name: "Appearance", kind: "text", text: "Clear" },
+      { name: "Protein", kind: "text", text: "Nil" },
+      { name: "Sugar", kind: "text", text: "Nil" },
+      { name: "Pus cells", unit: "/HPF", low: 0, high: 5 },
+      { name: "RBC", unit: "/HPF", low: 0, high: 2 },
+    ],
+  },
+  {
+    code: "NS1",
+    name: "Dengue NS1 antigen",
+    sample: "blood",
+    service: "LAB-DENGUE",
+    parameters: [{ name: "NS1 antigen", kind: "text", text: "Negative" }],
   },
 ];

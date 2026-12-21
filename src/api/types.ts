@@ -1609,6 +1609,252 @@ export interface PatientOverview {
   currency: string;
 }
 
+/* ---------- Laboratory (guide 3.0, 3.17) ---------- */
+
+export type SampleType = "blood" | "urine" | "stool" | "sputum" | "swab" | "body_fluid" | "other";
+export type ParameterKind = "numeric" | "text";
+export type LabAgeUnit = "days" | "months" | "years";
+export type LabPriority = "routine" | "urgent";
+export type LabItemStatus = "ordered" | "collected" | "entered" | "verified" | "cancelled";
+
+/** A reference range by sex and/or age; the first that fits the patient applies. */
+export interface LabRange {
+  sex: "male" | "female" | null;
+  age_unit: LabAgeUnit;
+  /** Inclusive. */
+  age_from: number;
+  /** Exclusive; null for no upper limit. */
+  age_to: number | null;
+  reference_low: number | null;
+  reference_high: number | null;
+  reference_text: string | null;
+}
+
+export interface LabParameter {
+  id: Uuid;
+  position: number;
+  name: string;
+  unit: string | null;
+  kind: ParameterKind;
+  reference_low: number | null;
+  reference_high: number | null;
+  reference_text: string | null;
+  ranges: LabRange[];
+}
+
+export interface LabTestSummary {
+  id: Uuid;
+  code: string;
+  name: string;
+  sample_type: SampleType;
+}
+
+/** The price-list entry a lab test or imaging exam is billed at. */
+export interface CatalogueServicePrice {
+  id: Uuid;
+  code: string;
+  price: Money;
+  is_active: boolean;
+}
+
+export interface LabTest extends LabTestSummary {
+  service: CatalogueServicePrice;
+  parameters: LabParameter[];
+  is_active: boolean;
+  created_at: Instant;
+}
+
+/** A parameter as `POST /lab-tests` and `PATCH` take it (limits as decimal strings). */
+export interface LabParameterInput {
+  name: string;
+  unit?: string | null;
+  kind: ParameterKind;
+  reference_low?: string | null;
+  reference_high?: string | null;
+  reference_text?: string | null;
+  ranges?: {
+    sex?: "male" | "female" | null;
+    age_unit: LabAgeUnit;
+    age_from: number;
+    age_to?: number | null;
+    reference_low?: string | null;
+    reference_high?: string | null;
+    reference_text?: string | null;
+  }[];
+}
+
+export interface LabResultVersion {
+  version: number;
+  values: LabValue[];
+  comment: string | null;
+  change_reason: string | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  verification: { verified_by: PersonRef; verified_at: Instant } | null;
+  /** The ordering doctor's note that they saw this abnormal result. */
+  acknowledgement: { acknowledged_by: PersonRef; acknowledged_at: Instant } | null;
+}
+
+export interface LabSampleRejection {
+  /** Null for someone who only bills the order. */
+  reason: string | null;
+  collected_at: Instant;
+  collected_by: PersonRef;
+  rejected_by: PersonRef;
+  rejected_at: Instant;
+}
+
+export interface LabOrderItem {
+  id: Uuid;
+  position: number;
+  lab_test: LabTestSummary;
+  status: LabItemStatus;
+  collected_at: Instant | null;
+  collected_by: PersonRef | null;
+  cancelled_at: Instant | null;
+  cancelled_by: PersonRef | null;
+  cancel_reason: string | null;
+  /** Oldest first; each sent the test back to `ordered`. */
+  rejections: LabSampleRejection[];
+  /** Clinicians: the latest verified version; the lab: the latest; others and worklists: null. */
+  result: LabResultVersion | null;
+}
+
+/** The order's bill (lab and imaging orders). */
+export interface OrderInvoice {
+  id: Uuid;
+  number: string;
+  status: InvoiceStatus;
+}
+
+export interface LabOrder {
+  id: Uuid;
+  /** LAB-000001: written on the sample tubes. */
+  number: string;
+  patient: PatientSummary;
+  consultation_id: Uuid | null;
+  admission_id: Uuid | null;
+  /** From the consultation or the stay; null for outside referrals. */
+  ordering_doctor: StaffSummary | null;
+  referred_by: string | null;
+  clinical_info: string | null;
+  priority: LabPriority;
+  ordered_by: PersonRef;
+  ordered_at: Instant;
+  invoice: OrderInvoice | null;
+  items: LabOrderItem[];
+}
+
+/** `GET /lab-results/abnormal`: a verified test result with a value out of range. */
+export interface AbnormalResult {
+  lab_order_id: Uuid;
+  lab_order_number: string;
+  priority: LabPriority;
+  item_id: Uuid;
+  patient: PatientSummary;
+  lab_test: LabTestSummary;
+  version: number;
+  verified_by: PersonRef;
+  verified_at: Instant;
+  /** Only the flagged values. */
+  abnormal_values: LabValue[];
+  acknowledgement: { acknowledged_by: PersonRef; acknowledged_at: Instant } | null;
+}
+
+/* ---------- Imaging (guide 3.16) ---------- */
+
+export type ImagingModality = "xray" | "ultrasound" | "ct" | "mri" | "mammography" | "fluoroscopy" | "other";
+export type ImagingItemStatus = "ordered" | "performed" | "reported" | "signed" | "cancelled";
+export type BodySide = "left" | "right";
+export type ImagingPriority = "routine" | "urgent";
+
+export interface ImagingExamSummary {
+  id: Uuid;
+  code: string;
+  name: string;
+  modality: ImagingModality;
+}
+
+export interface ImagingExam extends ImagingExamSummary {
+  /** A paired part (knee, hand): ordering it needs a side. */
+  sided: boolean;
+  uses_radiation: boolean;
+  /** What to tell the patient, e.g. "Fast for 6 hours". */
+  preparation: string | null;
+  service: CatalogueServicePrice;
+  is_active: boolean;
+  created_at: Instant;
+}
+
+export interface ImagingSignature {
+  doctor: StaffSummary;
+  signed_by: PersonRef;
+  signed_at: Instant;
+}
+
+export interface ImagingReportVersion {
+  version: number;
+  findings: string;
+  impression: string;
+  urgent_finding: boolean;
+  change_reason: string | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  signature: ImagingSignature | null;
+  acknowledgement: { acknowledged_by: PersonRef; acknowledged_at: Instant } | null;
+}
+
+export interface ImagingOrderItem {
+  id: Uuid;
+  position: number;
+  /** As it is in the catalogue now. */
+  exam: ImagingExamSummary;
+  /** What it was called when ordered: show this one. */
+  exam_name: string;
+  side: BodySide | null;
+  status: ImagingItemStatus;
+  performed_at: Instant | null;
+  performed_by: PersonRef | null;
+  pregnancy_checked: boolean;
+  cancelled_at: Instant | null;
+  cancelled_by: PersonRef | null;
+  cancel_reason: string | null;
+  /** Clinicians: the latest signed version; imaging staff: the latest; others and worklists: null. */
+  report: ImagingReportVersion | null;
+}
+
+export interface ImagingOrder {
+  id: Uuid;
+  /** IMG-000001: written on the films. */
+  number: string;
+  patient: PatientSummary;
+  consultation_id: Uuid | null;
+  admission_id: Uuid | null;
+  ordering_doctor: StaffSummary | null;
+  referred_by: string | null;
+  clinical_info: string | null;
+  priority: ImagingPriority;
+  ordered_by: PersonRef;
+  ordered_at: Instant;
+  invoice: OrderInvoice | null;
+  items: ImagingOrderItem[];
+}
+
+/** `GET /imaging-reports/urgent`: a signed report with an urgent finding. */
+export interface UrgentFinding {
+  imaging_order_id: Uuid;
+  imaging_order_number: string;
+  item_id: Uuid;
+  patient: PatientSummary;
+  exam: ImagingExamSummary;
+  exam_name: string;
+  side: BodySide | null;
+  version: number;
+  impression: string;
+  signature: ImagingSignature;
+  acknowledgement: { acknowledged_by: PersonRef; acknowledged_at: Instant } | null;
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

@@ -30,6 +30,7 @@ import {
   dispense,
   sellOverTheCounter,
   invoiceFigures,
+  labValueOf,
   leaveOn,
   nextNumber,
   nextQueueNumber,
@@ -47,6 +48,7 @@ import {
   EXTRA_ACCOUNTS,
   FEMALE_FIRST,
   HISTORY_POOL,
+  LAB_TESTS,
   LAST,
   MALE_FIRST,
   MEDICINES,
@@ -93,6 +95,7 @@ import {
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
+  type LabOrderRow,
   type PatientRow,
   type PrescriptionRow,
   type StaffRow,
@@ -2100,6 +2103,279 @@ export function seed() {
     file("identity", "National ID card", null, "nid.pdf", FRONT, addDays(T, -30), "09:05");
     const wrong = file("outside_report", "Lipid profile from City Lab", addDays(T, -9), "lipid.pdf", FRONT, addDays(T, -8), "10:21");
     wrong.withdrawal = { reason: "Another patient's report (same surname)", withdrawn_by: NURSE, withdrawn_at: iso(at(addDays(T, -8), "11:00")) };
+  }
+
+  /* ------------------------------------------------------- laboratory */
+
+  // Guide 3.0, 3.17: the lab's catalogue, its staff and orders in every state. The lab
+  // technician (lab@) enters results; the pathologist (pathologist@) verifies them, never
+  // her own. Dr Farhana Rahman ordered most of them, so her abnormal results list has some.
+  {
+    const tech = staffByName["Anwar Hossain"];
+    const techUser = addUser("lab@demo.test", tech.full_name, "lab_technician");
+    tech.user_id = techUser.id;
+    tech.email = techUser.email;
+    const pathUser = addUser("pathologist@demo.test", "Dr Kaniz Fatema", "pathologist");
+    addStaff({
+      full_name: "Dr Kaniz Fatema",
+      staff_type: "other",
+      employment_type: "full_time",
+      designation: "Consultant Pathologist",
+      phone: "+880 1811-064210",
+      email: pathUser.email,
+      department_id: null,
+      hire_date: addDays(T, -900),
+      is_active: true,
+      user_id: pathUser.id,
+      doctor: null,
+    });
+    const LAB = personRef(techUser);
+    const PATH = personRef(pathUser);
+
+    const createdAt = iso(at(addDays(T, -300), "10:00"));
+    for (const fx of LAB_TESTS) {
+      db.labTests.push({
+        id: rng.uuid(),
+        code: fx.code,
+        name: fx.name,
+        sample_type: fx.sample,
+        service_id: serviceByCode(fx.service).id,
+        parameters: fx.parameters.map((p, position) => ({
+          id: rng.uuid(),
+          position,
+          name: p.name,
+          unit: p.unit ?? null,
+          kind: p.kind ?? "numeric",
+          reference_low: p.low ?? null,
+          reference_high: p.high ?? null,
+          reference_text: p.text ?? null,
+          ranges: (p.ranges ?? []).map((r) => ({
+            sex: r.sex ?? null,
+            age_unit: r.age_unit ?? "years",
+            age_from: r.age_from ?? 0,
+            age_to: r.age_to ?? null,
+            reference_low: r.reference_low ?? null,
+            reference_high: r.reference_high ?? null,
+            reference_text: r.reference_text ?? null,
+          })),
+        })),
+        is_active: true,
+        created_at: createdAt,
+      });
+    }
+    // A test the lab no longer does in house: greyed out in the catalogue, not orderable.
+    const widal = { id: rng.uuid(), code: "LAB-WIDAL", name: "Widal test", category: "laboratory" as const, price: "450.00", doctor_id: null, department_id: null, doctor_share_percent: null, is_active: true };
+    db.services.push(widal);
+    db.labTests.push({
+      id: rng.uuid(),
+      code: "WIDAL",
+      name: "Widal test",
+      sample_type: "blood",
+      service_id: widal.id,
+      parameters: ["S. Typhi O", "S. Typhi H"].map((name, position) => ({
+        id: rng.uuid(), position, name, unit: null, kind: "text" as const, reference_low: null, reference_high: null, reference_text: "Below 1:80", ranges: [],
+      })),
+      is_active: false,
+      created_at: createdAt,
+    });
+    const testByCode = (code: string) => db.labTests.find((t) => t.code === code)!;
+
+    const order = (input: {
+      patient: PatientRow;
+      consultation?: ConsultationRow;
+      referredBy?: string;
+      codes: string[];
+      priority?: "routine" | "urgent";
+      info?: string;
+      atMs: number;
+      orderedBy: PersonRef;
+      bill?: boolean;
+      pay?: boolean;
+      /** A test cancelled before billing, so it isn't on the bill. */
+      cancel?: { code: string; reason: string; by: PersonRef };
+    }): LabOrderRow => {
+      const appt = input.consultation ? byId(db.appointments, input.consultation.appointment_id)! : null;
+      const o: LabOrderRow = {
+        id: rng.uuid(),
+        number: nextNumber("labOrder"),
+        patient_id: input.patient.id,
+        consultation_id: input.consultation?.id ?? null,
+        admission_id: null,
+        doctor_id: appt?.doctor_id ?? null,
+        referred_by: input.referredBy ?? null,
+        clinical_info: input.info ?? null,
+        priority: input.priority ?? "routine",
+        ordered_by: input.orderedBy,
+        ordered_at: iso(input.atMs),
+        invoice_id: null,
+        items: input.codes.map((code, position) => ({
+          id: rng.uuid(),
+          position,
+          lab_test_id: testByCode(code).id,
+          status: "ordered",
+          collected_at: null,
+          collected_by: null,
+          cancelled_at: null,
+          cancelled_by: null,
+          cancel_reason: null,
+          rejections: [],
+          versions: [],
+        })),
+      };
+      db.labOrders.push(o);
+      log(input.atMs, input.orderedBy, "lab_order.placed", "lab_order", o.id, o.patient_id, { number: o.number, tests: o.items.length, priority: o.priority });
+      if (input.cancel) {
+        const c = o.items.find((i) => i.lab_test_id === testByCode(input.cancel!.code).id)!;
+        Object.assign(c, { status: "cancelled", cancelled_at: iso(input.atMs + 4 * MIN), cancelled_by: input.cancel.by, cancel_reason: input.cancel.reason });
+      }
+      if (input.bill !== false) {
+        const billAt = input.atMs + 10 * MIN;
+        const lines: NewLine[] = o.items.filter((i) => i.status !== "cancelled").map((i) => {
+          const svc = byId(db.services, byId(db.labTests, i.lab_test_id)!.service_id)!;
+          return { service_id: svc.id, medicine_id: null, description: svc.name, quantity: 1, unit_price: svc.price, category: svc.category };
+        });
+        const inv = createInvoice({ patient_id: o.patient_id, appointment_id: appt?.id ?? null, lines, issued_by: FRONT, at: billAt });
+        o.invoice_id = inv.id;
+        log(billAt, FRONT, "lab_order.billed", "lab_order", o.id, o.patient_id, { invoice: inv.number });
+        if (input.pay !== false) recordPayment(inv, cents(inv.total), "card", null, FRONT, billAt + 2 * MIN);
+      }
+      return o;
+    };
+    const item = (o: LabOrderRow, code: string) => o.items.find((i) => i.lab_test_id === testByCode(code).id)!;
+    const collect = (o: LabOrderRow, code: string, atMs: number) => {
+      const i = item(o, code);
+      i.status = "collected";
+      i.collected_at = iso(atMs);
+      i.collected_by = LAB;
+    };
+    const enter = (o: LabOrderRow, code: string, values: string[], atMs: number, by: PersonRef = LAB, extra: { comment?: string; reason?: string } = {}) => {
+      const i = item(o, code);
+      const test = byId(db.labTests, i.lab_test_id)!;
+      const patient = byId(db.patients, o.patient_id)!;
+      const day = dayOf(i.collected_at ?? o.ordered_at);
+      i.versions.push({
+        version: i.versions.length + 1,
+        values: test.parameters.map((p, k) => labValueOf(p, values[k], patient, day)),
+        comment: extra.comment ?? null,
+        change_reason: extra.reason ?? null,
+        recorded_by: by,
+        recorded_at: iso(atMs),
+        verification: null,
+        acknowledgement: null,
+      });
+      i.status = "entered";
+      log(atMs, by, "lab_result.entered", "lab_order_item", i.id, o.patient_id, { order: o.number, version: i.versions.length });
+    };
+    const verify = (o: LabOrderRow, code: string, atMs: number) => {
+      const i = item(o, code);
+      i.versions.at(-1)!.verification = { verified_by: PATH, verified_at: iso(atMs) };
+      i.status = "verified";
+      log(atMs, PATH, "lab_result.verified", "lab_order_item", i.id, o.patient_id, { order: o.number });
+    };
+
+    const mine = db.consultations
+      .filter((c) => c.author_id === demo.user!.id)
+      .map((c) => ({ c, a: byId(db.appointments, c.appointment_id)! }))
+      .sort((x, y) => y.a.queue_date.localeCompare(x.a.queue_date));
+    const onDay = (daysAgo: number) => mine.filter((x) => x.a.queue_date === addDays(T, -daysAgo));
+    const pick = (from: number, to: number, skip = 0) => {
+      const found = mine.filter((x) => x.a.queue_date <= addDays(T, -from) && x.a.queue_date >= addDays(T, -to));
+      return found[skip] ?? found[0];
+    };
+    const time = (x: { a: AppointmentRow }, hhmm: string) => past(at(x.a.queue_date, hhmm), 30);
+
+    // Abnormal and waiting for Dr Rahman: anaemia on a CBC three days ago.
+    const anaemia = pick(2, 5);
+    if (anaemia) {
+      const o = order({ patient: byId(db.patients, anaemia.a.patient_id)!, consultation: anaemia.c, codes: ["CBC"], info: "Tiredness for a month, pale", atMs: time(anaemia, "10:40"), orderedBy: DEMO_DOC });
+      collect(o, "CBC", time(anaemia, "11:05"));
+      enter(o, "CBC", ["8.9", "6.2", "210", "28", "Microcytic hypochromic"], time(anaemia, "14:10"));
+      verify(o, "CBC", time(anaemia, "15:30"));
+    }
+    // Abnormal and acknowledged: a high HbA1c ten days ago.
+    const sugar = pick(8, 14);
+    if (sugar) {
+      const o = order({ patient: byId(db.patients, sugar.a.patient_id)!, consultation: sugar.c, codes: ["HBA1C", "FBS"], atMs: time(sugar, "11:00"), orderedBy: DEMO_DOC });
+      collect(o, "HBA1C", time(sugar, "11:20"));
+      collect(o, "FBS", time(sugar, "11:20"));
+      enter(o, "HBA1C", ["7.8"], time(sugar, "15:00"));
+      enter(o, "FBS", ["7.4"], time(sugar, "15:02"));
+      verify(o, "HBA1C", time(sugar, "16:00"));
+      verify(o, "FBS", time(sugar, "16:01"));
+      for (const code of ["HBA1C", "FBS"]) {
+        const v = item(o, code).versions.at(-1)!;
+        v.acknowledgement = { acknowledged_by: DEMO_DOC, acknowledged_at: iso(at(addDays(sugar.a.queue_date, 1), "09:10")) };
+      }
+    }
+    // Normal, and an amendment waiting for verification: clinicians still see version 1.
+    const kidney = pick(4, 9, 1);
+    if (kidney && kidney !== anaemia) {
+      const o = order({ patient: byId(db.patients, kidney.a.patient_id)!, consultation: kidney.c, codes: ["CREAT", "LIPID"], atMs: time(kidney, "12:00"), orderedBy: DEMO_DOC });
+      collect(o, "CREAT", time(kidney, "12:15"));
+      collect(o, "LIPID", time(kidney, "12:15"));
+      enter(o, "CREAT", ["84"], time(kidney, "16:00"));
+      verify(o, "CREAT", time(kidney, "17:00"));
+      enter(o, "LIPID", ["4.6", "1.3", "2.8", "1.4"], time(kidney, "16:05"));
+      verify(o, "LIPID", time(kidney, "17:01"));
+      enter(o, "CREAT", ["88"], at(addDays(T, -1), "10:30"), LAB, { reason: "Re-run on the analyser after calibration" });
+    }
+
+    // Today's worklist.
+    const today0 = onDay(0);
+    const todays = (k: number) => today0[k] ?? mine[k];
+    // Urgent, billed, waiting for the samples.
+    const dengue = todays(0);
+    if (dengue) {
+      order({ patient: byId(db.patients, dengue.a.patient_id)!, consultation: dengue.c, codes: ["NS1", "CBC"], priority: "urgent", info: "Fever for 3 days, platelets?", atMs: past(NOW - 50 * MIN, 50), orderedBy: DEMO_DOC });
+    }
+    // Sample in, waiting for results.
+    const urine = todays(1);
+    if (urine && urine !== dengue) {
+      const o = order({ patient: byId(db.patients, urine.a.patient_id)!, consultation: urine.c, codes: ["URINE-RE"], info: "Burning on passing urine", atMs: past(NOW - 3 * HOUR, 180), orderedBy: DEMO_DOC });
+      collect(o, "URINE-RE", past(NOW - 2 * HOUR, 120));
+    }
+    // Entered by the technician, waiting for the pathologist.
+    const lipid = todays(2);
+    if (lipid && lipid !== urine && lipid !== dengue) {
+      const o = order({ patient: byId(db.patients, lipid.a.patient_id)!, consultation: lipid.c, codes: ["LIPID", "FBS"], atMs: past(NOW - 5 * HOUR, 300), orderedBy: DEMO_DOC });
+      collect(o, "LIPID", past(NOW - 290 * MIN, 290));
+      collect(o, "FBS", past(NOW - 290 * MIN, 290));
+      enter(o, "LIPID", ["6.1", "0.9", "4.0", "2.3"], past(NOW - 60 * MIN, 60));
+      enter(o, "FBS", ["5.2"], past(NOW - 58 * MIN, 58));
+    }
+    // Not billed yet: the front desk bills it before the lab can take the sample.
+    const unbilled = pick(0, 1, 3);
+    if (unbilled) {
+      order({ patient: byId(db.patients, unbilled.a.patient_id)!, consultation: unbilled.c, codes: ["CBC"], atMs: past(NOW - 40 * MIN, 40), orderedBy: DEMO_DOC, bill: false });
+    }
+    // A clotted sample, rejected: back to waiting for a new one.
+    const clotted = pick(1, 2);
+    if (clotted) {
+      const o = order({ patient: byId(db.patients, clotted.a.patient_id)!, consultation: clotted.c, codes: ["CBC", "CREAT"], atMs: time(clotted, "11:30"), orderedBy: DEMO_DOC });
+      collect(o, "CBC", time(clotted, "11:50"));
+      collect(o, "CREAT", time(clotted, "11:50"));
+      const i = item(o, "CBC");
+      i.rejections.push({ reason: "Clotted sample", collected_at: i.collected_at!, collected_by: LAB, rejected_by: LAB, rejected_at: iso(time(clotted, "13:15")) });
+      i.status = "ordered";
+      i.collected_at = null;
+      i.collected_by = null;
+      enter(o, "CREAT", ["131"], time(clotted, "15:40"));
+      verify(o, "CREAT", time(clotted, "16:20"));
+    }
+    // An outside doctor's paper at the front desk: billed, sample in.
+    const walkIn = db.patients.find((p) => p.date_of_birth && !p.merged_into && !db.labOrders.some((o) => o.patient_id === p.id) && p.sex === "female");
+    if (walkIn) {
+      const o = order({
+        patient: walkIn,
+        referredBy: "Dr A. Haque, Green Life Clinic",
+        codes: ["FBS", "HBA1C", "LIPID"],
+        atMs: past(NOW - 90 * MIN, 90),
+        orderedBy: FRONT,
+        cancel: { code: "LIPID", reason: "Patient had eaten; will come back fasting", by: FRONT },
+      });
+      collect(o, "FBS", past(NOW - 70 * MIN, 70));
+      collect(o, "HBA1C", past(NOW - 70 * MIN, 70));
+    }
   }
 
   /* ------------------------------------------------- credit notes */

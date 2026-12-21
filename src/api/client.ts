@@ -142,7 +142,8 @@ export function refreshSession(failedAccess: string | null): Promise<Session> {
 
 /* ---------------------------------------------------------------- request */
 
-export type Query = Record<string, string | number | boolean | null | undefined>;
+/** Query parameters; a list repeats the name (`status=ordered&status=collected`). */
+export type Query = Record<string, string | number | boolean | readonly string[] | null | undefined>;
 
 export interface RequestOptions {
   query?: Query;
@@ -160,7 +161,8 @@ export function buildUrl(path: string, query?: Query) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) {
     if (v === undefined || v === null || v === "") continue;
-    params.set(k, String(v));
+    if (Array.isArray(v)) for (const each of v) params.append(k, each);
+    else params.set(k, String(v));
   }
   const qs = params.toString();
   return qs ? `${url}?${qs}` : url;

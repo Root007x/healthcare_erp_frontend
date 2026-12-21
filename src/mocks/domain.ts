@@ -6,12 +6,18 @@ import type {
   AppointmentEvent,
   ConsultationVersion,
   AppointmentEventType,
+  Day,
   InvoiceStatus,
+  LabAgeUnit,
+  LabParameter,
+  LabRange,
+  LabValue,
   Money,
   PaymentMethod,
   PersonRef,
   SafetyWarning,
   ServiceCategory,
+  Sex,
   Uuid,
 } from "@/api/types";
 import { badRequest, conflict, notFound } from "./lib/errors";
@@ -28,6 +34,7 @@ import {
   type InvoiceRow,
   type MedicineRow,
   type MovementRow,
+  type PatientRow,
   type PaymentRow,
   type PrescriptionRow,
   type ReferralRow,
@@ -133,6 +140,10 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `BIRTH-${n}`;
     case "death":
       return `DEATH-${n}`;
+    case "labOrder":
+      return `LAB-${n}`;
+    case "imagingOrder":
+      return `IMG-${n}`;
   }
 }
 
@@ -928,4 +939,48 @@ export function diagnosisLine(v: ConsultationVersion): string | null {
     (d) => `${d.description}${d.icd10_code ? ` (${d.icd10_code})` : ""}${d.kind === "provisional" ? " [provisional]" : ""}`,
   );
   return parts.join("; ") || null;
+}
+
+/* ------------------------------------------------------------ laboratory */
+
+function ageIn(unit: LabAgeUnit, born: string, on: string): number {
+  const [by, bm, bd] = born.split("-").map(Number);
+  const [oy, om, od] = on.split("-").map(Number);
+  if (unit === "days") return Math.round((Date.UTC(oy, om - 1, od) - Date.UTC(by, bm - 1, bd)) / 86_400_000);
+  const months = (oy - by) * 12 + om - bm - (od < bd ? 1 : 0);
+  return unit === "months" ? months : Math.floor(months / 12);
+}
+
+/** Whether a range fits the patient on `on`: a sex condition needs that sex, an age band a birth date. */
+function rangeFits(r: LabRange, sex: Sex, born: string | null, on: string): boolean {
+  if (r.sex && r.sex !== sex) return false;
+  if (r.age_from === 0 && r.age_to == null) return true;
+  if (!born) return false;
+  const age = ageIn(r.age_unit, born, on);
+  return r.age_from <= age && (r.age_to == null || age < r.age_to);
+}
+
+/**
+ * One reported value as the backend keeps it: the parameter's name and unit, the first
+ * range that fits the patient on the sample's day (else the parameter's own limits), and
+ * numeric values flagged low, normal or high against it.
+ */
+export function labValueOf(p: LabParameter, value: string, patient: PatientRow, sampleDay: Day): LabValue {
+  const range = p.ranges.find((r) => rangeFits(r, patient.sex, patient.date_of_birth, sampleDay));
+  const ref = range ?? p;
+  const numeric = p.kind === "numeric" ? Number(value) : null;
+  let flag: LabValue["flag"] = null;
+  if (numeric != null && (ref.reference_low != null || ref.reference_high != null)) {
+    flag = ref.reference_low != null && numeric < ref.reference_low ? "low" : ref.reference_high != null && numeric > ref.reference_high ? "high" : "normal";
+  }
+  return {
+    name: p.name,
+    unit: p.unit,
+    value,
+    value_numeric: numeric,
+    reference_low: ref.reference_low,
+    reference_high: ref.reference_high,
+    reference_text: ref.reference_text,
+    flag,
+  };
 }

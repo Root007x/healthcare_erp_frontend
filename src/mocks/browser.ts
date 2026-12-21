@@ -12,6 +12,8 @@
  *   pharmacist@demo.test   pharmacist    Habibur Rahman: stock, batches, dispensing
  *   accountant@demo.test   accountant    Selina Parvin: prices, refunds, voids, credit notes, revenue report
  *   auditor@demo.test      auditor       Nasrin Akhter: audit log only
+ *   lab@demo.test          lab_technician Anwar Hossain: lab worklist, samples, results
+ *   pathologist@demo.test  pathologist   Dr Kaniz Fatema: verifies results, keeps the lab catalogue
  *
  *   Other doctors sign in as firstname.lastname@demo.test (kamrul.hasan@, nusrat.jahan@,
  *   tanvir.ahmed@, shahida.akter@, mahbubur.rahman@, sabrina.chowdhury@).
@@ -68,6 +70,12 @@
  *   so booking, walk-ins and check-in answer 400.
  *   Files: P-000001 has an outside CBC, a discharge summary and an ID copy (one report
  *   withdrawn). Uploaded files live in memory until a reload; seeded ones are generated.
+ *   Laboratory: seven tests in the catalogue with ranges by sex and age (Widal no longer
+ *   done). Dr Rahman's orders: today an urgent dengue screen waiting for samples, a urine
+ *   sample in, a lipid profile entered by the technician for the pathologist to verify, a
+ *   CBC not billed yet; a CBC rejected as clotted; an anaemic CBC (abnormal, not yet
+ *   acknowledged) and a high HbA1c she acknowledged; a creatinine amended and waiting
+ *   for verification. The front desk ordered an outside doctor's tests (one cancelled).
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

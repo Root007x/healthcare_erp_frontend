@@ -8,6 +8,14 @@
  */
 import type {
   AppointmentEvent,
+  ImagingExam,
+  ImagingOrder,
+  ImagingOrderItem,
+  ImagingReportVersion,
+  LabOrder,
+  LabOrderItem,
+  LabResultVersion,
+  LabTest,
   Appointment,
   AuditEvent,
   PaymentMethod,
@@ -413,6 +421,43 @@ export interface SmsRow extends SmsMessage {
 
 export type AuditRow = AuditEvent;
 
+/** A lab test; billed at its own laboratory service (`service_id`). */
+export interface LabTestRow extends Omit<LabTest, "service"> {
+  service_id: Uuid;
+}
+
+/** One test on an order, with every result version (the views pick what a reader sees). */
+export interface LabItemRow extends Omit<LabOrderItem, "lab_test" | "result"> {
+  lab_test_id: Uuid;
+  versions: LabResultVersion[];
+}
+
+export interface LabOrderRow
+  extends Omit<LabOrder, "patient" | "ordering_doctor" | "invoice" | "items"> {
+  patient_id: Uuid;
+  /** The ordering doctor's staff id (from the consultation or the stay); null for referrals. */
+  doctor_id: Uuid | null;
+  invoice_id: Uuid | null;
+  items: LabItemRow[];
+}
+
+export interface ImagingExamRow extends Omit<ImagingExam, "service"> {
+  service_id: Uuid;
+}
+
+export interface ImagingItemRow extends Omit<ImagingOrderItem, "exam" | "report"> {
+  exam_id: Uuid;
+  versions: ImagingReportVersion[];
+}
+
+export interface ImagingOrderRow
+  extends Omit<ImagingOrder, "patient" | "ordering_doctor" | "invoice" | "items"> {
+  patient_id: Uuid;
+  doctor_id: Uuid | null;
+  invoice_id: Uuid | null;
+  items: ImagingItemRow[];
+}
+
 /* ------------------------------------------------------------------ auth */
 
 export interface AccessTokenRow {
@@ -479,6 +524,10 @@ export interface Store {
   births: BirthRecordRow[];
   deaths: DeathRecordRow[];
   attachments: AttachmentRow[];
+  labTests: LabTestRow[];
+  labOrders: LabOrderRow[];
+  imagingExams: ImagingExamRow[];
+  imagingOrders: ImagingOrderRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -503,6 +552,8 @@ export interface Store {
     shift: number;
     birth: number;
     death: number;
+    labOrder: number;
+    imagingOrder: number;
   };
 }
 
@@ -548,13 +599,17 @@ export function emptyStore(): Store {
     births: [],
     deaths: [],
     attachments: [],
+    labTests: [],
+    labOrders: [],
+    imagingExams: [],
+    imagingOrders: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0 },
   };
 }
 
