@@ -124,6 +124,19 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         slotProps={{ paper: { sx: { maxWidth: phone ? undefined : widths[size], m: phone ? 0 : 2 } } }}
       >
+        {/*
+          React sends events from a portal up the component tree, not the page: a dialog
+          opened from inside a form (opening a cash shift from the payment dialog) would
+          submit that form too, and its Enter handling would swallow the dialog's. Submit
+          and Enter stop here; Escape still reaches MUI's own handler.
+        */}
+        <Box
+          sx={{ display: "contents" }}
+          onSubmit={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.stopPropagation();
+          }}
+        >
         {/* Not DialogTitle: it copies the dialog's aria-labelledby id onto itself. */}
         <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, px: 3, pt: 2.5, pb: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
@@ -146,6 +159,7 @@ export function Dialog({
           {children}
         </DialogContent>
         {footer && <DialogActions sx={{ px: 3, py: 1.5, flexWrap: "wrap", gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 } }}>{footer}</DialogActions>}
+        </Box>
       </MuiDialog>
       <DiscardPrompt
         open={asking}
