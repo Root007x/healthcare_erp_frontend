@@ -29,6 +29,7 @@ import {
   type MovementRow,
   type PaymentRow,
   type PrescriptionRow,
+  type SupplierReturnRow,
   type RefundRow,
   type StaffRow,
   type UserRow,
@@ -114,6 +115,12 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `PO-${n}`;
     case "delivery":
       return `DL-${n}`;
+    case "supplierInvoice":
+      return `SINV-${n}`;
+    case "supplierPayment":
+      return `SPAY-${n}`;
+    case "supplierReturn":
+      return `SRET-${n}`;
     case "shift":
       return `SHIFT-${n}`;
   }
@@ -423,12 +430,14 @@ const DRAWER_FULL = "This drawer can't take more cash; close the shift and open 
 
 /** Cash taken in and paid out in a shift, in cents (backend `ShiftTotals`). */
 export function shiftTotals(shiftId: Uuid) {
-  const cashIn = db.payments
-    .filter((p) => p.cash_shift_id === shiftId)
-    .reduce((s, p) => s + cents(p.amount), 0);
-  const cashOut = db.refunds
-    .filter((r) => r.cash_shift_id === shiftId)
-    .reduce((s, r) => s + cents(r.amount), 0);
+  const sum = <T>(rows: T[], amount: (r: T) => string) => rows.reduce((s, r) => s + cents(amount(r)), 0);
+  const cashIn =
+    sum(db.payments.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount) +
+    // A reversed cash payment to a supplier comes back into the reverser's drawer.
+    sum(db.supplierPayments.filter((p) => p.reversal?.cash_shift_id === shiftId), (p) => p.amount);
+  const cashOut =
+    sum(db.refunds.filter((r) => r.cash_shift_id === shiftId), (r) => r.amount) +
+    sum(db.supplierPayments.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount);
   return { cashIn, cashOut };
 }
 
@@ -786,4 +795,78 @@ export function safetyWarnings(patientId: Uuid, medicineIds: Uuid[], alsoRunning
     });
   }
   return warnings;
+}
+
+/* ------------------------------------------------------ supplier accounts */
+
+/** What a delivery cost at each arrival's cost, in cents; null if any cost is unknown. */
+export function deliveryValueCents(deliveryId: Uuid): number | null {
+  const d = byId(db.deliveries, deliveryId);
+  if (!d || d.lines.some((l) => l.unit_cost === null)) return null;
+  return d.lines.reduce((s, l) => s + cents(l.unit_cost!) * l.quantity, 0);
+}
+
+export const returnCreditCents = (r: SupplierReturnRow) => r.lines.reduce((s, l) => s + cents(l.unit_credit) * l.quantity, 0);
+
+/**
+ * One supplier's account as of today (backend `SupplierAccountService.account`): live
+ * invoices less payments not reversed and returns' credit, credits applied to the oldest
+ * due date first.
+ */
+export function supplierAccount(supplierId: Uuid, onDay: string = today()) {
+  const invoices = db.supplierInvoices
+    .filter((i) => i.supplier_id === supplierId)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.recorded_at.localeCompare(b.recorded_at) || a.id.localeCompare(b.id));
+  const live = invoices.filter((i) => !i.cancellation);
+  const payments = db.supplierPayments.filter((p) => p.supplier_id === supplierId).sort((a, b) => a.paid_at.localeCompare(b.paid_at));
+  const returns = db.supplierReturns.filter((r) => r.supplier_id === supplierId).sort((a, b) => a.returned_at.localeCompare(b.returned_at));
+  const invoiced = live.reduce((s, i) => s + cents(i.amount), 0);
+  const paid = payments.filter((p) => !p.reversal).reduce((s, p) => s + cents(p.amount), 0);
+  const credited = returns.reduce((s, r) => s + returnCreditCents(r), 0);
+  const open = new Map<Uuid, number>();
+  let left = paid + credited;
+  for (const i of live) {
+    const applied = Math.min(cents(i.amount), Math.max(left, 0));
+    left -= applied;
+    open.set(i.id, cents(i.amount) - applied);
+  }
+  const overdue = invoices.filter((i) => i.due_date < onDay).reduce((s, i) => s + (open.get(i.id) ?? 0), 0);
+  return { invoices, live, payments, returns, invoiced, paid, credited, balance: invoiced - paid - credited, open, overdue, today: onDay };
+}
+
+/** Units of an arrival already sent back. */
+export function returnedFromArrival(deliveryLineId: Uuid): number {
+  return db.supplierReturns.flatMap((r) => r.lines).filter((l) => l.delivery_line_id === deliveryLineId).reduce((s, l) => s + l.quantity, 0);
+}
+
+/** Every supplier with a balance, largest first, with what is open by age (`payables`). */
+export function payablesRows(onDay: string = today()) {
+  const ids = new Set([...db.supplierInvoices.map((i) => i.supplier_id), ...db.supplierPayments.map((p) => p.supplier_id), ...db.supplierReturns.map((r) => r.supplier_id)]);
+  const rows = [];
+  for (const id of ids) {
+    const a = supplierAccount(id, onDay);
+    if (a.balance === 0) continue;
+    const sup = byId(db.suppliers, id)!;
+    const buckets = { not_due: 0, overdue_1_30: 0, overdue_31_60: 0, overdue_61_90: 0, overdue_over_90: 0 };
+    const stillOpen = a.live.filter((i) => (a.open.get(i.id) ?? 0) > 0);
+    for (const i of stillOpen) {
+      const late = daysBetween(i.due_date, onDay);
+      const key = late <= 0 ? "not_due" : late <= 30 ? "overdue_1_30" : late <= 60 ? "overdue_31_60" : late <= 90 ? "overdue_61_90" : "overdue_over_90";
+      buckets[key] += a.open.get(i.id)!;
+    }
+    rows.push({
+      supplier_id: id,
+      name: sup.name,
+      phone: sup.phone,
+      open_invoices: stillOpen.length,
+      oldest_due_date: stillOpen.length ? stillOpen.map((i) => i.due_date).sort()[0] : null,
+      balance: money(a.balance),
+      not_due: money(buckets.not_due),
+      overdue_1_30: money(buckets.overdue_1_30),
+      overdue_31_60: money(buckets.overdue_31_60),
+      overdue_61_90: money(buckets.overdue_61_90),
+      overdue_over_90: money(buckets.overdue_over_90),
+    });
+  }
+  return rows.sort((x, y) => cents(y.balance) - cents(x.balance) || x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
 }

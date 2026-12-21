@@ -10,6 +10,8 @@ import type {
   AppointmentEvent,
   Appointment,
   AuditEvent,
+  PaymentMethod,
+  SupplierReturnReason,
   Batch,
   ClinicalNote,
   ConsultationVersion,
@@ -271,6 +273,46 @@ export interface DeliveryRow {
   lines: { id: Uuid; order_line_id: Uuid; batch_id: Uuid; quantity: number; unit_cost: Money | null }[];
 }
 
+export interface SupplierInvoiceRow {
+  id: Uuid;
+  number: string;
+  supplier_id: Uuid;
+  invoice_number: string;
+  invoice_date: string;
+  due_date: string;
+  amount: Money;
+  note: string | null;
+  delivery_ids: Uuid[];
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
+export interface SupplierPaymentRow {
+  id: Uuid;
+  number: string;
+  supplier_id: Uuid;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string | null;
+  note: string | null;
+  cash_shift_id: Uuid | null;
+  paid_by: PersonRef;
+  paid_at: Instant;
+  reversal: { reason: string; reversed_by: PersonRef; reversed_at: Instant; cash_shift_id: Uuid | null } | null;
+}
+
+export interface SupplierReturnRow {
+  id: Uuid;
+  number: string;
+  supplier_id: Uuid;
+  reason: SupplierReturnReason;
+  note: string | null;
+  returned_by: PersonRef;
+  returned_at: Instant;
+  lines: { delivery_line_id: Uuid; quantity: number; unit_credit: Money }[];
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -323,6 +365,9 @@ export interface Store {
   suppliers: SupplierRow[];
   purchaseOrders: PurchaseOrderRow[];
   deliveries: DeliveryRow[];
+  supplierInvoices: SupplierInvoiceRow[];
+  supplierPayments: SupplierPaymentRow[];
+  supplierReturns: SupplierReturnRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -339,6 +384,9 @@ export interface Store {
     medicineReturn: number;
     purchaseOrder: number;
     delivery: number;
+    supplierInvoice: number;
+    supplierPayment: number;
+    supplierReturn: number;
     shift: number;
   };
 }
@@ -369,13 +417,16 @@ export function emptyStore(): Store {
     suppliers: [],
     purchaseOrders: [],
     deliveries: [],
+    supplierInvoices: [],
+    supplierPayments: [],
+    supplierReturns: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, shift: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, shift: 0 },
   };
 }
 

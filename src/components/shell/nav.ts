@@ -17,6 +17,7 @@ import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
 import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
 import MedicationRounded from "@mui/icons-material/MedicationRounded";
 import PendingActionsRounded from "@mui/icons-material/PendingActionsRounded";
+import PaymentsRounded from "@mui/icons-material/PaymentsRounded";
 import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
@@ -71,6 +72,7 @@ export const NAV: NavGroup[] = [
       { href: "/billing/invoices", label: "Invoices", icon: ReceiptLongRounded, all: ["billing:read"] },
       { href: "/billing/credit-notes", label: "Credit notes", icon: RequestQuoteRounded, all: ["billing:read"] },
       { href: "/billing/dues", label: "Dues", icon: PendingActionsRounded, any: ["billing:read", "reports:financial"] },
+      { href: "/billing/payables", label: "Payables", icon: PaymentsRounded, any: ["purchasing:bill", "purchasing:pay", "reports:financial"] },
       { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },
     ],

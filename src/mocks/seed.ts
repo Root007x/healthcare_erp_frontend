@@ -73,6 +73,9 @@ import {
   type MedicineReturnRow,
   type DeliveryRow,
   type PurchaseOrderRow,
+  type SupplierInvoiceRow,
+  type SupplierPaymentRow,
+  type SupplierReturnRow,
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
@@ -1255,6 +1258,72 @@ export function seed() {
   const [fullOrder, partOrder] = db.purchaseOrders;
   receive(fullOrder, 18, "DL/2291", [[0, 600, null], [1, 1000, null]]);
   receive(partOrder, 6, "SP-55120", [[0, 600, "4.10"], [1, 800, null]]);
+
+  // Supplier accounts: the accountant records the bills, the admin pays them (nobody pays
+  // a bill they recorded). Demo Labs is part paid and overdue, with a bounced transfer and
+  // some damaged stock sent back; Sample Pharma billed 100.00 more than its delivery cost;
+  // Example Healthcare has an older bill from before the system, well overdue.
+  const [dl1, dl2] = db.deliveries;
+  const bill = (supplier: string, invoiceNumber: string, back: number, dueIn: number, amount: string, deliveries: DeliveryRow[]) => {
+    const t = at(addDays(T, -back), "12:00");
+    const inv: SupplierInvoiceRow = {
+      id: rng.uuid(),
+      number: nextNumber("supplierInvoice"),
+      supplier_id: supplierNamed(supplier).id,
+      invoice_number: invoiceNumber,
+      invoice_date: addDays(T, -back),
+      due_date: addDays(T, -back + dueIn),
+      amount,
+      note: null,
+      delivery_ids: deliveries.map((d) => d.id),
+      recorded_by: ACCOUNTS,
+      recorded_at: iso(t),
+      cancellation: null,
+    };
+    db.supplierInvoices.push(inv);
+    log(t, ACCOUNTS, "supplier_invoice.recorded", "supplier_invoice", inv.id, null, { number: inv.number, amount });
+  };
+  const paySupplier = (supplier: string, back: number, amount: string, reference: string, reversed?: string) => {
+    const t = at(addDays(T, -back), "15:30");
+    const p: SupplierPaymentRow = {
+      id: rng.uuid(),
+      number: nextNumber("supplierPayment"),
+      supplier_id: supplierNamed(supplier).id,
+      amount,
+      method: "bank_transfer",
+      reference,
+      note: null,
+      cash_shift_id: null,
+      paid_by: ADMIN,
+      paid_at: iso(t),
+      reversal: reversed ? { reason: reversed, reversed_by: ADMIN, reversed_at: iso(t + 26 * HOUR), cash_shift_id: null } : null,
+    };
+    db.supplierPayments.push(p);
+    log(t, ADMIN, "supplier_payment.made", "supplier_payment", p.id, null, { number: p.number, amount });
+  };
+  bill("Example Healthcare", "EH-9921", 80, 30, "12400.00", []);
+  paySupplier("Example Healthcare", 45, "4000.00", "TRX 71554");
+  bill("Demo Labs", "DLB/24/1187", 17, 7, "5520.00", [dl1]);
+  paySupplier("Demo Labs", 14, "1000.00", "TRX 87911", "The transfer bounced: wrong account number");
+  paySupplier("Demo Labs", 12, "3000.00", "TRX 88120");
+  bill("Sample Pharma Ltd", "SP-INV-55120", 5, 30, "5040.00", [dl2]);
+  {
+    const t = at(addDays(T, -15), "11:10");
+    const amox = dl1.lines[0];
+    const r: SupplierReturnRow = {
+      id: rng.uuid(),
+      number: nextNumber("supplierReturn"),
+      supplier_id: supplierNamed("Demo Labs").id,
+      reason: "damaged",
+      note: "Crushed carton",
+      returned_by: PHARM,
+      returned_at: iso(t),
+      lines: [{ delivery_line_id: amox.id, quantity: 20, unit_credit: amox.unit_cost! }],
+    };
+    addMovement(byId(db.batches, amox.batch_id)!, "supplier_return", -20, null, r.number, PHARM, t);
+    db.supplierReturns.push(r);
+    log(t, PHARM, "supplier_return.recorded", "supplier_return", r.id, null, { number: r.number });
+  }
 
   /* ------------------------------------------- counter sales, returns */
 

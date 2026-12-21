@@ -93,7 +93,7 @@ function Detail() {
             <OrderStatus order={o} />
             <span>
               {can("purchasing:order") || can("purchasing:approve") ? (
-                <TextLink href={`/pharmacy/orders?supplier=${o.supplier.id}`} sx={{ fontWeight: 500 }}>
+                <TextLink href={`/pharmacy/suppliers/${o.supplier.id}`} sx={{ fontWeight: 500 }}>
                   {o.supplier.name}
                 </TextLink>
               ) : (

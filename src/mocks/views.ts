@@ -33,6 +33,10 @@ import type {
   PurchaseOrderSummary,
   Supplier,
   SupplierSummary,
+  SupplierAccount,
+  SupplierInvoice,
+  SupplierPayment,
+  SupplierReturn,
   DeliveryLine,
   Patient,
   PatientSummary,
@@ -57,6 +61,9 @@ import {
   paymentRefunded,
   permissionsOf,
   shiftTotals,
+  deliveryValueCents,
+  returnCreditCents,
+  supplierAccount,
   stockOf,
 } from "./domain";
 import { cents, money } from "./lib/money";
@@ -69,6 +76,9 @@ import {
   type DeliveryRow,
   type PurchaseOrderRow,
   type SupplierRow,
+  type SupplierInvoiceRow,
+  type SupplierPaymentRow,
+  type SupplierReturnRow,
   type CashShiftRow,
   type ConsultationRow,
   type CreditNoteRow,
@@ -433,8 +443,14 @@ export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
     deposits: [],
     deposit_refunds: [],
     doctor_payouts: [],
-    supplier_payments: [],
-    supplier_reversals: [],
+    supplier_payments: db.supplierPayments
+      .filter((p) => p.cash_shift_id === s.id)
+      .map((p) => ({ number: p.number, supplier_name: byId(db.suppliers, p.supplier_id)?.name ?? "", amount: p.amount, at: p.paid_at }))
+      .sort(byAt),
+    supplier_reversals: db.supplierPayments
+      .filter((p) => p.reversal?.cash_shift_id === s.id)
+      .map((p) => ({ number: p.number, supplier_name: byId(db.suppliers, p.supplier_id)?.name ?? "", amount: p.amount, at: p.reversal!.reversed_at }))
+      .sort(byAt),
   };
 }
 
@@ -655,6 +671,88 @@ export function purchaseOrderView(o: PurchaseOrderRow): PurchaseOrder {
       received_at: d.received_at,
       lines: d.lines.map(deliveryLineView),
     })),
+  };
+}
+
+/* ---------------------------------------------------- supplier accounts */
+
+export function supplierInvoiceView(i: SupplierInvoiceRow): SupplierInvoice {
+  const deliveries = i.delivery_ids
+    .map((id) => byId(db.deliveries, id))
+    .filter((d): d is DeliveryRow => !!d)
+    .map((d) => {
+      const v = deliveryValueCents(d.id);
+      return { id: d.id, number: d.number, challan_number: d.challan_number, received_at: d.received_at, value: v === null ? null : money(v) };
+    });
+  return {
+    id: i.id,
+    number: i.number,
+    supplier: supplierSummary(i.supplier_id),
+    invoice_number: i.invoice_number,
+    invoice_date: i.invoice_date,
+    due_date: i.due_date,
+    amount: i.amount,
+    note: i.note,
+    deliveries,
+    deliveries_value:
+      deliveries.length && deliveries.every((d) => d.value !== null) ? money(deliveries.reduce((s, d) => s + cents(d.value!), 0)) : null,
+    recorded_by: i.recorded_by,
+    recorded_at: i.recorded_at,
+    cancellation: i.cancellation,
+  };
+}
+
+export function supplierPaymentView(p: SupplierPaymentRow): SupplierPayment {
+  const { supplier_id, ...rest } = p;
+  return { ...rest, supplier: supplierSummary(supplier_id) };
+}
+
+export function supplierReturnView(r: SupplierReturnRow): SupplierReturn {
+  const lines = r.lines.map((l) => {
+    const d = db.deliveries.find((x) => x.lines.some((y) => y.id === l.delivery_line_id));
+    const arrival = d?.lines.find((y) => y.id === l.delivery_line_id);
+    const b = arrival ? byId(db.batches, arrival.batch_id) : undefined;
+    return {
+      delivery_line_id: l.delivery_line_id,
+      delivery_number: d?.number ?? "",
+      medicine: medicineRef(b?.medicine_id ?? ""),
+      batch_id: b?.id ?? "",
+      batch_number: b?.batch_number ?? "",
+      expiry_date: b?.expiry_date ?? "",
+      quantity: l.quantity,
+      unit_credit: l.unit_credit,
+      credit: money(cents(l.unit_credit) * l.quantity),
+    };
+  });
+  return {
+    id: r.id,
+    number: r.number,
+    supplier: supplierSummary(r.supplier_id),
+    reason: r.reason,
+    note: r.note,
+    returned_by: r.returned_by,
+    returned_at: r.returned_at,
+    lines,
+    credit: money(returnCreditCents(r)),
+  };
+}
+
+export function supplierAccountView(supplierId: string): SupplierAccount {
+  const a = supplierAccount(supplierId);
+  return {
+    supplier: supplierSummary(supplierId),
+    as_of: a.today,
+    invoiced: money(a.invoiced),
+    paid: money(a.paid),
+    credited: money(a.credited),
+    balance: money(a.balance),
+    overdue: money(a.overdue),
+    invoices: a.invoices.map((i) => {
+      const open = a.open.get(i.id) ?? 0;
+      return { ...supplierInvoiceView(i), open_amount: money(open), days_overdue: open > 0 ? Math.max(0, daysBetween(i.due_date, a.today)) : 0 };
+    }),
+    payments: a.payments.map(supplierPaymentView),
+    returns: a.returns.map(supplierReturnView),
   };
 }
 

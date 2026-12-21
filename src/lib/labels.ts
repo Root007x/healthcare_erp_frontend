@@ -20,6 +20,7 @@ import type {
   Sex,
   StaffType,
   PurchaseOrderStatus,
+  SupplierReturnReason,
 } from "@/api/types";
 
 /** Labels from guide section 7. Values are what the API sends; labels are what people read. */
@@ -388,4 +389,12 @@ export const purchaseOrderStatusLabel: Record<PurchaseOrderStatus, string> = {
   approved: "Approved",
   closed: "Closed",
   cancelled: "Cancelled",
+};
+
+export const supplierReturnReasonLabel: Record<SupplierReturnReason, string> = {
+  expired: "Expired",
+  damaged: "Damaged",
+  wrong_item: "Wrong item sent",
+  recalled: "Recalled",
+  other: "Other",
 };

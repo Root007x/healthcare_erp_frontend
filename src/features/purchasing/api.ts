@@ -3,7 +3,15 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { fetchAllPages } from "@/api/paging";
-import type { Page, PurchaseOrder, PurchaseOrderStatus, PurchaseOrderSummary, Supplier } from "@/api/types";
+import type {
+  Page,
+  PayablesReport,
+  PurchaseOrder,
+  PurchaseOrderStatus,
+  PurchaseOrderSummary,
+  Supplier,
+  SupplierAccount,
+} from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 
 /**
@@ -12,6 +20,8 @@ import { useAuth } from "@/auth/AuthProvider";
  * keys too.
  */
 export const PURCHASING_READERS = ["purchasing:order", "purchasing:approve", "pharmacy:read"];
+/** Who sees what suppliers are owed: those who record their bills, pay them, or read the books. */
+export const PAYABLES_READERS = ["purchasing:bill", "purchasing:pay", "reports:financial"];
 
 export const purchasingKeys = {
   all: ["purchasing"] as const,
@@ -20,6 +30,9 @@ export const purchasingKeys = {
   supplier: (id: string) => ["purchasing", "supplier", id] as const,
   orders: (f: OrderFilters) => ["purchasing", "orders", f] as const,
   order: (id: string) => ["purchasing", "order", id] as const,
+  account: (supplierId: string) => ["purchasing", "account", supplierId] as const,
+  supplierOrders: (supplierId: string) => ["purchasing", "supplier-orders", supplierId] as const,
+  payables: ["purchasing", "payables"] as const,
 };
 
 export interface SupplierFilters {
@@ -112,4 +125,47 @@ export interface DeliveryInput {
 export function invalidatePurchasing(qc: QueryClient, order?: PurchaseOrder) {
   if (order) qc.setQueryData(purchasingKeys.order(order.id), order);
   void qc.invalidateQueries({ queryKey: purchasingKeys.all });
+}
+
+export function useSupplier(id: string) {
+  const { canAny } = useAuth();
+  return useQuery({
+    queryKey: purchasingKeys.supplier(id),
+    queryFn: ({ signal }) => api.get<Supplier>(`/suppliers/${id}`, undefined, signal),
+    enabled: canAny(...PURCHASING_READERS),
+  });
+}
+
+export function useSupplierAccount(id: string) {
+  const { canAny } = useAuth();
+  return useQuery({
+    queryKey: purchasingKeys.account(id),
+    queryFn: ({ signal }) => api.get<SupplierAccount>(`/suppliers/${id}/account`, undefined, signal),
+    enabled: canAny(...PAYABLES_READERS),
+  });
+}
+
+/**
+ * Every order to the supplier that goods arrived on, read whole: the deliveries an invoice
+ * can name and the arrivals a return can send back. There is no list of deliveries, so
+ * this is the orders list and then each order (approved or closed ones only).
+ */
+export function useSupplierDeliveries(supplierId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: purchasingKeys.supplierOrders(supplierId),
+    queryFn: async ({ signal }) => {
+      const summaries = await fetchAllPages<PurchaseOrderSummary>("/purchase-orders", { supplier_id: supplierId }, signal);
+      const received = summaries.filter((o) => o.status === "approved" || o.status === "closed");
+      const orders = await Promise.all(received.map((o) => fetchOrder(o.id, signal)));
+      return orders.filter((o) => o.deliveries.length > 0);
+    },
+    enabled,
+  });
+}
+
+export function usePayables() {
+  return useQuery({
+    queryKey: purchasingKeys.payables,
+    queryFn: ({ signal }) => api.get<PayablesReport>("/reports/payables", undefined, signal),
+  });
 }

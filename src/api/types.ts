@@ -1123,6 +1123,125 @@ export interface PurchaseOrder extends PurchaseOrderSummary {
   deliveries: Delivery[];
 }
 
+/* ---------- Supplier accounts (guide 3.10) ---------- */
+
+/** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */
+export interface InvoicedDelivery {
+  id: Uuid;
+  number: string;
+  challan_number: string;
+  received_at: Instant;
+  value: Money | null;
+}
+
+/** A supplier's bill as it arrived (`SINV-000001`). Cancelled with a reason, never changed. */
+export interface SupplierInvoice {
+  id: Uuid;
+  number: string;
+  supplier: SupplierSummary;
+  /** The supplier's own number: one live invoice per number, ignoring case. */
+  invoice_number: string;
+  invoice_date: string;
+  /** The invoice date when none was given. */
+  due_date: string;
+  amount: Money;
+  note: string | null;
+  deliveries: InvoicedDelivery[];
+  /** What the named deliveries cost; may differ from `amount` (highlight it). */
+  deliveries_value: Money | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
+/** An invoice on the account: what is still open (credits go to the oldest due date first). */
+export interface AccountInvoice extends SupplierInvoice {
+  open_amount: Money;
+  days_overdue: number;
+}
+
+/** A payment to a supplier (`SPAY-000001`). A wrong one is reversed, never changed. */
+export interface SupplierPayment {
+  id: Uuid;
+  number: string;
+  supplier: SupplierSummary;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string | null;
+  note: string | null;
+  cash_shift_id: Uuid | null;
+  paid_by: PersonRef;
+  paid_at: Instant;
+  reversal: { reason: string; reversed_by: PersonRef; reversed_at: Instant; cash_shift_id: Uuid | null } | null;
+}
+
+export type SupplierReturnReason = "expired" | "damaged" | "wrong_item" | "recalled" | "other";
+
+export interface SupplierReturnLine {
+  delivery_line_id: Uuid;
+  delivery_number: string;
+  medicine: MedicineRef;
+  batch_id: Uuid;
+  batch_number: string;
+  expiry_date: string;
+  quantity: number;
+  unit_credit: Money;
+  credit: Money;
+}
+
+/** Stock sent back for credit (`SRET-000001`). */
+export interface SupplierReturn {
+  id: Uuid;
+  number: string;
+  supplier: SupplierSummary;
+  reason: SupplierReturnReason;
+  note: string | null;
+  returned_by: PersonRef;
+  returned_at: Instant;
+  lines: SupplierReturnLine[];
+  credit: Money;
+}
+
+/** `GET /suppliers/{id}/account`: `balance` negative when the supplier owes the hospital. */
+export interface SupplierAccount {
+  supplier: SupplierSummary;
+  as_of: string;
+  invoiced: Money;
+  paid: Money;
+  credited: Money;
+  balance: Money;
+  overdue: Money;
+  invoices: AccountInvoice[];
+  payments: SupplierPayment[];
+  returns: SupplierReturn[];
+}
+
+export interface PayablesFigures {
+  balance: Money;
+  not_due: Money;
+  overdue_1_30: Money;
+  overdue_31_60: Money;
+  overdue_61_90: Money;
+  overdue_over_90: Money;
+}
+
+export interface SupplierPayablesRow extends PayablesFigures {
+  supplier_id: Uuid;
+  name: string;
+  phone: string | null;
+  open_invoices: number;
+  oldest_due_date: string | null;
+}
+
+/** `GET /reports/payables`: every supplier with a balance, largest first. Not paged. */
+export interface PayablesReport {
+  as_of: string;
+  timezone: string;
+  currency: string;
+  rows: SupplierPayablesRow[];
+  totals: PayablesFigures & { suppliers: number; open_invoices: number };
+}
+
 /* ---------- Reports, dashboard, audit ---------- */
 
 export interface Dashboard {

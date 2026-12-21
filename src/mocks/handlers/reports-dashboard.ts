@@ -1,6 +1,7 @@
 /** Reports (JSON or CSV) and today's dashboard (guide 3.11). */
 import { HttpResponse } from "msw";
 import type {
+  PayablesReport,
   AppointmentStatus,
   AppointmentsReport,
   Dashboard,
@@ -15,7 +16,7 @@ import type {
   RevenueDay,
   RevenueReport,
 } from "@/api/types";
-import { byId, CURRENCY, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
+import { byId, CURRENCY, payablesRows, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { addDays, dayOf, daysBetween, HOSPITAL_TZ, today } from "../lib/time";
@@ -288,6 +289,28 @@ export const reportHandlers = [
   ),
 
   /* -------------------------------------------------------------- dues */
+  route("get", "/reports/payables", (ctx: Ctx) => {
+    ctx.requireAny("purchasing:bill", "purchasing:pay", "reports:financial");
+    const asOf = today();
+    const rows = payablesRows(asOf);
+    const columns = [
+      "supplier_id", "name", "phone", "open_invoices", "oldest_due_date", "balance",
+      "not_due", "overdue_1_30", "overdue_31_60", "overdue_61_90", "overdue_over_90",
+    ] as const;
+    if (wantsCsv(ctx)) return csvResponse("payables", asOf, asOf, rows, columns, ["name", "phone"], `payables_${asOf}.csv`);
+    const report: PayablesReport = {
+      as_of: asOf,
+      timezone: HOSPITAL_TZ,
+      currency: CURRENCY,
+      rows,
+      totals: {
+        ...sumFigures(rows, ["open_invoices"], ["balance", "not_due", "overdue_1_30", "overdue_31_60", "overdue_61_90", "overdue_over_90"]),
+        suppliers: rows.length,
+      },
+    };
+    return report;
+  }),
+
   route("get", "/reports/dues", (ctx: Ctx) => {
     ctx.requireAny("billing:read", "reports:financial");
     const minDays = queryInt(ctx.query, "min_days", 0, 0, 3650);

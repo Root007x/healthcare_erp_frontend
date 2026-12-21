@@ -17,10 +17,10 @@ export const cashShiftKeys = {
   list: (f: object) => ["cash-shifts", "list", f] as const,
 };
 
-/** Who works a drawer: taking or giving back cash (`cash_shifts:manage` alone has none). */
+/** Who works a drawer: taking or giving back cash, or paying suppliers (`cash_shifts:manage` alone has none). */
 export function useHandlesCash() {
   const { canAny } = useAuth();
-  return canAny("billing:collect", "billing:refund");
+  return canAny("billing:collect", "billing:refund", "purchasing:pay");
 }
 
 /** The user's open shift, or null when there is none (`404 You have no open cash shift`). */

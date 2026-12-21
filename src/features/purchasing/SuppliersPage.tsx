@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,7 +61,8 @@ function Suppliers() {
   const search = useDebounced(text.trim(), 300);
   const includeInactive = inactiveParam === "1";
   const { data, error, isPending, isFetching, refetch } = useSuppliers({ search, includeInactive, offset, limit: LIMIT });
-  const [editing, setEditing] = useState<Supplier | "new" | null>(null);
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
   const canEdit = can("purchasing:order");
 
   return (
@@ -70,7 +72,7 @@ function Suppliers() {
         description="Who the pharmacy buys medicines from. Suppliers are deactivated, never deleted."
         actions={
           canEdit && (
-            <Button variant="primary" icon={<AddRounded sx={{ fontSize: 16 }} />} onClick={() => setEditing("new")}>
+            <Button variant="primary" icon={<AddRounded sx={{ fontSize: 16 }} />} onClick={() => setAdding(true)}>
               Add supplier
             </Button>
           )
@@ -116,7 +118,7 @@ function Suppliers() {
             </THead>
             <TBody>
               {data.items.map((s) => (
-                <TR key={s.id} muted={!s.is_active} onClick={canEdit ? () => setEditing(s) : undefined}>
+                <TR key={s.id} muted={!s.is_active} onClick={() => router.push(`/pharmacy/suppliers/${s.id}`)}>
                   <TD>
                     <Box component="span" sx={{ fontWeight: 500 }}>
                       {s.name}
@@ -138,7 +140,7 @@ function Suppliers() {
         </Box>
       )}
 
-      {editing && <SupplierDialog supplier={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {adding && <SupplierDialog onClose={() => setAdding(false)} />}
     </>
   );
 }
@@ -170,7 +172,7 @@ type In = z.input<typeof schema>;
 type Out = z.output<typeof schema>;
 const FIELDS = ["name", "contact_person", "phone", "email", "address"] as const;
 
-function SupplierDialog({ supplier, onClose }: { supplier?: Supplier; onClose: () => void }) {
+export function SupplierDialog({ supplier, onClose }: { supplier?: Supplier; onClose: () => void }) {
   const qc = useQueryClient();
   const [top, setTop] = useState<unknown>(null);
   const [toggling, setToggling] = useState(false);

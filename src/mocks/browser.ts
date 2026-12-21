@@ -41,6 +41,10 @@
  *   dearer cost, one waiting for approval, one sent back, one draft); the manager approved
  *   them, so the admin can approve the waiting one and the manager can't receive deliveries.
  *   "Old Distributors" is an inactive supplier.
+ *   Supplier accounts: the accountant recorded the bills and the admin paid them, so the
+ *   accountant can't pay Demo Labs (part paid, overdue, one bounced transfer reversed, one
+ *   damaged return). Sample Pharma billed 100.00 more than its delivery cost; Example
+ *   Healthcare has an older bill 50 days overdue.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */
