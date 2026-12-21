@@ -16,6 +16,7 @@ import type {
   Department,
   HistoryCategory,
   HistoryVersion,
+  CreditNote,
   Instant,
   InvoiceLine,
   Invoice,
@@ -164,6 +165,30 @@ export type PaymentRow = Omit<Payment, "refunded" | "refundable" | "refunds">;
 export interface RefundRow extends Refund {
   id: Uuid;
   payment_id: Uuid;
+  /** Set when a credit note gave this money back. */
+  credit_note_id?: Uuid | null;
+}
+
+/** Calculated: refunds (from RefundRow.credit_note_id). */
+export interface CreditNoteRow extends Omit<CreditNote, "refunds"> {
+  patient_id: Uuid;
+}
+
+/** Totals are calculated from payments and refunds with this `cash_shift_id`. */
+export interface CashShiftRow {
+  id: Uuid;
+  number: string;
+  cashier: PersonRef;
+  opening_float: Money;
+  opened_at: Instant;
+  closing: {
+    counted: Money;
+    expected: Money;
+    difference: Money;
+    reason: string | null;
+    closed_by: PersonRef;
+    closed_at: Instant;
+  } | null;
 }
 
 export type MedicineRow = Medicine;
@@ -245,6 +270,8 @@ export interface Store {
   invoices: InvoiceRow[];
   payments: PaymentRow[];
   refunds: RefundRow[];
+  creditNotes: CreditNoteRow[];
+  cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
   movements: MovementRow[];
@@ -256,6 +283,8 @@ export interface Store {
     invoice: number;
     receipt: number;
     refund: number;
+    creditNote: number;
+    shift: number;
   };
 }
 
@@ -280,12 +309,14 @@ export function emptyStore(): Store {
     invoices: [],
     payments: [],
     refunds: [],
+    creditNotes: [],
+    cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, shift: 0 },
   };
 }
 

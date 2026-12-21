@@ -2,8 +2,12 @@
 
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { invalidateCashShifts } from "@/api/cashShifts";
 import type {
   Appointment,
+  CreditKind,
+  CreditNoteListed,
+  DuesReport,
   Invoice,
   InvoiceLine,
   Page,
@@ -26,6 +30,20 @@ export interface InvoiceFilters {
   limit?: number;
 }
 
+export interface CreditNoteFilters {
+  kind?: CreditKind | "";
+  issued_from?: string;
+  issued_to?: string;
+  include_cancelled?: boolean;
+  offset?: number;
+  limit?: number;
+}
+
+export interface DuesFilters {
+  min_days?: number;
+  sort?: "amount" | "oldest";
+}
+
 export interface ServiceFilters {
   search?: string;
   category?: ServiceCategory | "";
@@ -41,6 +59,9 @@ export const billingKeys = {
   invoiceList: (f: InvoiceFilters) => ["invoices", "list", f] as const,
   invoice: (id: string) => ["invoices", "detail", id] as const,
   paymentsAll: ["payments"] as const,
+  creditNotesAll: ["credit-notes"] as const,
+  creditNoteList: (f: CreditNoteFilters) => ["credit-notes", "list", f] as const,
+  dues: (f: DuesFilters) => ["reports", "dues", f] as const,
   payment: (id: string) => ["payments", "detail", id] as const,
   balancesAll: ["billing", "balance"] as const,
   balance: (patientId: string) => ["billing", "balance", patientId] as const,
@@ -53,7 +74,7 @@ export const billingKeys = {
 
 /**
  * Everything a money write can change (guide 9.2): the invoice, its payments, the
- * patient's balance, invoice lists and the dashboard's figures.
+ * patient's balance, invoice lists, the cashier's drawer and the dashboard's figures.
  */
 export function invalidateAfterMoney(qc: QueryClient, invoiceId?: string) {
   if (invoiceId) void qc.invalidateQueries({ queryKey: billingKeys.invoice(invoiceId) });
@@ -62,6 +83,8 @@ export function invalidateAfterMoney(qc: QueryClient, invoiceId?: string) {
   void qc.invalidateQueries({ queryKey: billingKeys.balancesAll });
   void qc.invalidateQueries({ queryKey: ["dashboard"] });
   void qc.invalidateQueries({ queryKey: ["reports"] });
+  void qc.invalidateQueries({ queryKey: billingKeys.creditNotesAll });
+  invalidateCashShifts(qc);
 }
 
 /* ---------------------------------------------------------------- queries */
@@ -130,6 +153,41 @@ export function useServices(filters: ServiceFilters, opts: { enabled?: boolean }
         signal,
       ),
     enabled: can("services:read") && (opts.enabled ?? true),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Everyone's credit notes, newest first, for a manager to look over (guide 3.9). */
+export function useCreditNotes(filters: CreditNoteFilters, opts: { enabled?: boolean } = {}) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: billingKeys.creditNoteList(filters),
+    queryFn: ({ signal }) =>
+      api.get<Page<CreditNoteListed>>(
+        "/credit-notes",
+        {
+          kind: filters.kind || undefined,
+          issued_from: filters.issued_from,
+          issued_to: filters.issued_to,
+          include_cancelled: filters.include_cancelled || undefined,
+          offset: filters.offset ?? 0,
+          limit: filters.limit ?? 50,
+        },
+        signal,
+      ),
+    enabled: can("billing:read") && (opts.enabled ?? true),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Everything patients owe as of today (guide 3.11): no period, not paged. */
+export function useDues(filters: DuesFilters) {
+  const { canAny } = useAuth();
+  return useQuery({
+    queryKey: billingKeys.dues(filters),
+    queryFn: ({ signal }) =>
+      api.get<DuesReport>("/reports/dues", { min_days: filters.min_days || undefined, sort: filters.sort }, signal),
+    enabled: canAny("billing:read", "reports:financial"),
     placeholderData: (prev) => prev,
   });
 }

@@ -14,6 +14,7 @@ import {
   PatientIdentity,
   Section,
 } from "@/components/ui";
+import { MyShiftBar } from "@/features/cash-shifts/MyShift";
 import { useHospitalToday, useOffset, useSearchParamState } from "@/lib/hooks";
 import { useBillingPatient, useInvoices } from "./api";
 import { BalanceSummary } from "./BalanceSummary";
@@ -41,6 +42,8 @@ function Desk() {
         title="Billing desk"
         description="Find the patient, see what they owe, take payment or issue a new invoice."
       />
+
+      <MyShiftBar />
 
       <Section title={patientId ? undefined : "Find a patient"} sx={{ mb: 3 }}>
         {patientId ? (

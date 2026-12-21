@@ -47,7 +47,7 @@ import { options, serviceCategoryLabel } from "@/lib/labels";
 import { normaliseAmount } from "@/lib/money";
 import { billingKeys, useServices } from "./api";
 import Box from "@mui/material/Box";
-import { moneyField } from "./moneyFields";
+import { moneyField } from "@/lib/moneyFields";
 import AddRounded from "@mui/icons-material/AddRounded";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 

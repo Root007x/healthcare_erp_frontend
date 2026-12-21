@@ -727,6 +727,112 @@ export interface OpenInvoice {
   issued_at: Instant;
 }
 
+/** What `POST /invoices/{id}/credit-notes` returns (backend `CreditNoteReceipt`). */
+export interface CreditNoteReceipt extends ReceiptInvoiceFigures {
+  balance_after: Money;
+  currency: string;
+  credit_note: CreditNote;
+}
+
+/** A credit note in `GET /credit-notes` (backend `CreditNoteListed`). */
+export interface CreditNoteListed extends CreditNote {
+  invoice_number: string;
+  patient: PatientSummary;
+}
+
+/* ---------- Cash shifts (guide 3.9) ---------- */
+
+/** One cashier's drawer, from the float counted at the start to the count at the end. */
+export interface CashShift {
+  id: Uuid;
+  /** `SHIFT-000001`. */
+  number: string;
+  cashier: PersonRef;
+  opening_float: Money;
+  opened_at: Instant;
+  is_open: boolean;
+  cash_in: Money;
+  cash_out: Money;
+  /** What the drawer should hold: opening float + cash in - cash out. */
+  expected: Money;
+  counted: Money | null;
+  /** counted - expected; negative when short. */
+  difference: Money | null;
+  reason: string | null;
+  closed_by: PersonRef | null;
+  closed_at: Instant | null;
+}
+
+/** One cash payment or cash refund of a shift. */
+export interface ShiftCashLine {
+  number: string;
+  invoice_number: string;
+  amount: Money;
+  at: Instant;
+}
+
+export interface ShiftDepositLine {
+  number: string;
+  admission_number: string;
+  amount: Money;
+  at: Instant;
+}
+
+export interface ShiftPayoutLine {
+  number: string;
+  doctor_name: string;
+  amount: Money;
+  at: Instant;
+}
+
+export interface ShiftSupplierLine {
+  number: string;
+  supplier_name: string;
+  amount: Money;
+  at: Instant;
+}
+
+/** `GET /cash-shifts/{id}`: the shift with every cash movement, for a close-out sheet. */
+export interface CashShiftDetail extends CashShift {
+  payments: ShiftCashLine[];
+  refunds: ShiftCashLine[];
+  deposits: ShiftDepositLine[];
+  deposit_refunds: ShiftDepositLine[];
+  doctor_payouts: ShiftPayoutLine[];
+  supplier_payments: ShiftSupplierLine[];
+  supplier_reversals: ShiftSupplierLine[];
+}
+
+/* ---------- Dues (guide 3.11) ---------- */
+
+interface DuesAges {
+  outstanding: Money;
+  /** 0 to 30 days. */
+  current: Money;
+  days_31_60: Money;
+  days_61_90: Money;
+  over_90: Money;
+}
+
+export interface PatientDuesRow extends DuesAges {
+  patient_id: Uuid;
+  patient_number: string;
+  full_name: string;
+  phone: string | null;
+  oldest_invoice_date: string;
+  days_outstanding: number;
+  open_invoices: number;
+}
+
+/** Everything patients owe as of `as_of` (no period). */
+export interface DuesReport {
+  as_of: string;
+  timezone: string;
+  currency: string;
+  rows: PatientDuesRow[];
+  totals: DuesAges & { open_invoices: number; patients: number };
+}
+
 /* ---------- Pharmacy ---------- */
 
 export type MedicineForm =

@@ -5,6 +5,8 @@ import type {
   AppointmentsReport,
   Dashboard,
   DoctorAppointments,
+  DuesReport,
+  PatientDuesRow,
   MedicineActivity,
   Money,
   PatientsDay,
@@ -13,11 +15,11 @@ import type {
   RevenueDay,
   RevenueReport,
 } from "@/api/types";
-import { byId, CURRENCY, EXPIRY_WARNING_DAYS, isExpired, reportPeriod, stockOf } from "../domain";
+import { byId, CURRENCY, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
-import { addDays, dayOf, HOSPITAL_TZ, today } from "../lib/time";
-import { queryDay, ValidationFailed } from "../lib/validate";
+import { addDays, dayOf, daysBetween, HOSPITAL_TZ, today } from "../lib/time";
+import { queryDay, queryInt, ValidationFailed } from "../lib/validate";
 import { db } from "../store";
 
 function wantsCsv(ctx: Ctx): boolean {
@@ -50,10 +52,10 @@ function csvResponse<T extends object>(
   rows: readonly T[],
   columns: readonly (keyof T & string)[],
   textColumns: readonly (keyof T & string)[] = [],
+  filename = `${name}_${from}_${to}.csv`,
 ) {
   const text = new Set<string>(textColumns);
   const lines = [columns.join(","), ...rows.map((r) => columns.map((c) => csvCell(r[c], text.has(c))).join(","))];
-  const filename = `${name}_${from}_${to}.csv`;
   return new HttpResponse(`\ufeff${lines.join("\r\n")}\r\n`, {
     status: 200,
     headers: {
@@ -100,8 +102,8 @@ const REVENUE_AMOUNTS = [
 ] as const;
 
 /**
- * Revenue figures the mock doesn't record yet (medicine returns, payers, write-offs,
- * credit notes): zero, so the shapes match the backend's.
+ * Revenue figures the mock doesn't record yet (medicine returns, payers, write-offs):
+ * zero, so the shapes match the backend's.
  */
 const NOT_YET_RECORDED = {
   returns: 0,
@@ -112,8 +114,6 @@ const NOT_YET_RECORDED = {
   refunded_to_payers: "0.00",
   write_offs: 0,
   written_off: "0.00",
-  credit_notes: 0,
-  credited: "0.00",
 };
 const APPOINTMENT_COUNTS = ["total", "walk_ins", "completed", "cancelled", "no_show", "open"] as const;
 
@@ -131,6 +131,10 @@ export const reportHandlers = [
       const invoices = db.invoices.filter((i) => !i.void && inRange(i.issued_at));
       const payments = db.payments.filter((p) => inRange(p.received_at));
       const refunds = db.refunds.filter((r) => inRange(r.refunded_at));
+      // Not cancelled, on invoices that aren't void (backend `_credits`).
+      const credits = db.creditNotes.filter(
+        (n) => !n.cancellation && inRange(n.issued_at) && !byId(db.invoices, n.invoice_id)?.void,
+      );
 
       const rows: RevenueDay[] = days.map((day) => {
         const inv = invoices.filter((i) => dayOf(i.issued_at) === day);
@@ -138,6 +142,7 @@ export const reportHandlers = [
         const ref = refunds.filter((r) => dayOf(r.refunded_at) === day);
         const collected = pay.reduce((s, p) => s + cents(p.amount), 0);
         const refunded = ref.reduce((s, r) => s + cents(r.amount), 0);
+        const cn = credits.filter((n) => dayOf(n.issued_at) === day);
         return {
           day,
           invoices: inv.length,
@@ -149,6 +154,8 @@ export const reportHandlers = [
           refunded: money(refunded),
           net_collected: money(collected - refunded),
           ...NOT_YET_RECORDED,
+          credit_notes: cn.length,
+          credited: money(cn.reduce((s, n) => s + cents(n.amount), 0)),
         };
       });
       const columns = [
@@ -279,6 +286,71 @@ export const reportHandlers = [
     { perms: ["reports:operational"] },
   ),
 
+  /* -------------------------------------------------------------- dues */
+  route("get", "/reports/dues", (ctx: Ctx) => {
+    ctx.requireAny("billing:read", "reports:financial");
+    const minDays = queryInt(ctx.query, "min_days", 0, 0, 3650);
+    const sort = ctx.query.get("sort") ?? "amount";
+    if (sort !== "amount" && sort !== "oldest") {
+      throw new ValidationFailed([
+        { type: "literal_error", loc: ["query", "sort"], msg: "Input should be 'amount' or 'oldest'", input: sort, ctx: { expected: "'amount' or 'oldest'" } },
+      ]);
+    }
+    const asOf = today();
+    const byPatient = new Map<string, { day: string; balance: number }[]>();
+    for (const inv of db.invoices) {
+      if (inv.void) continue;
+      const balance = invoiceFigures(inv).balance;
+      if (balance <= 0) continue;
+      byPatient.set(inv.patient_id, [...(byPatient.get(inv.patient_id) ?? []), { day: dayOf(inv.issued_at), balance }]);
+    }
+    const rows: PatientDuesRow[] = [];
+    for (const [patientId, open] of byPatient) {
+      const p = byId(db.patients, patientId);
+      if (!p) continue;
+      const oldest = open.reduce((m, o) => (o.day < m ? o.day : m), open[0].day);
+      if (daysBetween(oldest, asOf) < minDays) continue;
+      const aged = (low: number, high = Infinity) =>
+        money(open.filter((o) => daysBetween(o.day, asOf) >= low && daysBetween(o.day, asOf) <= high).reduce((s, o) => s + o.balance, 0));
+      rows.push({
+        patient_id: p.id,
+        patient_number: p.patient_number,
+        full_name: p.full_name,
+        phone: p.phone,
+        oldest_invoice_date: oldest,
+        days_outstanding: daysBetween(oldest, asOf),
+        open_invoices: open.length,
+        outstanding: money(open.reduce((s, o) => s + o.balance, 0)),
+        current: aged(0, 30),
+        days_31_60: aged(31, 60),
+        days_61_90: aged(61, 90),
+        over_90: aged(91),
+      });
+    }
+    const byAmount = (a: PatientDuesRow, b: PatientDuesRow) => cents(b.outstanding) - cents(a.outstanding);
+    const byOldest = (a: PatientDuesRow, b: PatientDuesRow) => a.oldest_invoice_date.localeCompare(b.oldest_invoice_date);
+    rows.sort((a, b) =>
+      (sort === "oldest" ? byOldest(a, b) || byAmount(a, b) : byAmount(a, b) || byOldest(a, b)) ||
+      a.patient_number.localeCompare(b.patient_number),
+    );
+    const columns = [
+      "patient_id", "patient_number", "full_name", "phone", "oldest_invoice_date", "days_outstanding",
+      "open_invoices", "outstanding", "current", "days_31_60", "days_61_90", "over_90",
+    ] as const;
+    if (wantsCsv(ctx)) return csvResponse("dues", asOf, asOf, rows, columns, ["patient_number", "full_name", "phone"], `dues_${asOf}.csv`);
+    const report: DuesReport = {
+      as_of: asOf,
+      timezone: HOSPITAL_TZ,
+      currency: CURRENCY,
+      rows,
+      totals: {
+        ...sumFigures(rows, ["open_invoices"], ["outstanding", "current", "days_31_60", "days_61_90", "over_90"]),
+        patients: rows.length,
+      },
+    };
+    return report;
+  }),
+
   /* ---------------------------------------------------------- pharmacy */
   route("get", "/reports/pharmacy", (ctx: Ctx) => {
     ctx.requireAny("reports:operational", "pharmacy:manage");
@@ -363,6 +435,9 @@ export const reportHandlers = [
         const refunds = db.refunds.filter((r) => dayOf(r.refunded_at) === t);
         const collected = payments.reduce((s, p) => s + cents(p.amount), 0);
         const refunded = refunds.reduce((s, r) => s + cents(r.amount), 0);
+        const credits = db.creditNotes.filter(
+          (n) => !n.cancellation && dayOf(n.issued_at) === t && !byId(db.invoices, n.invoice_id)?.void,
+        );
         moneyFigures = {
           invoices: invoices.length,
           invoiced: money(invoices.reduce((s, i) => s + cents(i.total), 0)),
@@ -373,6 +448,8 @@ export const reportHandlers = [
           refunded: money(refunded),
           net_collected: money(collected - refunded),
           ...NOT_YET_RECORDED,
+          credit_notes: credits.length,
+          credited: money(credits.reduce((s, n) => s + cents(n.amount), 0)),
         };
       }
 

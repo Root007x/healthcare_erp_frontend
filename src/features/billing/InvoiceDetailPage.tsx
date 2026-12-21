@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, isApiError } from "@/api/client";
-import type { Invoice, Payment } from "@/api/types";
+import type { CreditNote, Invoice, Payment } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -36,6 +36,7 @@ import { invoiceStatusLabel, paymentMethodLabel } from "@/lib/labels";
 import { formatDateTime } from "@/lib/time";
 import { toCents } from "@/lib/money";
 import { invalidateAfterMoney, isPharmacyInvoice, useInvoice } from "./api";
+import { CancelCreditNoteDialog, CreditNoteDialog, CreditNotesTable, handledBill, lowerReason } from "./creditNotes";
 import { PrintRow, PrintSheet, printNow } from "./print";
 import { personName } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
@@ -45,6 +46,7 @@ import BlockRounded from "@mui/icons-material/BlockRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
 import PrintRounded from "@mui/icons-material/PrintRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
+import RemoveCircleOutlineRounded from "@mui/icons-material/RemoveCircleOutlineRounded";
 
 export function InvoiceDetailPage() {
   return (
@@ -56,9 +58,11 @@ export function InvoiceDetailPage() {
 
 function InvoiceDetail() {
   const { invoiceId } = useParams<{ invoiceId: string }>();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const qc = useQueryClient();
   const { data: inv, error, refetch } = useInvoice(invoiceId);
+  const [lowering, setLowering] = useState(false);
+  const [cancelling, setCancelling] = useState<CreditNote | null>(null);
   const [paying, setPaying] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [refunding, setRefunding] = useState<Payment | null>(null);
@@ -135,6 +139,16 @@ function InvoiceDetail() {
               <Button icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={printNow}>
                 Print invoice
               </Button>
+              {/* Guide 3.9: never on a bill you issued, took a payment on or claimed. */}
+              {can("billing:discount") && !handledBill(inv, user?.id) && (
+                <Button
+                  icon={<RemoveCircleOutlineRounded sx={{ fontSize: 16 }} />}
+                  disabledReason={lowerReason(inv)}
+                  onClick={() => setLowering(true)}
+                >
+                  Lower the bill
+                </Button>
+              )}
               {can("billing:refund") && (
                 <Button
                   variant="quiet-danger"
@@ -201,6 +215,12 @@ function InvoiceDetail() {
         <Section title="Payments" sx={{ mt: 2.5 }}>
           <PaymentsTable inv={inv} onRefund={can("billing:refund") ? setRefunding : undefined} />
         </Section>
+
+        {inv.credit_notes.length > 0 && (
+          <Section title="Credit notes" sx={{ mt: 2.5 }}>
+            <CreditNotesTable inv={inv} onCancel={can("billing:discount") ? setCancelling : undefined} />
+          </Section>
+        )}
       </Box>
 
       <PrintSheet>
@@ -208,6 +228,9 @@ function InvoiceDetail() {
       </PrintSheet>
 
       <TakePaymentDialog invoiceId={paying ? inv.id : null} onClose={() => setPaying(false)} />
+
+      <CreditNoteDialog invoice={lowering ? inv : null} onClose={() => setLowering(false)} />
+      <CancelCreditNoteDialog note={cancelling} currency={inv.currency} onClose={() => setCancelling(null)} />
 
       {refunding && (
         <RefundDialog

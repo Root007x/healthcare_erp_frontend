@@ -7,6 +7,7 @@ import { appointmentHandlers } from "./appointments-queue";
 import { auditHandlers } from "./audit";
 import { authHandlers } from "./auth";
 import { billingHandlers } from "./billing";
+import { cashShiftHandlers } from "./cash-shifts";
 import { clinicalHandlers } from "./clinical";
 import { patientHandlers } from "./patients";
 import { pharmacyHandlers } from "./pharmacy";
@@ -28,6 +29,7 @@ export const handlers = [
   ...clinicalHandlers,
   ...prescriptionHandlers,
   ...billingHandlers,
+  ...cashShiftHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,

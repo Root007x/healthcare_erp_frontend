@@ -12,6 +12,7 @@ import type {
   AppointmentKind,
   ConsultationContent,
   ConsultationVersion,
+  CreditKind,
   HistoryVersion,
   PaymentMethod,
   PersonRef,
@@ -24,6 +25,7 @@ import {
   byId,
   createInvoice,
   dispense,
+  invoiceFigures,
   leaveOn,
   nextNumber,
   nextQueueNumber,
@@ -56,16 +58,18 @@ import {
   type HistoryFixture,
   type VisitTemplate,
 } from "./fixtures";
-import { cents } from "./lib/money";
+import { cents, money } from "./lib/money";
 import { seededRandom } from "./lib/random";
-import { addDays, at, iso, today, weekdayOf } from "./lib/time";
+import { addDays, at, dayOf, daysBetween, iso, today, weekdayOf } from "./lib/time";
 import {
   db,
   emptyStore,
   replaceStore,
   type AppointmentRow,
   type BatchRow,
+  type CashShiftRow,
   type ConsultationRow,
+  type CreditNoteRow,
   type InvoiceRow,
   type PatientRow,
   type PrescriptionRow,
@@ -1160,6 +1164,106 @@ export function seed() {
   db.patients.push(dup);
   log(dupAt, FRONT, "patient.created", "patient", dup.id, dup.id, { patient_number: dup.patient_number });
   log(dupAt + 24 * HOUR, ADMIN, "patient.merged", "patient", dup.id, kept.id, { into: kept.patient_number });
+
+  /* ------------------------------------------------- cash shifts */
+
+  // Guide 3.9: every cash payment and cash refund sits in its taker's shift for the day.
+  // Past days' shifts are closed (one came up short); today's are still open.
+  const shiftFor = new Map<string, CashShiftRow>();
+  const cashMoves = [
+    ...db.payments.filter((p) => p.method === "cash").map((p) => ({ row: p as { cash_shift_id: Uuid | null }, by: p.received_by, at: p.received_at, cents: cents(p.amount) })),
+    ...db.refunds.filter((r) => r.method === "cash").map((r) => ({ row: r as { cash_shift_id: Uuid | null }, by: r.refunded_by, at: r.refunded_at, cents: -cents(r.amount) })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  for (const m of cashMoves) {
+    const day = dayOf(m.at);
+    const key = `${m.by.id}|${day}`;
+    let shift = shiftFor.get(key);
+    if (!shift) {
+      const opened = Math.max(at(day, "08:00"), Date.parse(m.at) - rng.int(10, 40) * MIN);
+      shift = {
+        id: rng.uuid(),
+        number: "",
+        cashier: m.by,
+        opening_float: m.by.id === FRONT.id ? "2000.00" : "500.00",
+        opened_at: iso(opened),
+        closing: null,
+      };
+      shiftFor.set(key, shift);
+      db.cashShifts.push(shift);
+    }
+    m.row.cash_shift_id = shift.id;
+  }
+  db.cashShifts.sort((a, b) => a.opened_at.localeCompare(b.opened_at));
+  // A drawer never goes below zero: the float covers the shift's lowest point.
+  for (const shift of db.cashShifts) {
+    let held = cents(shift.opening_float);
+    let lowest = held;
+    for (const m of cashMoves) {
+      if (m.row.cash_shift_id !== shift.id) continue;
+      held += m.cents;
+      lowest = Math.min(lowest, held);
+    }
+    if (lowest < 0) shift.opening_float = money(cents(shift.opening_float) + Math.ceil(-lowest / 10000) * 10000);
+  }
+  let shortOnce = false;
+  for (const shift of db.cashShifts) {
+    shift.number = nextNumber("shift");
+    const day = dayOf(shift.opened_at);
+    if (day === T) continue;
+    const moves = cashMoves.filter((m) => m.row.cash_shift_id === shift.id);
+    const expected = cents(shift.opening_float) + moves.reduce((sum, m) => sum + m.cents, 0);
+    const short: boolean = !shortOnce && daysBetween(day, T) <= 6 && rng.chance(0.5);
+    shortOnce ||= short;
+    const counted = short ? expected - 5000 : expected;
+    const closedAt = Math.min(at(day, "20:00"), Date.parse(moves[moves.length - 1].at) + rng.int(20, 90) * MIN);
+    shift.closing = {
+      counted: money(counted),
+      expected: money(expected),
+      difference: money(counted - expected),
+      reason: short ? "A 50 note is missing; checked the receipts twice" : null,
+      closed_by: shift.cashier,
+      closed_at: iso(closedAt),
+    };
+  }
+
+  /* ------------------------------------------------- credit notes */
+
+  // Lowered by the accountant on bills the front desk issued (guide 3.9: never your own).
+  const owedOn = (inv: InvoiceRow) => {
+    const f = invoiceFigures(inv);
+    return cents(inv.total) - f.credited - f.net;
+  };
+  const lowerable = db.invoices.filter(
+    (i) => !i.void && i.issued_by.id === FRONT.id && !i.items.some((l) => l.medicine_id) && !i.dispensation_id,
+  );
+  const note = (inv: InvoiceRow, kind: CreditKind, amountCents: number, reason: string, atMs: number) => {
+    const n: CreditNoteRow = {
+      id: rng.uuid(),
+      number: nextNumber("creditNote"),
+      invoice_id: inv.id,
+      invoice_item_id: null,
+      kind,
+      amount: money(amountCents),
+      reason,
+      issued_by: ACCOUNTS,
+      issued_at: iso(atMs),
+      cancellation: null,
+      patient_id: inv.patient_id,
+    };
+    db.creditNotes.push(n);
+    log(atMs, ACCOUNTS, "credit_note.issued", "credit_note", n.id, inv.patient_id, { number: n.number, invoice: inv.number, kind, amount: n.amount });
+    return n;
+  };
+  const daysOld = (inv: InvoiceRow) => daysBetween(dayOf(inv.issued_at), T);
+  const badDebt = lowerable.find((i) => daysOld(i) >= 20 && owedOn(i) > 0 && owedOn(i) === cents(i.total) - invoiceFigures(i).credited);
+  if (badDebt) note(badDebt, "written_off", owedOn(badDebt), "Patient can't pay; the manager agreed to write it off", at(addDays(T, -3), "12:30"));
+  const mistaken = lowerable.find((i) => daysOld(i) >= 3 && daysOld(i) <= 10 && owedOn(i) >= 30000);
+  if (mistaken) {
+    const n = note(mistaken, "correction", 30000, "Billed an ECG that wasn't done", at(addDays(T, -2), "11:05"));
+    n.cancellation = { reason: "The ECG was done after all; found the tracing", cancelled_by: MANAGER, cancelled_at: iso(at(addDays(T, -2), "15:40")) };
+  }
+  const goodwill = lowerable.find((i) => i !== mistaken && daysOld(i) >= 2 && daysOld(i) <= 6 && owedOn(i) >= 20000);
+  if (goodwill) note(goodwill, "discount", 10000, "Goodwill: waited over two hours past the booked time", at(addDays(T, -1), "16:10"));
 
   db.audit.sort((x, y) => x.at.localeCompare(y.at));
 }

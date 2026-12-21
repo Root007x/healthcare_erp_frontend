@@ -30,10 +30,11 @@ import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { invalidateAfterMoney, useInvoice } from "./api";
-import { METHOD_VALUES, PAYMENT_METHODS, changeDue, moneyField, positiveAmount } from "./moneyFields";
+import { METHOD_VALUES, PAYMENT_METHODS, changeDue, moneyField, positiveAmount } from "@/lib/moneyFields";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { PaymentReceiptDocument, personName, receiptData } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
+import { CashShiftNotice } from "@/features/cash-shifts/MyShift";
 import Box from "@mui/material/Box";
 import PrintRounded from "@mui/icons-material/PrintRounded";
 
@@ -331,6 +332,11 @@ function PaymentForm({
                 ))}
               </Select>
             </Field>
+            {method === "cash" && (
+              <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
+                <CashShiftNotice direction="in" />
+              </Box>
+            )}
             {method === "cash" && (
               <Field
                 label="Cash handed over"

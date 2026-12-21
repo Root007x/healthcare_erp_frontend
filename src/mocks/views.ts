@@ -6,8 +6,12 @@ import type {
   Appointment,
   AppointmentDetail,
   Batch,
+  CashShift,
+  CashShiftDetail,
   ClinicalNote,
   Consultation,
+  CreditNote,
+  CreditNoteListed,
   ConsultationDetail,
   ConsultationSummary,
   CurrentUser,
@@ -45,6 +49,7 @@ import {
   isExpired,
   paymentRefunded,
   permissionsOf,
+  shiftTotals,
   stockOf,
 } from "./domain";
 import { cents, money } from "./lib/money";
@@ -53,7 +58,9 @@ import {
   db,
   type AppointmentRow,
   type BatchRow,
+  type CashShiftRow,
   type ConsultationRow,
+  type CreditNoteRow,
   type DepartmentRow,
   type DispensationRow,
   type HistoryEntryRow,
@@ -351,11 +358,72 @@ export function invoiceView(inv: InvoiceRow): Invoice {
     balance: money(f.balance),
     status: f.status,
     claims: [],
-    credit_notes: [],
+    credit_notes: db.creditNotes
+      .filter((n) => n.invoice_id === inv.id)
+      .sort((a, b) => a.issued_at.localeCompare(b.issued_at))
+      .map(creditNoteView),
     payments: db.payments
       .filter((p) => p.invoice_id === inv.id)
       .sort((a, b) => a.received_at.localeCompare(b.received_at))
       .map(paymentView),
+  };
+}
+
+export function creditNoteView(n: CreditNoteRow): CreditNote {
+  const { patient_id: _patientId, ...rest } = n;
+  return { ...rest, refunds: db.refunds.filter((r) => r.credit_note_id === n.id).map(refundView) };
+}
+
+export function creditNoteListedView(n: CreditNoteRow): CreditNoteListed {
+  const inv = db.invoices.find((i) => i.id === n.invoice_id);
+  return { ...creditNoteView(n), invoice_number: inv?.number ?? "", patient: patientRef(n.patient_id) };
+}
+
+/* -------------------------------------------------------- cash shifts */
+
+export function cashShiftView(s: CashShiftRow): CashShift {
+  const t = shiftTotals(s.id);
+  const c = s.closing;
+  return {
+    id: s.id,
+    number: s.number,
+    cashier: s.cashier,
+    opening_float: s.opening_float,
+    opened_at: s.opened_at,
+    is_open: !c,
+    cash_in: money(t.cashIn),
+    cash_out: money(t.cashOut),
+    // Once closed, what it should have held stays as stored.
+    expected: c ? c.expected : money(cents(s.opening_float) + t.cashIn - t.cashOut),
+    counted: c?.counted ?? null,
+    difference: c?.difference ?? null,
+    reason: c?.reason ?? null,
+    closed_by: c?.closed_by ?? null,
+    closed_at: c?.closed_at ?? null,
+  };
+}
+
+export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
+  const invoiceNumber = (invoiceId: string) => db.invoices.find((i) => i.id === invoiceId)?.number ?? "";
+  const byAt = (a: { at: string }, b: { at: string }) => a.at.localeCompare(b.at);
+  return {
+    ...cashShiftView(s),
+    payments: db.payments
+      .filter((p) => p.cash_shift_id === s.id)
+      .map((p) => ({ number: p.receipt_number, invoice_number: invoiceNumber(p.invoice_id), amount: p.amount, at: p.received_at }))
+      .sort(byAt),
+    refunds: db.refunds
+      .filter((r) => r.cash_shift_id === s.id)
+      .map((r) => {
+        const p = db.payments.find((x) => x.id === r.payment_id);
+        return { number: r.number, invoice_number: p ? invoiceNumber(p.invoice_id) : "", amount: r.amount, at: r.refunded_at };
+      })
+      .sort(byAt),
+    deposits: [],
+    deposit_refunds: [],
+    doctor_payouts: [],
+    supplier_payments: [],
+    supplier_reversals: [],
   };
 }
 

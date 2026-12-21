@@ -14,13 +14,14 @@ import type {
   Uuid,
 } from "@/api/types";
 import { badRequest, conflict, notFound } from "./lib/errors";
-import { cents, money } from "./lib/money";
+import { cents, MAX_MONEY_CENTS, money } from "./lib/money";
 import { randomHex, uuid } from "./lib/random";
 import { at, addDays, dayOf, daysBetween, iso, minutesOf, today, weekdayOf } from "./lib/time";
 import {
   db,
   type AppointmentRow,
   type BatchRow,
+  type CashShiftRow,
   type DispensationRow,
   type InvoiceLineRow,
   type InvoiceRow,
@@ -105,6 +106,10 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `RCPT-${n}`;
     case "refund":
       return `RF-${n}`;
+    case "creditNote":
+      return `CN-${n}`;
+    case "shift":
+      return `SHIFT-${n}`;
   }
 }
 
@@ -271,7 +276,7 @@ export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const refunded = payments.reduce((s, p) => s + paymentRefunded(p), 0);
   const net = paid - refunded;
   const returned = 0;
-  const credited = 0;
+  const credited = creditedOn(inv.id);
   const covered = 0;
   const payer_due = 0;
   const total = cents(inv.total);
@@ -344,6 +349,7 @@ export function recordPayment(
   reference: string | null,
   by: PersonRef,
   atMs: number,
+  cashShiftId: Uuid | null = null,
 ): PaymentRow {
   const p: PaymentRow = {
     id: uuid(),
@@ -352,7 +358,7 @@ export function recordPayment(
     amount: money(amountCents),
     method,
     reference,
-    cash_shift_id: null,
+    cash_shift_id: cashShiftId,
     received_by: by,
     received_at: iso(atMs),
   };
@@ -367,6 +373,8 @@ export function recordRefund(
   reason: string,
   by: PersonRef,
   atMs: number,
+  cashShiftId: Uuid | null = null,
+  creditNoteId: Uuid | null = null,
 ): RefundRow {
   const r: RefundRow = {
     id: uuid(),
@@ -375,12 +383,71 @@ export function recordRefund(
     amount: money(amountCents),
     method,
     reason,
-    cash_shift_id: null,
+    cash_shift_id: cashShiftId,
+    credit_note_id: creditNoteId,
     refunded_by: by,
     refunded_at: iso(atMs),
   };
   db.refunds.push(r);
   return r;
+}
+
+/* ---------------------------------------------------------- credit notes */
+
+/** Taken off the invoice by credit notes that aren't cancelled, in cents. */
+export function creditedOn(invoiceId: Uuid): number {
+  return db.creditNotes
+    .filter((n) => n.invoice_id === invoiceId && !n.cancellation)
+    .reduce((s, n) => s + cents(n.amount), 0);
+}
+
+/** Credited on one line (not cancelled), in cents. */
+export function creditedOnLine(lineId: Uuid): number {
+  return db.creditNotes
+    .filter((n) => n.invoice_item_id === lineId && !n.cancellation)
+    .reduce((s, n) => s + cents(n.amount), 0);
+}
+
+/* ----------------------------------------------------------- cash shifts */
+
+export const NO_SHIFT_FOR_CASH = "Open a cash shift before taking or giving back cash";
+const DRAWER_FULL = "This drawer can't take more cash; close the shift and open a new one";
+
+/** Cash taken in and paid out in a shift, in cents (backend `ShiftTotals`). */
+export function shiftTotals(shiftId: Uuid) {
+  const cashIn = db.payments
+    .filter((p) => p.cash_shift_id === shiftId)
+    .reduce((s, p) => s + cents(p.amount), 0);
+  const cashOut = db.refunds
+    .filter((r) => r.cash_shift_id === shiftId)
+    .reduce((s, r) => s + cents(r.amount), 0);
+  return { cashIn, cashOut };
+}
+
+export function shiftExpected(shift: CashShiftRow): number {
+  const t = shiftTotals(shift.id);
+  return cents(shift.opening_float) + t.cashIn - t.cashOut;
+}
+
+export const openShiftOf = (userId: Uuid) => db.cashShifts.find((s) => s.cashier.id === userId && !s.closing);
+
+/** The actor's open shift for taking cash in (backend `drawer_for_cash`). */
+export function drawerForCash(userId: Uuid, amountCents: number): CashShiftRow {
+  const shift = openShiftOf(userId);
+  if (!shift) throw badRequest(NO_SHIFT_FOR_CASH);
+  if (shiftExpected(shift) + amountCents > MAX_MONEY_CENTS) throw badRequest(DRAWER_FULL);
+  return shift;
+}
+
+/** The actor's open shift for paying cash out; never below zero (`drawer_for_cash_out`). */
+export function drawerForCashOut(userId: Uuid, amountCents: number, purpose = "refund"): CashShiftRow {
+  const shift = openShiftOf(userId);
+  if (!shift) throw badRequest(NO_SHIFT_FOR_CASH);
+  const expected = shiftExpected(shift);
+  if (amountCents > expected) {
+    throw badRequest(`Your drawer should only hold ${money(expected)}; not enough cash for this ${purpose}`);
+  }
+  return shift;
 }
 
 /* ---------------------------------------------------------------- stock */

@@ -26,10 +26,11 @@ import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { billingKeys, invalidateAfterMoney, usePayment } from "./api";
-import { METHOD_VALUES, PAYMENT_METHODS, formMethod, moneyField, positiveAmount } from "./moneyFields";
+import { METHOD_VALUES, PAYMENT_METHODS, formMethod, moneyField, positiveAmount } from "@/lib/moneyFields";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
 import { RefundReceiptDocument } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
+import { CashShiftNotice } from "@/features/cash-shifts/MyShift";
 import Box from "@mui/material/Box";
 import PrintRounded from "@mui/icons-material/PrintRounded";
 
@@ -316,6 +317,12 @@ export function RefundDialog({
               ))}
             </Select>
           </Field>
+          {/* A payment from a stay's deposit goes back to the deposit: no cash moves. */}
+          {method === "cash" && payment.method !== "deposit" && (
+            <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
+              <CashShiftNotice direction="out" />
+            </Box>
+          )}
           <Field
             label="Reason"
             htmlFor="refund-reason"

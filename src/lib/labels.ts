@@ -2,6 +2,7 @@ import type {
   AppointmentEventType,
   AppointmentKind,
   AppointmentStatus,
+  CreditKind,
   ConsultationStatus,
   DiagnosisKind,
   EmploymentType,
@@ -143,6 +144,18 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   bank_transfer: "Bank transfer",
   other: "Other",
   deposit: "From deposit",
+};
+
+/** Credit note kinds (guide 3.9), with what each is for. */
+export const creditKindLabel: Record<CreditKind, string> = {
+  correction: "Correction",
+  discount: "Discount",
+  written_off: "Written off",
+};
+export const creditKindHint: Record<CreditKind, string> = {
+  correction: "Billed wrongly, or not done.",
+  discount: "Given after the bill was issued.",
+  written_off: "A debt the patient won't pay; at most what is still owed.",
 };
 
 export const serviceCategoryLabel: Record<ServiceCategory, string> = {

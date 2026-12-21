@@ -10,7 +10,7 @@
  *   doctor@demo.test       doctor        Dr Farhana Rahman (Medicine): the fullest queue today
  *   nurse@demo.test        nurse         Shirin Sultana (linked nurse record: nursing notes)
  *   pharmacist@demo.test   pharmacist    Habibur Rahman: stock, batches, dispensing
- *   accountant@demo.test   accountant    Selina Parvin: prices, refunds, voids, revenue report
+ *   accountant@demo.test   accountant    Selina Parvin: prices, refunds, voids, credit notes, revenue report
  *   auditor@demo.test      auditor       Nasrin Akhter: audit log only
  *
  *   Other doctors sign in as firstname.lastname@demo.test (kamrul.hasan@, nusrat.jahan@,
@@ -32,6 +32,9 @@
  * DATA
  *   Seeded relative to today in Asia/Dhaka (see seed.ts): today always has a queue with
  *   every appointment status, 30 days of history, two weeks of bookings and stock alerts.
+ *   Front desk has today's cash shift open (past ones are closed, one counted short);
+ *   the accountant has none, so a cash refund asks to open one first. Credit notes by the
+ *   accountant include a cancelled one, so they can't add one to those invoices themselves.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

@@ -1,4 +1,5 @@
 import type { SvgIconComponent } from "@mui/icons-material";
+import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
 import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRounded";
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
@@ -12,9 +13,11 @@ import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
 import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
 import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
 import MedicationRounded from "@mui/icons-material/MedicationRounded";
+import PendingActionsRounded from "@mui/icons-material/PendingActionsRounded";
 import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
+import RequestQuoteRounded from "@mui/icons-material/RequestQuoteRounded";
 import ScheduleRounded from "@mui/icons-material/ScheduleRounded";
 import SellRounded from "@mui/icons-material/SellRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
@@ -61,6 +64,9 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/billing", label: "Billing desk", icon: PointOfSaleRounded, all: ["billing:read"] },
       { href: "/billing/invoices", label: "Invoices", icon: ReceiptLongRounded, all: ["billing:read"] },
+      { href: "/billing/credit-notes", label: "Credit notes", icon: RequestQuoteRounded, all: ["billing:read"] },
+      { href: "/billing/dues", label: "Dues", icon: PendingActionsRounded, any: ["billing:read", "reports:financial"] },
+      { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },
     ],
   },

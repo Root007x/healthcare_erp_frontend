@@ -1,24 +1,36 @@
 /** Price list, invoices, payments, refunds, voids and balances (guide 3.9, 7.5). */
-import type { PatientBalance, PaymentMethod, PaymentReceipt, RefundReceipt, ServiceCategory } from "@/api/types";
+import type {
+  CreditKind,
+  CreditNoteReceipt,
+  PatientBalance,
+  PaymentMethod,
+  PaymentReceipt,
+  RefundReceipt,
+  ServiceCategory,
+} from "@/api/types";
 import {
   byId,
   createInvoice,
+  creditedOnLine,
   CURRENCY,
+  drawerForCash,
+  drawerForCashOut,
   invoiceFigures,
   mustFind,
+  nextNumber,
   paymentRefunded,
   recordPayment,
   recordRefund,
   type NewLine,
 } from "../domain";
-import { badRequest, conflict } from "../lib/errors";
+import { badRequest, conflict, forbidden } from "../lib/errors";
 import { created, page, route, type Ctx } from "../lib/http";
 import { cents, MAX_MONEY_CENTS, money } from "../lib/money";
 import { uuid } from "../lib/random";
 import { dayOf, nowIso } from "../lib/time";
 import { queryBool, queryDay, querySearch, Validator } from "../lib/validate";
-import { db, type InvoiceRow, type ServiceRow } from "../store";
-import { invoiceView, patientRef, paymentView, refundView, serviceView } from "../views";
+import { db, type CreditNoteRow, type InvoiceRow, type PaymentRow, type ServiceRow } from "../store";
+import { creditNoteListedView, creditNoteView, invoiceView, patientRef, paymentView, refundView, serviceView } from "../views";
 import { auditCtx } from "./guards";
 import { getPatient } from "./patients";
 
@@ -27,9 +39,39 @@ const METHODS: readonly PaymentMethod[] = ["cash", "card", "mobile_banking", "ba
 const SERVICE_CODE = /^[A-Z0-9][A-Z0-9-]{1,29}$/;
 const CATEGORY_ORDER = Object.fromEntries(CATEGORIES.map((c, i) => [c, i])) as Record<ServiceCategory, number>;
 
+const CREDIT_KINDS: readonly CreditKind[] = ["correction", "discount", "written_off"];
+const HANDLED_IT =
+  "You issued this invoice, took a payment on it or claimed it from an insurer, so someone else has to lower it";
+
 const getService = (id: string) => mustFind(db.services, id, "Service not found");
 const getInvoice = (id: string) => mustFind(db.invoices, id, "Invoice not found");
 const getPayment = (id: string) => mustFind(db.payments, id, "Payment not found");
+const getCreditNote = (id: string) => mustFind(db.creditNotes, id, "Credit note not found");
+
+/**
+ * Backend `plan_give_back`: what the patient paid too much, split over the invoice's
+ * payments newest first. Cash comes out of the actor's drawer only for cash payments;
+ * other payments go back the way they were paid.
+ */
+function planGiveBack(ctx: Ctx, inv: InvoiceRow, amountCents: number, method: PaymentMethod | null | undefined) {
+  if (amountCents <= 0) return { parts: [] as { p: PaymentRow; portion: number; by: PaymentMethod }[], drawer: null };
+  ctx.require("billing:refund");
+  if (!method) throw badRequest(`This credit note gives back ${money(amountCents)}; say how (refund_method)`);
+  const parts: { p: PaymentRow; portion: number; by: PaymentMethod }[] = [];
+  let left = amountCents;
+  const newestFirst = db.payments
+    .filter((p) => p.invoice_id === inv.id)
+    .sort((a, b) => b.received_at.localeCompare(a.received_at));
+  for (const p of newestFirst) {
+    if (left <= 0) break;
+    const portion = Math.min(left, cents(p.amount) - paymentRefunded(p));
+    if (portion <= 0) continue;
+    parts.push({ p, portion, by: method === "cash" && p.method !== "cash" ? p.method : method });
+    left -= portion;
+  }
+  const cash = parts.filter((x) => x.by === "cash").reduce((s, x) => s + x.portion, 0);
+  return { parts, drawer: cash > 0 ? drawerForCashOut(ctx.user.id, cash) : null };
+}
 
 /** Guide 8: 0 to 100, at most two decimals; returned as "12.50". */
 function sharePercent(v: Validator, field: string): string | null | undefined {
@@ -241,7 +283,9 @@ export const billingHandlers = [
       if (f.balance <= 0) throw badRequest("This invoice is already fully paid");
       const amountCents = cents(amount!);
       if (amountCents > f.balance) throw badRequest(`That's more than the ${money(f.balance)} still owed on this invoice`);
-      const p = recordPayment(inv, amountCents, method!, reference ?? null, ctx.actor, Date.now());
+      // Guide 3.9: cash goes into the cashier's own open shift.
+      const drawer = method === "cash" ? drawerForCash(ctx.user.id, amountCents) : null;
+      const p = recordPayment(inv, amountCents, method!, reference ?? null, ctx.actor, Date.now(), drawer?.id ?? null);
       auditCtx(ctx, { action: "payment.received", resource_type: "payment", resource_id: p.id, patient_id: inv.patient_id, details: { amount: p.amount, receipt_number: p.receipt_number, invoice: inv.number } });
       const receipt: PaymentReceipt = {
         ...receiptFigures(inv),
@@ -276,6 +320,132 @@ export const billingHandlers = [
     { perms: ["billing:refund"] },
   ),
 
+  /* ------------------------------------------------------ credit notes */
+
+  route(
+    "post",
+    "/invoices/:invoiceId/credit-notes",
+    (ctx: Ctx) => {
+      const inv = getInvoice(ctx.params.invoiceId);
+      const v = new Validator(ctx.body);
+      const kind = v.oneOf("kind", CREDIT_KINDS, { required: true });
+      const amount = v.money("amount", { positive: true });
+      const itemId = v.uuid("invoice_item_id");
+      const reason = v.str("reason", { required: true, min: 3, max: 500 });
+      const refundMethod = v.oneOf("refund_method", METHODS);
+      v.done();
+      if (inv.void) throw badRequest("This invoice is void");
+      const handled =
+        inv.issued_by.id === ctx.user.id ||
+        db.payments.some((p) => p.invoice_id === inv.id && p.received_by.id === ctx.user.id);
+      if (handled) throw forbidden(HANDLED_IT);
+      const f = invoiceFigures(inv);
+      const bill = cents(inv.total) - f.returned - f.credited - f.covered;
+      const owed = bill - f.net;
+      if (bill <= 0) throw badRequest("Nothing on this invoice is left to credit");
+      let most = bill;
+      const line = itemId ? inv.items.find((l) => l.id === itemId) : null;
+      if (itemId && !line) throw badRequest("That line isn't on this invoice");
+      if (line) {
+        const subtotal = cents(inv.subtotal);
+        const value = subtotal > 0 ? Math.round((cents(line.amount) * cents(inv.total)) / subtotal) : 0;
+        most = Math.min(most, value - creditedOnLine(line.id));
+        if (most <= 0) throw badRequest("Nothing on this line is left to credit");
+      }
+      if (kind === "written_off") {
+        most = Math.min(most, owed);
+        if (most <= 0) throw badRequest("The patient owes nothing on this invoice to write off");
+      }
+      const amountCents = amount ? cents(amount) : most;
+      if (amountCents > most) throw badRequest(`At most ${money(most)} can be credited here`);
+      const plan = planGiveBack(ctx, inv, Math.max(0, amountCents - owed), refundMethod);
+
+      const note: CreditNoteRow = {
+        id: uuid(),
+        number: nextNumber("creditNote"),
+        invoice_id: inv.id,
+        invoice_item_id: line?.id ?? null,
+        kind: kind!,
+        amount: money(amountCents),
+        reason: reason!,
+        issued_by: ctx.actor,
+        issued_at: nowIso(),
+        cancellation: null,
+        patient_id: inv.patient_id,
+      };
+      db.creditNotes.push(note);
+      for (const part of plan.parts) {
+        const cashShift = part.by === "cash" ? (plan.drawer?.id ?? null) : null;
+        recordRefund(part.p, part.portion, part.by, reason!, ctx.actor, Date.now(), cashShift, note.id);
+      }
+      auditCtx(ctx, {
+        action: "credit_note.issued",
+        resource_type: "credit_note",
+        resource_id: note.id,
+        patient_id: inv.patient_id,
+        details: { number: note.number, invoice: inv.number, kind: note.kind, amount: note.amount, alert: true },
+      });
+      const receipt: CreditNoteReceipt = {
+        ...receiptFigures(inv),
+        balance_after: money(Math.max(0, owed - amountCents)),
+        currency: CURRENCY,
+        credit_note: creditNoteView(note),
+      };
+      return created(receipt);
+    },
+    { perms: ["billing:discount"] },
+  ),
+
+  route(
+    "get",
+    "/credit-notes",
+    (ctx: Ctx) => {
+      const patientId = ctx.query.get("patient_id");
+      const kind = ctx.query.get("kind");
+      const from = queryDay(ctx.query, "issued_from");
+      const to = queryDay(ctx.query, "issued_to");
+      const withCancelled = queryBool(ctx.query, "include_cancelled");
+      const rows = db.creditNotes
+        .filter((n) => !patientId || n.patient_id === patientId)
+        .filter((n) => !kind || n.kind === kind)
+        .filter((n) => withCancelled || !n.cancellation)
+        .filter((n) => (!from || dayOf(n.issued_at) >= from) && (!to || dayOf(n.issued_at) <= to))
+        .sort((a, b) => b.issued_at.localeCompare(a.issued_at));
+      return page(ctx, rows, creditNoteListedView);
+    },
+    { perms: ["billing:read"] },
+  ),
+
+  route(
+    "get",
+    "/credit-notes/:creditNoteId",
+    (ctx: Ctx) => creditNoteListedView(getCreditNote(ctx.params.creditNoteId)),
+    { perms: ["billing:read"] },
+  ),
+
+  route(
+    "post",
+    "/credit-notes/:creditNoteId/cancellation",
+    (ctx: Ctx) => {
+      const note = getCreditNote(ctx.params.creditNoteId);
+      const v = new Validator(ctx.body);
+      const reason = v.str("reason", { required: true, min: 3, max: 500 });
+      v.done();
+      if (getInvoice(note.invoice_id).void) throw badRequest("This invoice is void");
+      if (note.cancellation) throw badRequest("This credit note is already cancelled");
+      note.cancellation = { reason: reason!, cancelled_by: ctx.actor, cancelled_at: nowIso() };
+      auditCtx(ctx, {
+        action: "credit_note.cancelled",
+        resource_type: "credit_note",
+        resource_id: note.id,
+        patient_id: note.patient_id,
+        details: { number: note.number, amount: note.amount, alert: true },
+      });
+      return creditNoteListedView(note);
+    },
+    { perms: ["billing:discount"] },
+  ),
+
   /* ---------------------------------------------------------- payments */
   route("get", "/payments/:paymentId", (ctx: Ctx) => paymentView(getPayment(ctx.params.paymentId)), { perms: ["billing:read"] }),
 
@@ -293,7 +463,9 @@ export const billingHandlers = [
       const refundable = cents(p.amount) - paymentRefunded(p);
       if (refundable <= 0) throw badRequest("This payment has already been refunded in full");
       if (cents(amount!) > refundable) throw badRequest(`That's more than the ${money(refundable)} that can still be refunded on this payment`);
-      const r = recordRefund(p, cents(amount!), method!, reason!, ctx.actor, Date.now());
+      // Cash comes out of the refunder's own open shift, whoever took the payment.
+      const drawer = method === "cash" ? drawerForCashOut(ctx.user.id, cents(amount!)) : null;
+      const r = recordRefund(p, cents(amount!), method!, reason!, ctx.actor, Date.now(), drawer?.id ?? null);
       auditCtx(ctx, { action: "refund.created", resource_type: "refund", resource_id: r.id, patient_id: inv.patient_id, details: { number: r.number, amount: r.amount } });
       const receipt: RefundReceipt = {
         ...receiptFigures(inv),

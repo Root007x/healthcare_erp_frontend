@@ -55,6 +55,9 @@ land on `/accept-invite` and `/reset-password`.
 |---|---|
 | 3.1 Two-factor login: code step at sign-in (challenge in memory only), set-up, recovery codes shown on the login page after enabling, turning off, admin reset | `src/features/auth/LoginPage.tsx`, `src/features/account/TwoFactorSection.tsx`, `src/auth/RecoveryCodes.tsx`, `src/features/admin/UserDetailPage.tsx` |
 | 3.1 The hospital requires two-factor login: its 403 is caught once and routes to set-up (the only other `detail` the app matches, as the guide asks) | `onTwoFactorRequired` in `src/api/client.ts`, `src/auth/AuthProvider.tsx` |
+| 3.9 Cash shifts: the shift shown on the billing desk and inside cash payment and refund dialogs (opened from there), count and reason to close, manager list and close-out sheet | `src/features/cash-shifts/`, `src/api/cashShifts.ts` |
+| 3.9 Credit notes: hidden from whoever issued, took a payment on or claimed the invoice; money back predicted before sending; cancelling | `src/features/billing/creditNotes.tsx`, `CreditNotesPage.tsx` |
+| 3.11 Dues by age of debt, with CSV | `src/features/billing/DuesPage.tsx` |
 | 4.2–4.3 Token storage, single-flight refresh across tabs (Web Locks), re-read under lock, store new token first, 401 on refresh signs out | `src/api/session.ts`, `src/api/client.ts` |
 | 4.6 401 refresh-once, 403 refetches `/users/me` on `Missing permission` | `src/api/client.ts`, `src/lib/queryClient.ts` |
 | 4.8 Token read from `location.hash`, then removed from the address bar | `src/features/auth/SetPasswordPage.tsx` |

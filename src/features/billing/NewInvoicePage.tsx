@@ -55,7 +55,7 @@ import {
 } from "./api";
 import { BillingPatientPicker } from "./BillingPatientPicker";
 import { InvoiceTable } from "./InvoiceTable";
-import { moneyField } from "./moneyFields";
+import { moneyField } from "@/lib/moneyFields";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
 import Box from "@mui/material/Box";
 import AddRounded from "@mui/icons-material/AddRounded";
