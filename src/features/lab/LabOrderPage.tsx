@@ -28,7 +28,8 @@ import {
 import { sampleTypeLabel } from "@/lib/labels";
 import { invalidateLab, useLabOrder, useLabTests } from "./api";
 import { ResultValues } from "./LabOrderCard";
-import { LabOrders, LostWriteNotice } from "./LabOrders";
+import { LostWriteNotice } from "@/components/orders/LostWriteNotice";
+import { LabOrders } from "./LabOrders";
 import { parameterReference } from "./shared";
 import Box from "@mui/material/Box";
 

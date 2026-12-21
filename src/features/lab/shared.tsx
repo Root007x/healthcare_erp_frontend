@@ -1,8 +1,8 @@
 "use client";
 
-import type { ImagingItemStatus, LabItemStatus, LabParameter, LabRange, LabValue, ResultFlag } from "@/api/types";
+import type { LabItemStatus, LabParameter, LabRange, LabValue, ResultFlag } from "@/api/types";
 import { StatusMark, type Tone } from "@/components/ui";
-import { imagingItemStatusLabel, labAgeUnitLabel, labItemStatusLabel, resultFlagLabel } from "@/lib/labels";
+import { labAgeUnitLabel, labItemStatusLabel, resultFlagLabel } from "@/lib/labels";
 import Box from "@mui/material/Box";
 
 /** "12", "12.5": lab numbers as the server sends them, never rounded. */
@@ -48,18 +48,6 @@ const itemTone: Record<LabItemStatus, Tone> = {
 
 export function LabItemStatusMark({ status }: { status: LabItemStatus }) {
   return <StatusMark tone={itemTone[status]}>{labItemStatusLabel[status]}</StatusMark>;
-}
-
-const imagingTone: Record<ImagingItemStatus, Tone> = {
-  ordered: "neutral",
-  performed: "marker",
-  reported: "caution",
-  signed: "calm",
-  cancelled: "muted",
-};
-
-export function ImagingItemStatusMark({ status }: { status: ImagingItemStatus }) {
-  return <StatusMark tone={imagingTone[status]}>{imagingItemStatusLabel[status]}</StatusMark>;
 }
 
 /**

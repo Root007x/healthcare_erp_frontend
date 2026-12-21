@@ -8,6 +8,9 @@ import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
 import ScienceRounded from "@mui/icons-material/ScienceRounded";
 import BiotechRounded from "@mui/icons-material/BiotechRounded";
+import SensorOccupiedRounded from "@mui/icons-material/SensorOccupiedRounded";
+import NotificationImportantRounded from "@mui/icons-material/NotificationImportantRounded";
+import RadarRounded from "@mui/icons-material/RadarRounded";
 import AssignmentLateRounded from "@mui/icons-material/AssignmentLateRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
@@ -69,6 +72,8 @@ export const NAV: NavGroup[] = [
       { href: "/prescriptions/templates", label: "My templates", icon: BookmarksRounded, all: ["prescriptions:write"] },
       // Last in Today, so it is the lab's home (homeFor) without moving anyone else's.
       { href: "/lab", label: "Lab worklist", icon: BiotechRounded, all: ["lab:process"] },
+      { href: "/imaging", label: "Imaging worklist", icon: SensorOccupiedRounded, any: ["imaging:perform", "imaging:report"] },
+      { href: "/imaging/urgent-findings", label: "Urgent findings", icon: NotificationImportantRounded, doctor: true, all: ["imaging:read"] },
     ],
   },
   {
@@ -82,6 +87,7 @@ export const NAV: NavGroup[] = [
     label: "Diagnostics",
     items: [
       { href: "/lab/tests", label: "Lab tests", icon: ScienceRounded, any: ["lab:manage", "lab:process"] },
+      { href: "/imaging/exams", label: "Imaging exams", icon: RadarRounded, any: ["imaging:manage", "imaging:perform", "imaging:report"] },
     ],
   },
   {
@@ -151,7 +157,9 @@ export function homeFor(
   canAny: (...p: string[]) => boolean,
   isDoctor: boolean,
 ): string {
-  if (isDoctor) return "/my-queue";
-  const first = visibleNav(canAll, canAny, isDoctor)[0]?.items[0];
-  return first?.href ?? "/account";
+  // A doctor who sees outpatients starts at their queue. One who doesn't (a radiologist)
+  // starts at their department's work, like other staff, not at an empty queue.
+  if (isDoctor && canAll("appointments:read")) return "/my-queue";
+  const items = visibleNav(canAll, canAny, isDoctor).flatMap((g) => g.items);
+  return (items.find((i) => !i.doctor) ?? items[0])?.href ?? "/account";
 }

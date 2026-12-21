@@ -10,6 +10,7 @@
  */
 import type {
   AgeStep,
+  BodySide,
   AppointmentKind,
   ConsultationContent,
   ConsultationVersion,
@@ -95,6 +96,8 @@ import {
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
+  type ImagingExamRow,
+  type ImagingOrderRow,
   type LabOrderRow,
   type PatientRow,
   type PrescriptionRow,
@@ -2375,6 +2378,272 @@ export function seed() {
       });
       collect(o, "FBS", past(NOW - 70 * MIN, 70));
       collect(o, "HBA1C", past(NOW - 70 * MIN, 70));
+    }
+  }
+
+  /* --------------------------------------------------------- imaging */
+
+  // Guide 3.16: the imaging catalogue, its staff and orders in every state. The
+  // radiographer (radiographer@) does the exams and drafts reports; the radiologist
+  // (radiologist@, a doctor, so she can sign) writes and signs them.
+  {
+    const rgUser = addUser("radiographer@demo.test", "Rafiq Uddin", "radiographer");
+    addStaff({
+      full_name: "Rafiq Uddin",
+      staff_type: "other",
+      employment_type: "full_time",
+      designation: "Radiographer",
+      phone: "+880 1811-064230",
+      email: rgUser.email,
+      department_id: null,
+      hire_date: addDays(T, -700),
+      is_active: true,
+      user_id: rgUser.id,
+      doctor: null,
+    });
+    const radUser = addUser("radiologist@demo.test", "Dr Shirin Akter", "radiologist");
+    const radStaff = addStaff({
+      full_name: "Dr Shirin Akter",
+      staff_type: "doctor",
+      employment_type: "full_time",
+      designation: "Consultant Radiologist",
+      phone: "+880 1811-064240",
+      email: radUser.email,
+      department_id: null,
+      hire_date: addDays(T, -1500),
+      is_active: true,
+      user_id: radUser.id,
+      doctor: {
+        medical_registration_number: "A-41877",
+        qualifications: "MBBS, FCPS (Radiology & Imaging)",
+        bio: "Reports X-ray, ultrasound and CT.",
+        specialization_ids: [],
+        department_ids: [],
+      },
+    });
+    const RG = personRef(rgUser);
+    const RAD = personRef(radUser);
+    const radSummary = { id: radStaff.id, employee_number: radStaff.employee_number, full_name: radStaff.full_name };
+
+    const addService = (code: string, name: string, price: string, active = true) => {
+      const s = { id: rng.uuid(), code, name, category: "imaging" as const, price, doctor_id: null, department_id: null, doctor_share_percent: null, is_active: active };
+      db.services.push(s);
+      return s;
+    };
+    const ctHead = addService("IMG-CT-HEAD", "CT head (plain)", "4500.00");
+    const skull = addService("IMG-XR-SKULL", "X-ray skull AP/lateral", "650.00");
+    const createdAt = iso(at(addDays(T, -300), "10:00"));
+    const exam = (code: string, name: string, modality: ImagingExamRow["modality"], serviceId: string, extra: Partial<ImagingExamRow> = {}): ImagingExamRow => {
+      const e: ImagingExamRow = {
+        id: rng.uuid(),
+        code,
+        name,
+        modality,
+        sided: false,
+        uses_radiation: modality === "xray" || modality === "ct",
+        preparation: null,
+        service_id: serviceId,
+        is_active: true,
+        created_at: createdAt,
+        ...extra,
+      };
+      db.imagingExams.push(e);
+      return e;
+    };
+    const XR_CHEST = exam("XR-CHEST", "X-ray chest PA view", "xray", serviceByCode("IMG-XR-CHEST").id);
+    const XR_KNEE = exam("XR-KNEE", "X-ray knee AP and lateral", "xray", serviceByCode("IMG-XR-KNEE").id, { sided: true });
+    const USG_ABD = exam("USG-ABD", "Ultrasound whole abdomen", "ultrasound", serviceByCode("IMG-USG-ABD").id, {
+      preparation: "Fast for 6 hours before the scan, and come with a full bladder (drink 4 glasses of water an hour before).",
+    });
+    exam("ECHO", "Echocardiography", "ultrasound", serviceByCode("CARD-ECHO").id, { preparation: "No preparation needed." });
+    const CT_HEAD = exam("CT-HEAD", "CT head (plain)", "ct", ctHead.id, { preparation: "Remove hairpins, earrings and anything metal." });
+    // No longer done here: greyed out in the catalogue, not orderable.
+    exam("XR-SKULL", "X-ray skull AP and lateral", "xray", skull.id, { is_active: false });
+
+    const order = (input: {
+      patient: PatientRow;
+      consultation?: ConsultationRow;
+      referredBy?: string;
+      exams: [ImagingExamRow, BodySide | null][];
+      priority?: "routine" | "urgent";
+      info?: string;
+      atMs: number;
+      orderedBy: PersonRef;
+      bill?: boolean;
+      cancel?: { code: string; reason: string; by: PersonRef };
+    }): ImagingOrderRow => {
+      const appt = input.consultation ? byId(db.appointments, input.consultation.appointment_id)! : null;
+      const o: ImagingOrderRow = {
+        id: rng.uuid(),
+        number: nextNumber("imagingOrder"),
+        patient_id: input.patient.id,
+        consultation_id: input.consultation?.id ?? null,
+        admission_id: null,
+        doctor_id: appt?.doctor_id ?? null,
+        referred_by: input.referredBy ?? null,
+        clinical_info: input.info ?? null,
+        priority: input.priority ?? "routine",
+        ordered_by: input.orderedBy,
+        ordered_at: iso(input.atMs),
+        invoice_id: null,
+        items: input.exams.map(([e, side], position) => ({
+          id: rng.uuid(),
+          position,
+          exam_id: e.id,
+          exam_name: e.name,
+          side,
+          status: "ordered",
+          performed_at: null,
+          performed_by: null,
+          pregnancy_checked: false,
+          cancelled_at: null,
+          cancelled_by: null,
+          cancel_reason: null,
+          versions: [],
+        })),
+      };
+      db.imagingOrders.push(o);
+      log(input.atMs, input.orderedBy, "imaging_order.placed", "imaging_order", o.id, o.patient_id, { number: o.number, exams: o.items.length, priority: o.priority });
+      if (input.cancel) {
+        const c = o.items.find((i) => byId(db.imagingExams, i.exam_id)!.code === input.cancel!.code)!;
+        Object.assign(c, { status: "cancelled", cancelled_at: iso(input.atMs + 4 * MIN), cancelled_by: input.cancel.by, cancel_reason: input.cancel.reason });
+      }
+      if (input.bill !== false) {
+        const billAt = input.atMs + 10 * MIN;
+        const lines: NewLine[] = o.items.filter((i) => i.status !== "cancelled").map((i) => {
+          const svc = byId(db.services, byId(db.imagingExams, i.exam_id)!.service_id)!;
+          return { service_id: svc.id, medicine_id: null, description: svc.name, quantity: 1, unit_price: svc.price, category: svc.category };
+        });
+        const inv = createInvoice({ patient_id: o.patient_id, appointment_id: appt?.id ?? null, lines, issued_by: FRONT, at: billAt });
+        o.invoice_id = inv.id;
+        log(billAt, FRONT, "imaging_order.billed", "imaging_order", o.id, o.patient_id, { invoice: inv.number });
+        recordPayment(inv, cents(inv.total), "cash", null, FRONT, billAt + 2 * MIN);
+      }
+      return o;
+    };
+    const item = (o: ImagingOrderRow, k = 0) => o.items[k];
+    const perform = (o: ImagingOrderRow, k: number, atMs: number) => {
+      const i = item(o, k);
+      const e = byId(db.imagingExams, i.exam_id)!;
+      const p = byId(db.patients, o.patient_id)!;
+      const age = p.date_of_birth ? Math.floor(daysBetween(p.date_of_birth, dayOf(atMs)) / 365.25) : null;
+      Object.assign(i, {
+        status: "performed",
+        performed_at: iso(atMs),
+        performed_by: RG,
+        pregnancy_checked: e.uses_radiation && p.sex !== "male" && (age == null || (age >= 5 && age <= 60)),
+      });
+      log(atMs, RG, "imaging_order.performed", "imaging_order", o.id, o.patient_id, { items: [i.id] });
+    };
+    const report = (o: ImagingOrderRow, k: number, findings: string, impression: string, atMs: number, by: PersonRef, extra: { urgent?: boolean; reason?: string } = {}) => {
+      const i = item(o, k);
+      const prev = i.versions.at(-1);
+      i.versions.push({
+        version: i.versions.length + 1,
+        findings,
+        impression,
+        urgent_finding: extra.urgent ?? prev?.urgent_finding ?? false,
+        change_reason: extra.reason ?? null,
+        recorded_by: by,
+        recorded_at: iso(atMs),
+        signature: null,
+        acknowledgement: null,
+      });
+      i.status = "reported";
+      log(atMs, by, "imaging_report.written", "imaging_order_item", i.id, o.patient_id, { order: o.number, version: i.versions.length });
+    };
+    const sign = (o: ImagingOrderRow, k: number, atMs: number) => {
+      const i = item(o, k);
+      i.versions.at(-1)!.signature = { doctor: radSummary, signed_by: RAD, signed_at: iso(atMs) };
+      i.status = "signed";
+      log(atMs, RAD, "imaging_report.signed", "imaging_order_item", i.id, o.patient_id, { order: o.number });
+    };
+
+    const mine = db.consultations
+      .filter((c) => c.author_id === demo.user!.id)
+      .map((c) => ({ c, a: byId(db.appointments, c.appointment_id)! }))
+      .sort((x, y) => y.a.queue_date.localeCompare(x.a.queue_date));
+    const taken = new Set<string>();
+    const pick = (from: number, to: number, fits: (p: PatientRow) => boolean = () => true) => {
+      const found = mine.find(
+        (x) => x.a.queue_date <= addDays(T, -from) && x.a.queue_date >= addDays(T, -to) && !taken.has(x.c.id) && fits(byId(db.patients, x.a.patient_id)!),
+      );
+      if (found) taken.add(found.c.id);
+      return found;
+    };
+    const time = (x: { a: AppointmentRow }, hhmm: string) => past(at(x.a.queue_date, hhmm), 30);
+    const patientOf = (x: { a: AppointmentRow }) => byId(db.patients, x.a.patient_id)!;
+    const ofChildbearingAge = (p: PatientRow) => p.sex === "female" && !!p.date_of_birth && daysBetween(p.date_of_birth, T) / 365.25 >= 18 && daysBetween(p.date_of_birth, T) / 365.25 <= 45;
+
+    // Signed with an urgent finding Dr Rahman hasn't acknowledged yet.
+    const chest = pick(2, 6);
+    if (chest) {
+      const o = order({ patient: patientOf(chest), consultation: chest.c, exams: [[XR_CHEST, null]], info: "Cough and fever for 10 days, crackles right base", atMs: time(chest, "10:20"), orderedBy: DEMO_DOC });
+      perform(o, 0, time(chest, "11:00"));
+      report(o, 0, "Patchy consolidation in the right lower zone with air bronchograms.\nNo pleural effusion. Heart size is normal.\nBony thorax intact.", "Right lower lobe consolidation, likely pneumonia. Suggest clinical correlation and follow-up film after treatment.", time(chest, "13:00"), RAD, { urgent: true });
+      sign(o, 0, time(chest, "13:05"));
+    }
+    // Signed and normal: an abdominal ultrasound last week.
+    const abdomen = pick(6, 14);
+    if (abdomen) {
+      const o = order({ patient: patientOf(abdomen), consultation: abdomen.c, exams: [[USG_ABD, null]], info: "Upper abdominal pain after meals", atMs: time(abdomen, "11:10"), orderedBy: DEMO_DOC });
+      perform(o, 0, time(abdomen, "15:30"));
+      report(o, 0, "Liver normal in size with smooth outline and normal echotexture.\nGallbladder well distended; no calculus. CBD not dilated.\nPancreas, spleen and both kidneys normal.\nNo free fluid.", "Normal ultrasound of the whole abdomen.", time(abdomen, "16:10"), RG);
+      sign(o, 0, at(addDays(abdomen.a.queue_date, 1), "09:30"));
+    }
+    // Signed, then an amendment waiting for signature: clinicians still see version 1.
+    const knee = pick(3, 10);
+    if (knee) {
+      const o = order({ patient: patientOf(knee), consultation: knee.c, exams: [[XR_KNEE, "left"]], info: "Knee pain on climbing stairs", atMs: time(knee, "12:00"), orderedBy: DEMO_DOC });
+      perform(o, 0, time(knee, "12:30"));
+      report(o, 0, "Mild narrowing of the medial joint space. Small marginal osteophytes.\nNo fracture or dislocation.", "Early osteoarthritis of the left knee.", time(knee, "14:00"), RAD);
+      sign(o, 0, time(knee, "14:02"));
+      report(o, 0, "Mild narrowing of the medial joint space. Small marginal osteophytes.\nSmall suprapatellar effusion.\nNo fracture or dislocation.", "Early osteoarthritis of the left knee with a small effusion.", at(addDays(T, -1), "11:00"), RAD, { reason: "Effusion missed on the first read" });
+    }
+
+    // Today's worklist.
+    // Billed, waiting for the exam: a woman of childbearing age, so the pregnancy question.
+    const pregnancy = pick(0, 2, ofChildbearingAge) ?? null;
+    const pregnancyPatient = pregnancy ? patientOf(pregnancy) : db.patients.find((p) => !p.merged_into && ofChildbearingAge(p))!;
+    order({
+      patient: pregnancyPatient,
+      consultation: pregnancy?.c,
+      referredBy: pregnancy ? undefined : "Dr M. Rahim, Square Hospital",
+      exams: [[XR_CHEST, null]],
+      priority: "urgent",
+      info: "Sudden breathlessness, rule out pneumothorax",
+      atMs: past(NOW - 35 * MIN, 35),
+      orderedBy: pregnancy ? DEMO_DOC : FRONT,
+    });
+    // Done, waiting for a report.
+    const done = pick(0, 1);
+    if (done) {
+      const o = order({ patient: patientOf(done), consultation: done.c, exams: [[XR_KNEE, "right"]], info: "Twisted knee playing football", atMs: past(NOW - 3 * HOUR, 180), orderedBy: DEMO_DOC });
+      perform(o, 0, past(NOW - 150 * MIN, 150));
+    }
+    // A draft by the radiographer, waiting for the radiologist's signature.
+    const head = pick(0, 2);
+    if (head) {
+      const o = order({ patient: patientOf(head), consultation: head.c, exams: [[CT_HEAD, null]], priority: "urgent", info: "Headache and vomiting since morning", atMs: past(NOW - 4 * HOUR, 240), orderedBy: DEMO_DOC });
+      perform(o, 0, past(NOW - 200 * MIN, 200));
+      report(o, 0, "No intracranial haemorrhage, mass or midline shift.\nVentricles and sulci normal for age.\nNo fracture.", "Normal non-contrast CT head.", past(NOW - 90 * MIN, 90), RG);
+    }
+    // Not billed yet: the patient needs to pay before the scan.
+    const unbilled = pick(0, 3);
+    if (unbilled) {
+      order({ patient: patientOf(unbilled), consultation: unbilled.c, exams: [[USG_ABD, null]], info: "Right upper quadrant pain", atMs: past(NOW - 25 * MIN, 25), orderedBy: DEMO_DOC, bill: false });
+    }
+    // An outside doctor's paper at the front desk, one exam cancelled before billing.
+    const walkIn = db.patients.find((p) => p.sex === "male" && !p.merged_into && !db.imagingOrders.some((o) => o.patient_id === p.id));
+    if (walkIn) {
+      order({
+        patient: walkIn,
+        referredBy: "Dr S. Karim, Popular Diagnostic",
+        exams: [[XR_KNEE, "right"], [XR_CHEST, null]],
+        atMs: past(NOW - 70 * MIN, 70),
+        orderedBy: FRONT,
+        cancel: { code: "XR-CHEST", reason: "Had a chest X-ray last week elsewhere", by: FRONT },
+      });
     }
   }
 

@@ -34,7 +34,7 @@ const DB_PREFIX = "erp.mock.db.";
 // v19: consents and refusals.
 // v20: births and deaths.
 // v21: attachments (rows only: the files stay in memory).
-const DB_KEY = `${DB_PREFIX}v23`;
+const DB_KEY = `${DB_PREFIX}v24`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

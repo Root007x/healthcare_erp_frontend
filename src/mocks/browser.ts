@@ -14,6 +14,8 @@
  *   auditor@demo.test      auditor       Nasrin Akhter: audit log only
  *   lab@demo.test          lab_technician Anwar Hossain: lab worklist, samples, results
  *   pathologist@demo.test  pathologist   Dr Kaniz Fatema: verifies results, keeps the lab catalogue
+ *   radiographer@demo.test radiographer  Rafiq Uddin: imaging worklist, exams done, draft reports
+ *   radiologist@demo.test  radiologist   Dr Shirin Akter (a doctor): writes and signs reports, keeps the exam catalogue
  *
  *   Other doctors sign in as firstname.lastname@demo.test (kamrul.hasan@, nusrat.jahan@,
  *   tanvir.ahmed@, shahida.akter@, mahbubur.rahman@, sabrina.chowdhury@).
@@ -76,6 +78,12 @@
  *   CBC not billed yet; a CBC rejected as clotted; an anaemic CBC (abnormal, not yet
  *   acknowledged) and a high HbA1c she acknowledged; a creatinine amended and waiting
  *   for verification. The front desk ordered an outside doctor's tests (one cancelled).
+ *   Imaging: six exams (skull X-ray no longer done). Dr Rahman's orders: a signed chest
+ *   X-ray with an urgent finding she hasn't acknowledged, a signed abdominal ultrasound, a
+ *   signed knee X-ray with an amendment waiting for signature; today an urgent chest X-ray
+ *   for a young woman (the pregnancy question), a knee X-ray done and waiting for its
+ *   report, a CT head drafted by the radiographer for the radiologist to sign, and an
+ *   ultrasound not billed yet. The front desk ordered an outside doctor's knee X-ray.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

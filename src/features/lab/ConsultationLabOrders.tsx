@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button, ErrorNotice, LoadingBlock, Section } from "@/components/ui";
 import { usePatientLabOrders } from "./api";
-import { LabOrders, LostWriteNotice } from "./LabOrders";
+import { LostWriteNotice } from "@/components/orders/LostWriteNotice";
+import { LabOrders } from "./LabOrders";
 import { OrderTestsDialog } from "./OrderTestsDialog";
 import Box from "@mui/material/Box";
 import ScienceRounded from "@mui/icons-material/ScienceRounded";

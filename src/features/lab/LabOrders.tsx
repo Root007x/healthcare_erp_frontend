@@ -7,29 +7,12 @@ import { api } from "@/api/client";
 import type { LabOrder, LabOrderItem } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { PdfButton } from "@/components/print/PdfButton";
-import { Button, Notice, ReasonDialog } from "@/components/ui";
+import { Button, ReasonDialog } from "@/components/ui";
 import { invalidateLab } from "./api";
-import { BillOrderDialog } from "./BillOrderDialog";
+import { BillOrderDialog } from "@/components/orders/BillOrderDialog";
+import { LostWriteNotice } from "@/components/orders/LostWriteNotice";
 import { LabOrderCard } from "./LabOrderCard";
 import Box from "@mui/material/Box";
-
-/** "May have been saved" after a lost connection: reload, then let the person check. */
-export function LostWriteNotice({ what, onDismiss }: { what: string; onDismiss: () => void }) {
-  return (
-    <Notice
-      tone="caution"
-      title={`We couldn't confirm ${what}`}
-      action={
-        <Button size="sm" variant="ghost" onClick={onDismiss}>
-          Dismiss
-        </Button>
-      }
-    >
-      The connection dropped before the hospital&apos;s system answered. The list has been reloaded: check it before trying
-      again, so nothing is done twice.
-    </Notice>
-  );
-}
 
 /**
  * A patient's lab orders with what each reader may do on them (guide 3.0): bill an
