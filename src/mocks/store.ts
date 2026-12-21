@@ -358,6 +358,18 @@ export interface ReferralLetterRow extends IssuedDocumentRow {
   clinical_summary: string | null;
 }
 
+export interface PrescriptionTemplateRow {
+  id: Uuid;
+  /** The user (not staff) who owns it: nobody else sees it. */
+  owner_id: Uuid;
+  name: string;
+  notes: string | null;
+  /** In order; their `id` isn't shown (the API numbers them by position). */
+  items: PrescriptionItemRow[];
+  created_at: Instant;
+  updated_at: Instant;
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -416,6 +428,7 @@ export interface Store {
   referrals: ReferralRow[];
   certificates: CertificateRow[];
   referralLetters: ReferralLetterRow[];
+  prescriptionTemplates: PrescriptionTemplateRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -473,6 +486,7 @@ export function emptyStore(): Store {
     referrals: [],
     certificates: [],
     referralLetters: [],
+    prescriptionTemplates: [],
     cashShifts: [],
     medicines: [],
     batches: [],

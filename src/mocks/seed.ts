@@ -75,6 +75,7 @@ import {
   type DeliveryRow,
   type PurchaseOrderRow,
   type ReferralRow,
+  type PrescriptionItemRow,
   type CertificateRow,
   type ReferralLetterRow,
   type SupplierInvoiceRow,
@@ -1320,6 +1321,35 @@ export function seed() {
         clinical_summary: "Exertional breathlessness for three months. No chest pain.",
       });
     }
+  }
+
+  // Dr Farhana Rahman's (doctor@) prescription templates. "Dyspepsia" still names
+  // Ranitidine, taken out of use since, so it shows as needing a change.
+  {
+    const farhana = db.users.find((u) => u.email === "doctor@demo.test")!;
+    const med = (name: string, strength?: string) => db.medicines.find((m) => m.name === name && (!strength || m.strength === strength))!.id;
+    const at = iso(Date.parse(`${addDays(T, -40)}T10:00:00Z`));
+    const template = (name: string, notes: string | null, items: Omit<PrescriptionItemRow, "id">[]) =>
+      db.prescriptionTemplates.push({
+        id: rng.uuid(),
+        owner_id: farhana.id,
+        name,
+        notes,
+        items: items.map((i) => ({ ...i, id: rng.uuid() })),
+        created_at: at,
+        updated_at: at,
+      });
+    template("Fever, adult", "Plenty of fluids. Come back if the fever lasts more than 3 days.", [
+      { medicine_id: med("Paracetamol", "500 mg"), dose: "1 tablet", route: "oral", frequency: "Every 6 hours as needed", duration_days: 3, quantity: 12, instructions: "Not more than 8 tablets a day" },
+    ]);
+    template("Type 2 diabetes, starting", null, [
+      { medicine_id: med("Metformin"), dose: "1 tablet", route: "oral", frequency: "Twice daily", duration_days: 30, quantity: 60, instructions: "With meals" },
+      { medicine_id: med("Atorvastatin"), dose: "1 tablet", route: "oral", frequency: "At night", duration_days: 30, quantity: 30, instructions: null },
+    ]);
+    template("Dyspepsia", null, [
+      { medicine_id: med("Ranitidine"), dose: "1 tablet", route: "oral", frequency: "Twice daily", duration_days: 14, quantity: 28, instructions: null },
+      { medicine_id: med("Antacid"), dose: "10 ml", route: "oral", frequency: "After meals", duration_days: 7, quantity: 1, instructions: "Shake well" },
+    ]);
   }
 
   /* ------------------------------------------------------ purchasing */

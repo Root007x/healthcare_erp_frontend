@@ -13,6 +13,7 @@ import { purchasingHandlers } from "./purchasing";
 import { supplierAccountHandlers } from "./supplier-accounts";
 import { referralHandlers } from "./referrals";
 import { documentHandlers } from "./documents";
+import { prescriptionTemplateHandlers } from "./prescription-templates";
 import { clinicalHandlers } from "./clinical";
 import { patientHandlers } from "./patients";
 import { pharmacyHandlers } from "./pharmacy";
@@ -40,6 +41,7 @@ export const handlers = [
   ...supplierAccountHandlers,
   ...referralHandlers,
   ...documentHandlers,
+  ...prescriptionTemplateHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,

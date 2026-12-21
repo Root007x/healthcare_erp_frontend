@@ -16,6 +16,34 @@ const ROUTES: readonly DrugRoute[] = [
   "oral", "sublingual", "intravenous", "intramuscular", "subcutaneous", "topical", "inhaled", "nasal", "ophthalmic", "otic", "rectal", "other",
 ];
 
+/** The items of a prescription or template (backend `PrescriptionItemInput`), checked in `v`. */
+export function readPrescriptionItems(v: Validator, list: unknown[]): PrescriptionItemRow[] {
+  const items: PrescriptionItemRow[] = [];
+  list.forEach((raw, i) => {
+    const iv = new Validator((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, ["body", "items", i], v.errors);
+    const medicineId = iv.uuid("medicine_id", { required: true });
+    const dose = iv.str("dose", { required: true, min: 1, max: 50 });
+    const drugRoute = iv.oneOf("route", ROUTES, { required: true });
+    const frequency = iv.str("frequency", { required: true, min: 1, max: 50 });
+    const days = iv.int("duration_days", { min: 1, max: 365 });
+    const quantity = iv.int("quantity", { required: true, min: 1, max: 10_000 });
+    const instructions = iv.str("instructions", { max: 300 });
+    if (medicineId && dose && drugRoute && frequency && quantity) {
+      items.push({
+        id: uuid(),
+        medicine_id: medicineId,
+        dose,
+        route: drugRoute,
+        frequency,
+        duration_days: days ?? null,
+        quantity,
+        instructions: instructions ?? null,
+      });
+    }
+  });
+  return items;
+}
+
 export const getPrescription = (id: string) => mustFind(db.prescriptions, id, "Prescription not found");
 
 export function patientOfPrescription(rx: PrescriptionRow) {
@@ -49,29 +77,7 @@ export const prescriptionHandlers = [
       const list = v.list("items", { required: true, min: 1, max: 30 }) ?? [];
       const notes = v.str("notes", { max: 1000 });
       const overrideReason = v.str("override_reason", { min: 3, max: 500 });
-      const items: PrescriptionItemRow[] = [];
-      list.forEach((raw, i) => {
-        const iv = new Validator((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, ["body", "items", i], v.errors);
-        const medicineId = iv.uuid("medicine_id", { required: true });
-        const dose = iv.str("dose", { required: true, min: 1, max: 50 });
-        const drugRoute = iv.oneOf("route", ROUTES, { required: true });
-        const frequency = iv.str("frequency", { required: true, min: 1, max: 50 });
-        const days = iv.int("duration_days", { min: 1, max: 365 });
-        const quantity = iv.int("quantity", { required: true, min: 1, max: 10_000 });
-        const instructions = iv.str("instructions", { max: 300 });
-        if (medicineId && dose && drugRoute && frequency && quantity) {
-          items.push({
-            id: uuid(),
-            medicine_id: medicineId,
-            dose,
-            route: drugRoute,
-            frequency,
-            duration_days: days ?? null,
-            quantity,
-            instructions: instructions ?? null,
-          });
-        }
-      });
+      const items = readPrescriptionItems(v, list);
       v.done();
       for (const item of items) {
         const m = byId(db.medicines, item.medicine_id);

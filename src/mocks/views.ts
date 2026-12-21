@@ -37,6 +37,7 @@ import type {
   Referral,
   ReferralListed,
   Certificate,
+  PrescriptionTemplate,
   ReferralLetter,
   SupplierAccount,
   SupplierInvoice,
@@ -85,6 +86,7 @@ import {
   type SupplierRow,
   type ReferralRow,
   type CertificateRow,
+  type PrescriptionTemplateRow,
   type ReferralLetterRow,
   type SupplierInvoiceRow,
   type SupplierPaymentRow,
@@ -722,6 +724,26 @@ export function referralListedView(r: ReferralRow): ReferralListed {
 
 export function referralView(r: ReferralRow): Referral {
   return { ...referralBase(r), reason: r.reason, referred_by: r.referred_by, cancellation: r.cancellation };
+}
+
+/* --------------------------------------------- prescription templates */
+
+export function prescriptionTemplateView(t: PrescriptionTemplateRow): PrescriptionTemplate {
+  const items = t.items.map(({ id: _id, medicine_id, ...item }, position) => ({
+    ...item,
+    position,
+    medicine: medicineRef(medicine_id),
+    medicine_active: byId(db.medicines, medicine_id)?.is_active ?? false,
+  }));
+  return {
+    id: t.id,
+    name: t.name,
+    notes: t.notes,
+    usable: items.every((i) => i.medicine_active),
+    items,
+    created_at: t.created_at,
+    updated_at: t.updated_at,
+  };
 }
 
 /* ------------------------------------------- certificates and letters */

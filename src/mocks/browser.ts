@@ -50,6 +50,8 @@
  *   Cardiology and one to Dr Arif Hossain (booked); another doctor's was cancelled.
  *   She also issued a sick-leave certificate (diagnosis printed), an attendance one, and a
  *   referral letter that she cancelled and reissued.
+ *   Her prescription templates include "Dyspepsia", which still names Ranitidine (no longer
+ *   in use), so it needs a change.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

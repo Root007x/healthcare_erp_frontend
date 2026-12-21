@@ -30,6 +30,7 @@ import { medicineLabel } from "@/lib/medicine";
 import { AllergyBanner } from "./AllergyBanner";
 import { clinicalKeys, fetchConsultationPrescriptions, invalidatePrescriptions, issuePrescription } from "./api";
 import { MedicinePicker } from "./MedicinePicker";
+import { SaveAsTemplate, UseTemplate } from "./TemplateTools";
 import {
   MAX_ITEMS,
   PRESCRIBE_FIELDS,
@@ -198,6 +199,12 @@ export function PrescribeDialog({
       >
         <AllergyBanner patientId={patient.id} sx={{}} />
         <FormError message={topError} />
+        <UseTemplate
+          onApply={(list, notes) => {
+            items.replace(list);
+            form.setValue("notes", notes, { shouldDirty: true });
+          }}
+        />
         {warnings && (
           <SafetyOverride
             warnings={warnings}
@@ -223,17 +230,20 @@ export function PrescribeDialog({
             </li>
           ))}
         </Box>
-        <Button
-          ref={addRef}
-          size="sm"
-          icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />}
-          onClick={() =>
-            items.append(emptyItem(), { shouldFocus: true, focusName: `items.${items.fields.length}.medicine_id` })
-          }
-          disabledReason={items.fields.length >= MAX_ITEMS ? `Up to ${MAX_ITEMS} medicines.` : null}
-        >
-          Add another medicine
-        </Button>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, justifyContent: "space-between" }}>
+          <Button
+            ref={addRef}
+            size="sm"
+            icon={<AddRounded sx={{ fontSize: 16 }} aria-hidden />}
+            onClick={() =>
+              items.append(emptyItem(), { shouldFocus: true, focusName: `items.${items.fields.length}.medicine_id` })
+            }
+            disabledReason={items.fields.length >= MAX_ITEMS ? `Up to ${MAX_ITEMS} medicines.` : null}
+          >
+            Add another medicine
+          </Button>
+          <SaveAsTemplate form={form} />
+        </Box>
         <Field label="Notes" htmlFor="rx-notes" error={errors.notes?.message} optional>
           <Textarea
             {...fieldAria("rx-notes", errors.notes?.message)}
@@ -249,7 +259,7 @@ export function PrescribeDialog({
 
 /* ------------------------------------------------------------- one medicine */
 
-function PrescribeItem({
+export function PrescribeItem({
   form,
   index: i,
   canRemove,

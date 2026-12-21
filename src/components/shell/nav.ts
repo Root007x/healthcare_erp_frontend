@@ -4,6 +4,7 @@ import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRou
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
+import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
 import EventRepeatRounded from "@mui/icons-material/EventRepeatRounded";
@@ -60,6 +61,7 @@ export const NAV: NavGroup[] = [
       { href: "/appointments/follow-ups", label: "Follow-ups", icon: EventRepeatRounded, all: ["appointments:read"] },
       { href: "/appointments/referrals", label: "Referrals", icon: MoveToInboxRounded, all: ["appointments:read"] },
       { href: "/my-schedule", label: "My schedule", icon: ScheduleRounded, doctor: true },
+      { href: "/prescriptions/templates", label: "My templates", icon: BookmarksRounded, all: ["prescriptions:write"] },
     ],
   },
   {
