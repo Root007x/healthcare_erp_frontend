@@ -79,6 +79,11 @@ function bearer(request: Request): string | null {
 
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   if (request.method === "GET" || request.method === "DELETE") return {};
+  // An upload: text fields as strings, files as File (the attachments handler reads them).
+  if ((request.headers.get("Content-Type") ?? "").includes("multipart/form-data")) {
+    const form = await request.formData();
+    return Object.fromEntries(form.entries());
+  }
   const text = await request.text();
   if (!text.trim()) return {};
   try {

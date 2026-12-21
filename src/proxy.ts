@@ -27,6 +27,9 @@ export function proxy(request: NextRequest) {
     "font-src 'self'",
     `connect-src ${connect}${isDev ? " ws: wss:" : ""}`,
     "worker-src 'self'",
+    // Attachment previews (guide 3.2): a PDF fetched with the token, shown from a blob: URL.
+    // The app builds such blobs only for PDF, JPEG and PNG (AttachmentPreview).
+    "frame-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

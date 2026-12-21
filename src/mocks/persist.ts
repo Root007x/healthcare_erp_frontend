@@ -33,7 +33,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v18: vaccines, vaccination schedules and doses given.
 // v19: consents and refusals.
 // v20: births and deaths.
-const DB_KEY = `${DB_PREFIX}v20`;
+// v21: attachments (rows only: the files stay in memory).
+const DB_KEY = `${DB_PREFIX}v21`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

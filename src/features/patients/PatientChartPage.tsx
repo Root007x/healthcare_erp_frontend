@@ -42,6 +42,9 @@ import { VaccinationsTab } from "@/features/vaccinations/VaccinationsTab";
 import { ConsentsTab } from "@/features/consents/ConsentsTab";
 import { BirthsDeathsTab } from "@/features/vitalRecords/BirthsDeathsTab";
 import { DeathBanner } from "./DeathBanner";
+import { AttachmentsTab } from "@/features/attachments/AttachmentsTab";
+import { UploadAttachmentDialog } from "@/features/attachments/UploadAttachmentDialog";
+import UploadFileRounded from "@mui/icons-material/UploadFileRounded";
 import { PatientOverviewTab } from "./PatientOverviewTab";
 import { ExportRecordDialog } from "./ExportRecordDialog";
 import { MergePatientDialog } from "./MergePatientDialog";
@@ -119,6 +122,7 @@ function Chart() {
     { key: "vaccinations", label: "Vaccinations", show: can("immunizations:read") },
     { key: "consents", label: "Consents", show: can("consents:read") },
     { key: "births-deaths", label: "Births and death", show: can("vital_records:read") },
+    { key: "files", label: "Files", show: can("attachments:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
@@ -162,6 +166,7 @@ function Chart() {
           {current === "consents" && <ConsentsTab patientId={patient.id} patientName={patient.full_name} />}
         </TabPanel>
         <TabPanel value="births-deaths">{current === "births-deaths" && <BirthsDeathsTab patient={patient} />}</TabPanel>
+        <TabPanel value="files">{current === "files" && <AttachmentsTab patientId={patient.id} patientName={patient.full_name} />}</TabPanel>
         <TabPanel value="consultations">
           {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}
         </TabPanel>
@@ -179,7 +184,7 @@ function Chart() {
 function ChartHeader({ patient }: { patient: Patient }) {
   const { can } = useAuth();
   const today = useHospitalToday();
-  const [dialog, setDialog] = useState<"export" | "merge" | null>(null);
+  const [dialog, setDialog] = useState<"export" | "merge" | "upload" | null>(null);
   const facts = [
     sexLabel[patient.sex],
     ageText(patient, today),
@@ -253,7 +258,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
             Edit details
           </ButtonLink>
         )}
-        {!patient.merged_into && (can("patients:export") || can("patients:merge")) && (
+        {!patient.merged_into && (can("patients:export") || can("patients:merge") || can("attachments:write")) && (
           <Menu
             trigger={
               <Button variant="secondary" icon={<MoreHorizRounded sx={{ fontSize: 16 }} />}>
@@ -261,6 +266,11 @@ function ChartHeader({ patient }: { patient: Patient }) {
               </Button>
             }
           >
+            {can("attachments:write") && (
+              <MenuItem icon={<UploadFileRounded sx={{ fontSize: 18 }} />} onSelect={() => setDialog("upload")}>
+                Upload a file
+              </MenuItem>
+            )}
             {can("patients:export") && (
               <MenuItem icon={<FileDownloadRounded sx={{ fontSize: 18 }} />} onSelect={() => setDialog("export")}>
                 Export record
@@ -276,6 +286,14 @@ function ChartHeader({ patient }: { patient: Patient }) {
       </Box>
       {can("patients:export") && (
         <ExportRecordDialog open={dialog === "export"} onOpenChange={(o) => setDialog(o ? "export" : null)} patient={patient} />
+      )}
+      {can("attachments:write") && (
+        <UploadAttachmentDialog
+          open={dialog === "upload"}
+          onOpenChange={(o) => setDialog(o ? "upload" : null)}
+          patientId={patient.id}
+          patientName={patient.full_name}
+        />
       )}
       {can("patients:merge") && (
         <MergePatientDialog open={dialog === "merge"} onOpenChange={(o) => setDialog(o ? "merge" : null)} duplicate={patient} />

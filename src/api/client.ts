@@ -235,7 +235,9 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
 
   for (;;) {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    // A FormData body (an upload) sets its own multipart type, boundary included.
+    const form = opts.body instanceof FormData;
+    if (opts.body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (session && !anonymous) headers.Authorization = `Bearer ${session.access}`;
 
     let res: Response;
@@ -243,7 +245,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
       res = await fetch(buildUrl(path, opts.query), {
         method,
         headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        body: form ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: opts.signal,
         cache: "no-store",
       });
@@ -296,6 +298,8 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, { body }),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, { body }),
   delete: <T = void>(path: string) => request<T>("DELETE", path),
+  /** `multipart/form-data` (file uploads). Never resend one blindly after a network error. */
+  upload: <T>(path: string, form: FormData) => request<T>("POST", path, { body: form }),
 };
 
 /* ----------------------------------------------------------- auth helpers */

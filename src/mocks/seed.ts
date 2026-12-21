@@ -82,6 +82,7 @@ import {
   type ImmunizationRow,
   type ConsentRow,
   type BirthRecordRow,
+  type AttachmentRow,
   type VaccinationScheduleRow,
   type PrescriptionItemRow,
   type CertificateRow,
@@ -2068,6 +2069,37 @@ export function seed() {
         recorded_at: iso(at(addDays(T, -1), "23:00")),
       });
     }
+  }
+
+  /* ---------------------------------------------------- attachments */
+
+  // Guide 3.2: files the first patient brought (the bytes are made up on download), and
+  // one withdrawn: it was another patient's.
+  {
+    const p1 = db.patients[0];
+    const file = (kind: AttachmentRow["kind"], title: string, docDay: string | null, filename: string, by: typeof NURSE, day: string, time: string): AttachmentRow => {
+      const row: AttachmentRow = {
+        id: rng.uuid(),
+        patient_id: p1.id,
+        kind,
+        title,
+        document_date: docDay,
+        filename,
+        content_type: "application/pdf",
+        size_bytes: 180_000 + Math.floor(rng.next() * 400_000),
+        sha256: Array.from({ length: 64 }, () => "0123456789abcdef"[Math.floor(rng.next() * 16)]).join(""),
+        uploaded_by: by,
+        uploaded_at: iso(at(day, time)),
+        withdrawal: null,
+      };
+      db.attachments.push(row);
+      return row;
+    };
+    file("outside_report", "CBC from City Lab", addDays(T, -9), "CBC_City_Lab.pdf", FRONT, addDays(T, -8), "10:20");
+    file("discharge_summary", "Discharge summary, Square Hospital", addDays(T, -60), "discharge_square.pdf", FRONT, addDays(T, -8), "10:22");
+    file("identity", "National ID card", null, "nid.pdf", FRONT, addDays(T, -30), "09:05");
+    const wrong = file("outside_report", "Lipid profile from City Lab", addDays(T, -9), "lipid.pdf", FRONT, addDays(T, -8), "10:21");
+    wrong.withdrawal = { reason: "Another patient's report (same surname)", withdrawn_by: NURSE, withdrawn_at: iso(at(addDays(T, -8), "11:00")) };
   }
 
   /* ------------------------------------------------- credit notes */

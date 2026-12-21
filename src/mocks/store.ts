@@ -21,6 +21,7 @@ import type {
   Consent,
   BirthRecord,
   DeathRecord,
+  Attachment,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -403,6 +404,9 @@ export interface DeathRecordRow extends Omit<DeathRecord, "certified_by"> {
   certified_by_id: Uuid;
 }
 
+/** The row; the bytes live in memory only (handlers/attachments.ts), never in sessionStorage. */
+export type AttachmentRow = Attachment;
+
 export interface SmsRow extends SmsMessage {
   patient_id: Uuid;
 }
@@ -474,6 +478,7 @@ export interface Store {
   consents: ConsentRow[];
   births: BirthRecordRow[];
   deaths: DeathRecordRow[];
+  attachments: AttachmentRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -542,6 +547,7 @@ export function emptyStore(): Store {
     consents: [],
     births: [],
     deaths: [],
+    attachments: [],
     cashShifts: [],
     medicines: [],
     batches: [],
