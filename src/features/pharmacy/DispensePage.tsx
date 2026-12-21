@@ -13,6 +13,7 @@ import {
   OverriddenWarnings,
   Button,
   ButtonLink,
+  TextLink,
   DateTimeText,
   DayText,
   EmptyState,
@@ -676,11 +677,16 @@ function DispenseResult({
         title="Send the patient to the cashier"
         sx={{ mb: 2 }}
         action={
-          can("billing:read") ? (
-            <ButtonLink size="sm" href={`/billing/invoices/${result.invoice.id}`}>
-              Open invoice
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            {can("billing:read") && (
+              <ButtonLink size="sm" href={`/billing/invoices/${result.invoice.id}`}>
+                Open invoice
+              </ButtonLink>
+            )}
+            <ButtonLink size="sm" variant="ghost" href={`/pharmacy/handovers/${result.id}`}>
+              Open the handover
             </ButtonLink>
-          ) : undefined
+          </Box>
         }
       >
         Invoice <Ident copy>{result.invoice.number}</Ident> for{" "}
@@ -789,6 +795,9 @@ function EarlierHandovers({ status, excludeId }: { status: DispensingStatus; exc
                   <Ident>{d.invoice.number}</Ident>
                 )}
                 <MoneyText amount={d.invoice.total} currency={config.currency} />
+                <TextLink href={`/pharmacy/handovers/${d.id}`}>
+                  {d.returns.length ? `Returns (${d.returns.length})` : "Returns"}
+                </TextLink>
               </Box>
             </Box>
             <HandoverLines dispensation={d} />

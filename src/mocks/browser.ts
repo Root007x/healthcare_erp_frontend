@@ -35,6 +35,8 @@
  *   Front desk has today's cash shift open (past ones are closed, one counted short);
  *   the accountant has none, so a cash refund asks to open one first. Credit notes by the
  *   accountant include a cancelled one, so they can't add one to those invoices themselves.
+ *   The pharmacy made three counter sales (one paid, one partly returned, one unpaid).
+ *   Paracetamol tablets with the syrup on one sale raise a same-drug warning.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

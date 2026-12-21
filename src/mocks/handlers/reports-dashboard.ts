@@ -102,12 +102,10 @@ const REVENUE_AMOUNTS = [
 ] as const;
 
 /**
- * Revenue figures the mock doesn't record yet (medicine returns, payers, write-offs):
- * zero, so the shapes match the backend's.
+ * Revenue figures the mock doesn't record yet (payers, write-offs): zero, so the shapes
+ * match the backend's.
  */
 const NOT_YET_RECORDED = {
-  returns: 0,
-  returned: "0.00",
   payer_payments: 0,
   from_payers: "0.00",
   payer_refunds: 0,
@@ -143,6 +141,7 @@ export const reportHandlers = [
         const collected = pay.reduce((s, p) => s + cents(p.amount), 0);
         const refunded = ref.reduce((s, r) => s + cents(r.amount), 0);
         const cn = credits.filter((n) => dayOf(n.issued_at) === day);
+        const rt = db.medicineReturns.filter((r) => dayOf(r.returned_at) === day);
         return {
           day,
           invoices: inv.length,
@@ -154,6 +153,8 @@ export const reportHandlers = [
           refunded: money(refunded),
           net_collected: money(collected - refunded),
           ...NOT_YET_RECORDED,
+          returns: rt.length,
+          returned: money(rt.reduce((s, r) => s + cents(r.amount), 0)),
           credit_notes: cn.length,
           credited: money(cn.reduce((s, n) => s + cents(n.amount), 0)),
         };
@@ -438,6 +439,7 @@ export const reportHandlers = [
         const credits = db.creditNotes.filter(
           (n) => !n.cancellation && dayOf(n.issued_at) === t && !byId(db.invoices, n.invoice_id)?.void,
         );
+        const returns = db.medicineReturns.filter((r) => dayOf(r.returned_at) === t);
         moneyFigures = {
           invoices: invoices.length,
           invoiced: money(invoices.reduce((s, i) => s + cents(i.total), 0)),
@@ -448,6 +450,8 @@ export const reportHandlers = [
           refunded: money(refunded),
           net_collected: money(collected - refunded),
           ...NOT_YET_RECORDED,
+          returns: returns.length,
+          returned: money(returns.reduce((s, r) => s + cents(r.amount), 0)),
           credit_notes: credits.length,
           credited: money(credits.reduce((s, n) => s + cents(n.amount), 0)),
         };

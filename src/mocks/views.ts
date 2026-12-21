@@ -28,6 +28,7 @@ import type {
   Leave,
   Medicine,
   MedicineRef,
+  MedicineReturn,
   Patient,
   PatientSummary,
   Payment,
@@ -47,6 +48,7 @@ import {
   dispensedSoFar,
   invoiceFigures,
   isExpired,
+  returnedSoFar,
   paymentRefunded,
   permissionsOf,
   shiftTotals,
@@ -58,6 +60,7 @@ import {
   db,
   type AppointmentRow,
   type BatchRow,
+  type MedicineReturnRow,
   type CashShiftRow,
   type ConsultationRow,
   type CreditNoteRow,
@@ -461,6 +464,7 @@ export function stockRowView(m: MedicineRow): StockRow {
 
 export function dispensationView(d: DispensationRow): Dispensation {
   const inv = byId(db.invoices, d.invoice_id);
+  const returned = returnedSoFar(d.id);
   return {
     id: d.id,
     prescription_id: d.prescription_id,
@@ -477,14 +481,51 @@ export function dispensationView(d: DispensationRow): Dispensation {
         batch_number: b?.batch_number ?? "",
         expiry_date: b?.expiry_date ?? "",
         quantity: l.quantity,
-        returned: 0,
+        returned: returned.get(l.id) ?? 0,
       };
     }),
-    returns: [],
+    returns: db.medicineReturns
+      .filter((r) => r.dispensation_id === d.id)
+      .sort((a, b) => a.returned_at.localeCompare(b.returned_at))
+      .map((r) => medicineReturnView(r, null)),
     dispensed_by: d.dispensed_by,
     dispensed_at: d.dispensed_at,
     override_reason: d.override_reason,
     overridden_warnings: d.overridden_warnings,
+  };
+}
+
+/**
+ * A medicine return. `balance` is what was owed right after it, given only in the 201;
+ * listed under a dispensation, `invoice_balance` and `refunds` are null (guide 3.10).
+ */
+export function medicineReturnView(r: MedicineReturnRow, balance: string | null): MedicineReturn {
+  const inv = byId(db.invoices, r.invoice_id);
+  const d = byId(db.dispensations, r.dispensation_id);
+  return {
+    id: r.id,
+    number: r.number,
+    dispensation_id: r.dispensation_id,
+    invoice: { id: r.invoice_id, number: inv?.number ?? "", total: inv?.total ?? "0.00" },
+    invoice_balance: balance,
+    items: r.lines.map((l) => {
+      const line = d?.lines.find((x) => x.id === l.dispensation_item_id);
+      const b = byId(db.batches, line?.batch_id);
+      return {
+        dispensation_item_id: l.dispensation_item_id,
+        medicine: medicineRef(line?.medicine_id ?? ""),
+        batch_number: b?.batch_number ?? "",
+        quantity: l.quantity,
+        resellable: l.resellable,
+        unit_price: l.unit_price,
+        amount: l.amount,
+      };
+    }),
+    amount: r.amount,
+    reason: r.reason,
+    refunds: balance === null ? null : db.refunds.filter((x) => x.medicine_return_id === r.id).map(refundView),
+    returned_by: r.returned_by,
+    returned_at: r.returned_at,
   };
 }
 

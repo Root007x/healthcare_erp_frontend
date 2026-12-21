@@ -13,6 +13,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
+  DateInput,
   DateTimeText,
   DayText,
   Dialog,
@@ -77,6 +78,7 @@ function BatchDetail() {
   const batchQuery = useBatch(batchId);
   const movementsQuery = useMovements(batchId);
   const [dialog, setDialog] = useState<AdjustKind | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState<Unconfirmed | null>(null);
 
   const batch = batchQuery.data;
@@ -122,6 +124,7 @@ function BatchDetail() {
         actions={
           can("pharmacy:manage") && (
             <>
+              <Button onClick={() => setCorrecting(true)}>Correct expiry date</Button>
               <Button onClick={() => setDialog("adjustment")}>Record adjustment</Button>
               <WithReason reason={empty ? "This batch has no units on hand to write off." : null}>
                 <Button variant="quiet-danger" onClick={() => setDialog("write_off")} disabled={empty}>
@@ -181,6 +184,21 @@ function BatchDetail() {
               { label: "Received on", value: <DateTimeText iso={batch.received_at} /> },
             ]}
           />
+          {batch.expiry_corrections.length > 0 && (
+            <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
+              <Box component="h3" sx={{ m: 0, mb: 0.5, typography: "subtitle2" }}>
+                Expiry date corrected
+              </Box>
+              <Box component="ul" sx={{ m: 0, pl: 2.5, typography: "body2" }}>
+                {batch.expiry_corrections.map((c, i) => (
+                  <li key={i}>
+                    <DayText day={c.from_date} /> to <DayText day={c.to_date} /> on <DateTimeText iso={c.corrected_at} />{" "}
+                    by <Person person={c.corrected_by} />: {c.reason}
+                  </li>
+                ))}
+              </Box>
+            </Box>
+          )}
         </Section>
 
         <Ledger
@@ -190,6 +208,8 @@ function BatchDetail() {
           onRetry={() => movementsQuery.refetch()}
         />
       </Box>
+
+      {can("pharmacy:manage") && correcting && <ExpiryDialog batch={batch} onClose={() => setCorrecting(false)} />}
 
       {can("pharmacy:manage") && dialog && (
         <AdjustDialog
@@ -588,6 +608,108 @@ function AdjustDialog({
             {...register("reason")}
           />
         </Field>
+      </Box>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------ expiry correction */
+
+/**
+ * Guide 3.10: an expiry date typed wrongly when the batch arrived (`pharmacy:manage`). It
+ * counts at once: a past date makes the units expired stock, a later one can make expired
+ * units usable again. The earlier date and the reason stay on the batch.
+ */
+function ExpiryDialog({ batch, onClose }: { batch: Batch; onClose: () => void }) {
+  const qc = useQueryClient();
+  const today = useHospitalToday();
+  const [day, setDay] = useState("");
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<{ day?: string; reason?: string }>({});
+  const [top, setTop] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const wasExpired = batch.expiry_date <= today;
+  const willExpire = !!day && day <= today;
+
+  const submit = async () => {
+    const p: typeof problems = {};
+    if (!day) p.day = "Enter the date printed on the pack.";
+    else if (day === batch.expiry_date) p.day = "That's the date it already has.";
+    const r = reason.trim();
+    if (r.length < 3) p.reason = "Give a reason of at least 3 characters.";
+    else if (r.length > 500) p.reason = "Keep it under 500 characters.";
+    setProblems(p);
+    if (p.day || p.reason) return;
+    setBusy(true);
+    setTop(null);
+    try {
+      await api.post<Batch>(`/batches/${batch.id}/expiry-corrections`, { expiry_date: day, reason: r });
+      toast.success("Expiry date corrected");
+      onClose();
+    } catch (e) {
+      // The same date twice is refused, so a lost answer is safe to check by reloading.
+      setTop(e);
+    } finally {
+      invalidateStock(qc);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Correct the expiry date"
+      description={
+        <>
+          For a date typed wrongly when the batch arrived. It now says <DayText day={batch.expiry_date} long />.
+        </>
+      }
+      size="sm"
+      dismissable={!busy}
+      confirmDiscard={!!day || reason.trim() !== ""}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={busy} onClick={submit}>
+            Correct it
+          </Button>
+        </>
+      }
+    >
+      <Box sx={{ "& > :not(:last-child)": { mb: 2 } }}>
+        <FormError error={top} />
+        <Field label="Expiry date on the pack" htmlFor="expiry-day" error={problems.day} required>
+          <DateInput
+            {...fieldAria("expiry-day", problems.day, true)}
+            min="2000-01-01"
+            max="2999-12-31"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            sx={{ maxWidth: "200px" }}
+          />
+        </Field>
+        <Field label="Reason" htmlFor="expiry-reason" error={problems.reason} required>
+          <Textarea
+            {...fieldAria("expiry-reason", problems.reason, true)}
+            rows={2}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        {day && willExpire && !wasExpired && (
+          <Notice tone="caution" title="These units become expired stock at once">
+            {qty(batch.quantity_on_hand)} units can no longer be dispensed and are left to be written off.
+          </Notice>
+        )}
+        {day && !willExpire && wasExpired && (
+          <Notice tone="caution" title="Expired units become usable again">
+            Dispensing will take from this batch. Check the date on the pack before going ahead.
+          </Notice>
+        )}
       </Box>
     </Dialog>
   );

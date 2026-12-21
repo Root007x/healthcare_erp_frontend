@@ -1000,6 +1000,8 @@ export interface ReturnedLine {
   batch_number: string;
   quantity: number;
   resellable: boolean;
+  /** As billed on the invoice. */
+  unit_price: Money;
   amount: Money;
 }
 

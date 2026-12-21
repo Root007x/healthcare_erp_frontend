@@ -167,6 +167,8 @@ export interface RefundRow extends Refund {
   payment_id: Uuid;
   /** Set when a credit note gave this money back. */
   credit_note_id?: Uuid | null;
+  /** Set when a medicine return gave this money back. */
+  medicine_return_id?: Uuid | null;
 }
 
 /** Calculated: refunds (from RefundRow.credit_note_id). */
@@ -223,6 +225,19 @@ export interface DispensationRow {
   invoice_id: Uuid;
 }
 
+/** A patient giving medicines back (backend `MedicineReturn`, `RT-000001`). */
+export interface MedicineReturnRow {
+  id: Uuid;
+  number: string;
+  dispensation_id: Uuid;
+  invoice_id: Uuid;
+  lines: { dispensation_item_id: Uuid; quantity: number; unit_price: Money; amount: Money; resellable: boolean }[];
+  amount: Money;
+  reason: string;
+  returned_by: PersonRef;
+  returned_at: Instant;
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -271,6 +286,7 @@ export interface Store {
   payments: PaymentRow[];
   refunds: RefundRow[];
   creditNotes: CreditNoteRow[];
+  medicineReturns: MedicineReturnRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -284,6 +300,7 @@ export interface Store {
     receipt: number;
     refund: number;
     creditNote: number;
+    medicineReturn: number;
     shift: number;
   };
 }
@@ -310,13 +327,14 @@ export function emptyStore(): Store {
     payments: [],
     refunds: [],
     creditNotes: [],
+    medicineReturns: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, shift: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, shift: 0 },
   };
 }
 

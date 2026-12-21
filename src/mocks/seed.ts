@@ -25,6 +25,7 @@ import {
   byId,
   createInvoice,
   dispense,
+  sellOverTheCounter,
   invoiceFigures,
   leaveOn,
   nextNumber,
@@ -68,6 +69,7 @@ import {
   type AppointmentRow,
   type BatchRow,
   type CashShiftRow,
+  type MedicineReturnRow,
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
@@ -1164,6 +1166,50 @@ export function seed() {
   db.patients.push(dup);
   log(dupAt, FRONT, "patient.created", "patient", dup.id, dup.id, { patient_number: dup.patient_number });
   log(dupAt + 24 * HOUR, ADMIN, "patient.merged", "patient", dup.id, kept.id, { into: kept.patient_number });
+
+  /* ------------------------------------------- counter sales, returns */
+
+  // Guide 3.10: three over-the-counter sales by the pharmacy. One two days ago was paid in
+  // cash; yesterday's buyer brought back part of theirs before paying; today's is unpaid.
+  const otcMed = (name: string) => db.medicines.find((m) => m.name === name && m.otc && m.unit_price)!;
+  const sales: { back: number; time: string; buyer: PatientRow; items: [string, number][] }[] = [
+    { back: 2, time: "11:20", buyer: adults[3], items: [["Paracetamol", 20], ["Antacid", 1]] },
+    { back: 1, time: "16:05", buyer: adults[5], items: [["Cetirizine", 10], ["Omeprazole", 14]] },
+    { back: 0, time: "09:10", buyer: adults[7], items: [["Paracetamol", 10]] },
+  ];
+  for (const sale of sales) {
+    const ms = Math.min(at(addDays(T, -sale.back), sale.time), Date.now() - 20 * MIN);
+    const d = sellOverTheCounter(
+      sale.buyer.id,
+      sale.items.map(([name, quantity]) => ({ medicine_id: otcMed(name).id, quantity })),
+      null,
+      PHARM,
+      ms,
+      () => undefined,
+    );
+    const inv = byId(db.invoices, d.invoice_id)!;
+    log(ms, PHARM, "pharmacy.sold_over_the_counter", "dispensation", d.id, sale.buyer.id, { invoice_id: inv.id });
+    if (sale.back === 2) pay(inv, cents(inv.total), ms + 3 * MIN, FRONT, "cash");
+    if (sale.back === 1) {
+      // Seven omeprazole capsules back, unopened: the bill drops by their billed price.
+      const line = d.lines.find((l) => l.medicine_id === otcMed("Omeprazole").id)!;
+      const backMs = ms + 40 * MIN;
+      const r: MedicineReturnRow = {
+        id: rng.uuid(),
+        number: nextNumber("medicineReturn"),
+        dispensation_id: d.id,
+        invoice_id: inv.id,
+        lines: [{ dispensation_item_id: line.id, quantity: 7, unit_price: line.unit_price, amount: money(cents(line.unit_price) * 7), resellable: true }],
+        amount: money(cents(line.unit_price) * 7),
+        reason: "Doctor changed the medicine the same evening",
+        returned_by: PHARM,
+        returned_at: iso(backMs),
+      };
+      db.medicineReturns.push(r);
+      addMovement(byId(db.batches, line.batch_id)!, "returned", 7, null, r.number, PHARM, backMs);
+      log(backMs, PHARM, "pharmacy.medicines_returned", "medicine_return", r.id, sale.buyer.id, { number: r.number, amount: r.amount });
+    }
+  }
 
   /* ------------------------------------------------- cash shifts */
 

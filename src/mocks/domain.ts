@@ -108,6 +108,8 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `RF-${n}`;
     case "creditNote":
       return `CN-${n}`;
+    case "medicineReturn":
+      return `RT-${n}`;
     case "shift":
       return `SHIFT-${n}`;
   }
@@ -268,14 +270,14 @@ export interface InvoiceFigures {
 /**
  * Guide 7.5: status and balance are calculated, never stored.
  * balance = total - returned - credited - covered - (paid - refunded).
- * The mock has no medicine returns, credit notes or claims yet, so those are 0.
+ * The mock has no claims on payers yet, so `covered` and `payer_due` are 0.
  */
 export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const payments = db.payments.filter((p) => p.invoice_id === inv.id);
   const paid = payments.reduce((s, p) => s + cents(p.amount), 0);
   const refunded = payments.reduce((s, p) => s + paymentRefunded(p), 0);
   const net = paid - refunded;
-  const returned = 0;
+  const returned = returnedOn(inv.id);
   const credited = creditedOn(inv.id);
   const covered = 0;
   const payer_due = 0;
@@ -375,6 +377,7 @@ export function recordRefund(
   atMs: number,
   cashShiftId: Uuid | null = null,
   creditNoteId: Uuid | null = null,
+  medicineReturnId: Uuid | null = null,
 ): RefundRow {
   const r: RefundRow = {
     id: uuid(),
@@ -385,6 +388,7 @@ export function recordRefund(
     reason,
     cash_shift_id: cashShiftId,
     credit_note_id: creditNoteId,
+    medicine_return_id: medicineReturnId,
     refunded_by: by,
     refunded_at: iso(atMs),
   };
@@ -540,25 +544,49 @@ export function dispense(
     if (med.unit_price === null) throw badRequest(`${medicineLabel(med)} has no selling price yet`);
     perMedicine.set(med.id, (perMedicine.get(med.id) ?? 0) + qty);
   }
-  for (const [medId, qty] of perMedicine) {
-    const { usable } = stockOf(medId, day, atMs);
-    if (qty > usable) {
-      const med = byId(db.medicines, medId)!;
-      throw conflict(`Only ${usable} units of ${medicineLabel(med)} are in stock (unexpired)`);
-    }
-  }
+  requireStock(perMedicine, day, atMs);
 
   const consultation = byId(db.consultations, rx.consultation_id);
   const appointment = byId(db.appointments, consultation?.appointment_id);
+  return handOver({
+    patient_id: appointment?.patient_id ?? "",
+    appointment_id: appointment?.id ?? null,
+    prescription_id: rx.id,
+    lines: [...perItem].map(([itemId, qty]) => ({
+      medicine_id: rx.items.find((i) => i.id === itemId)!.medicine_id,
+      quantity: qty,
+      prescription_item_id: itemId,
+    })),
+    by,
+    atMs,
+  });
+}
+
+/**
+ * Takes stock earliest-expiry-first across unexpired batches and issues one pharmacy
+ * invoice for exactly what was handed over (backend `_hand_over`). Callers check stock
+ * and prices first, so nothing here fails half way.
+ */
+function handOver(input: {
+  patient_id: Uuid;
+  appointment_id: Uuid | null;
+  prescription_id: Uuid | null;
+  lines: { medicine_id: Uuid; quantity: number; prescription_item_id: Uuid | null }[];
+  by: PersonRef;
+  atMs: number;
+  override_reason?: string | null;
+  overridden_warnings?: SafetyWarning[] | null;
+}): DispensationRow {
+  const { by, atMs } = input;
+  const day = dayOf(atMs);
   const dispensationId = uuid();
   const lines: DispensationRow["lines"] = [];
   const invoiceLines: NewLine[] = [];
   const movements: { batch: BatchRow; qty: number }[] = [];
 
-  for (const [itemId, qty] of perItem) {
-    const item = rx.items.find((i) => i.id === itemId)!;
-    const med = byId(db.medicines, item.medicine_id)!;
-    let left = qty;
+  for (const want of input.lines) {
+    const med = byId(db.medicines, want.medicine_id)!;
+    let left = want.quantity;
     const batches = db.batches
       .filter((b) => b.medicine_id === med.id && b.quantity_on_hand > 0 && !isExpired(b, day) && Date.parse(b.received_at) <= atMs)
       .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date) || a.received_at.localeCompare(b.received_at));
@@ -566,7 +594,7 @@ export function dispense(
       if (left <= 0) break;
       const take = Math.min(left, b.quantity_on_hand);
       left -= take;
-      lines.push({ id: uuid(), prescription_item_id: itemId, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
+      lines.push({ id: uuid(), prescription_item_id: want.prescription_item_id, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
       movements.push({ batch: b, qty: take });
     }
     invoiceLines.push({
@@ -574,15 +602,15 @@ export function dispense(
       medicine_id: med.id,
       // As the backend writes it: name, strength and form.
       description: [med.name, med.strength, med.form].filter(Boolean).join(" "),
-      quantity: qty,
+      quantity: want.quantity,
       unit_price: med.unit_price!,
       category: "medicines",
     });
   }
 
   const invoice = createInvoice({
-    patient_id: appointment?.patient_id ?? "",
-    appointment_id: appointment?.id ?? null,
+    patient_id: input.patient_id,
+    appointment_id: input.appointment_id,
     lines: invoiceLines,
     issued_by: by,
     at: atMs,
@@ -592,19 +620,89 @@ export function dispense(
 
   const d: DispensationRow = {
     id: dispensationId,
-    prescription_id: rx.id,
-    patient_id: appointment?.patient_id ?? "",
+    prescription_id: input.prescription_id,
+    patient_id: input.patient_id,
     admission_id: null,
     dispensed_by: by,
     dispensed_at: iso(atMs),
-    override_reason: null,
-    overridden_warnings: null,
+    override_reason: input.override_reason ?? null,
+    overridden_warnings: input.overridden_warnings ?? null,
     lines,
     invoice_id: invoice.id,
   };
   db.dispensations.push(d);
   return d;
 }
+
+/** Stock for each medicine, checked before anything moves (`Only <n> units ...`). */
+function requireStock(perMedicine: Map<Uuid, number>, day: string, atMs: number) {
+  for (const [medId, qty] of perMedicine) {
+    const { usable } = stockOf(medId, day, atMs);
+    if (qty > usable) {
+      const med = byId(db.medicines, medId)!;
+      throw conflict(`Only ${usable} units of ${medicineLabel(med)} are in stock (unexpired)`);
+    }
+  }
+}
+
+export const SALE_WARNINGS =
+  "Check these safety warnings before selling. To sell anyway, send the request again with an override_reason.";
+
+/**
+ * Over the counter (guide 3.10, backend `sell_over_the_counter`): active `otc` medicines
+ * only, safety warnings refuse it unless overridden, then one handover and its invoice.
+ * The caller has checked the patient isn't merged and the medicine ids exist.
+ */
+export function sellOverTheCounter(
+  patientId: Uuid,
+  wanted: { medicine_id: Uuid; quantity: number }[],
+  overrideReason: string | null,
+  by: PersonRef,
+  atMs: number,
+  onWarned: (warnings: SafetyWarning[]) => void,
+): DispensationRow {
+  const meds = wanted.map((w) => byId(db.medicines, w.medicine_id)!);
+  const inactive = meds.filter((m) => !m.is_active).map((m) => m.name).sort();
+  if (inactive.length) throw badRequest(`These medicines are no longer in use: ${inactive.join(", ")}`);
+  const prescriptionOnly = meds.filter((m) => !m.otc).map((m) => m.name).sort();
+  if (prescriptionOnly.length) throw badRequest(`These medicines need a prescription: ${prescriptionOnly.join(", ")}`);
+  const warnings = safetyWarnings(patientId, meds.map((m) => m.id));
+  if (warnings.length && !overrideReason) {
+    onWarned(warnings);
+    throw conflict(SALE_WARNINGS, { warnings });
+  }
+  for (const m of meds) if (m.unit_price === null) throw badRequest(`${medicineLabel(m)} has no selling price yet`);
+  requireStock(new Map(wanted.map((w) => [w.medicine_id, w.quantity])), dayOf(atMs), atMs);
+  return handOver({
+    patient_id: patientId,
+    appointment_id: null,
+    prescription_id: null,
+    lines: wanted.map((w) => ({ ...w, prescription_item_id: null })),
+    by,
+    atMs,
+    override_reason: warnings.length ? overrideReason : null,
+    overridden_warnings: warnings.length ? warnings : null,
+  });
+}
+
+/* ------------------------------------------------------- medicine returns */
+
+/** Units of each handover line already given back. */
+export function returnedSoFar(dispensationId: Uuid): Map<Uuid, number> {
+  const out = new Map<Uuid, number>();
+  for (const r of db.medicineReturns) {
+    if (r.dispensation_id !== dispensationId) continue;
+    for (const l of r.lines) out.set(l.dispensation_item_id, (out.get(l.dispensation_item_id) ?? 0) + l.quantity);
+  }
+  return out;
+}
+
+/** Taken off the invoice by medicine returns, in cents. */
+export function returnedOn(invoiceId: Uuid): number {
+  return db.medicineReturns.filter((r) => r.invoice_id === invoiceId).reduce((s, r) => s + cents(r.amount), 0);
+}
+
+export const NOT_RESELLABLE = "Returned by the patient, not resellable";
 
 /* ------------------------------------------------------------- periods */
 

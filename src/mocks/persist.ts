@@ -22,7 +22,8 @@ const DB_PREFIX = "erp.mock.db.";
 //     lines `id`; payments and refunds `cash_shift_id`; dispensation lines `id`.
 // v8: users carry two-factor fields; auditor@ has it on.
 // v9: cash shifts and credit notes.
-const DB_KEY = `${DB_PREFIX}v9`;
+// v10: over-the-counter sales and medicine returns.
+const DB_KEY = `${DB_PREFIX}v10`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

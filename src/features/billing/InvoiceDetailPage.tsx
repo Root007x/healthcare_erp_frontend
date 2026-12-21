@@ -127,7 +127,12 @@ function InvoiceDetail() {
                 Issued <DateTimeText iso={inv.issued_at} />
                 {inv.issued_by?.full_name && ` by ${inv.issued_by.full_name}`}
               </span>
-              {pharmacy && <span>From the pharmacy</span>}
+              {pharmacy &&
+                (inv.dispensation_id && can("pharmacy:read") ? (
+                  <TextLink href={`/pharmacy/handovers/${inv.dispensation_id}`}>From the pharmacy: open the handover</TextLink>
+                ) : (
+                  <span>From the pharmacy</span>
+                ))}
               {inv.appointment_id && <TextLink href={`/appointments/${inv.appointment_id}`}>Open the visit</TextLink>}
             </>
           }

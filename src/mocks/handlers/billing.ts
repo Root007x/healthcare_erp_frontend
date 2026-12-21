@@ -53,10 +53,21 @@ const getCreditNote = (id: string) => mustFind(db.creditNotes, id, "Credit note 
  * payments newest first. Cash comes out of the actor's drawer only for cash payments;
  * other payments go back the way they were paid.
  */
-function planGiveBack(ctx: Ctx, inv: InvoiceRow, amountCents: number, method: PaymentMethod | null | undefined) {
+/**
+ * Money going back because a bill was lowered (backend `plan_give_back`): newest payment
+ * first; cash only goes back for cash payments (others go back their own way). Checks
+ * everything, including the drawer, before anything is written.
+ */
+export function planGiveBack(
+  ctx: Ctx,
+  inv: InvoiceRow,
+  amountCents: number,
+  method: PaymentMethod | null | undefined,
+  because: "credit note" | "return" = "credit note",
+) {
   if (amountCents <= 0) return { parts: [] as { p: PaymentRow; portion: number; by: PaymentMethod }[], drawer: null };
   ctx.require("billing:refund");
-  if (!method) throw badRequest(`This credit note gives back ${money(amountCents)}; say how (refund_method)`);
+  if (!method) throw badRequest(`This ${because} gives back ${money(amountCents)}; say how (refund_method)`);
   const parts: { p: PaymentRow; portion: number; by: PaymentMethod }[] = [];
   let left = amountCents;
   const newestFirst = db.payments

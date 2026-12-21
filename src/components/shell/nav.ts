@@ -9,6 +9,7 @@ import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
 import FormatListNumberedRounded from "@mui/icons-material/FormatListNumberedRounded";
 import InventoryRounded from "@mui/icons-material/InventoryRounded";
 import LocalPharmacyRounded from "@mui/icons-material/LocalPharmacyRounded";
+import ShoppingBagRounded from "@mui/icons-material/ShoppingBagRounded";
 import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
 import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
 import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
@@ -74,6 +75,7 @@ export const NAV: NavGroup[] = [
     label: "Pharmacy",
     items: [
       { href: "/pharmacy/dispense", label: "Dispensing", icon: MedicationRounded, all: ["pharmacy:dispense"] },
+      { href: "/pharmacy/sale", label: "Counter sale", icon: ShoppingBagRounded, all: ["pharmacy:dispense"] },
       { href: "/pharmacy", label: "Stock", icon: InventoryRounded, all: ["pharmacy:read"] },
       { href: "/pharmacy/medicines", label: "Medicines", icon: LocalPharmacyRounded, all: ["medicines:read"] },
     ],

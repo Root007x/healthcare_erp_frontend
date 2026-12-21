@@ -3,7 +3,19 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { invalidatePrescription } from "@/api/prescriptions";
-import type { Batch, Dispensation, ExpiringBatch, Medicine, MedicineForm, Page, StockMovement, StockRow } from "@/api/types";
+import { fetchAllPages } from "@/api/paging";
+import type {
+  Batch,
+  Dispensation,
+  ExpiringBatch,
+  Medicine,
+  MedicineForm,
+  MedicineReturn,
+  Page,
+  PaymentMethod,
+  StockMovement,
+  StockRow,
+} from "@/api/types";
 
 /**
  * Query keys for the pharmacy module. Everything under "pharmacy" is stock data that a
@@ -20,12 +32,14 @@ export const pharmacyKeys = {
   batches: (medicineId: string, includeEmpty: boolean) => ["pharmacy", "batches", medicineId, { includeEmpty }] as const,
   batch: (batchId: string) => ["pharmacy", "batch", batchId] as const,
   movements: (batchId: string) => ["pharmacy", "movements", batchId] as const,
+  handover: (dispensationId: string) => ["pharmacy", "handover", dispensationId] as const,
 };
 
 export const medicineKeys = {
   all: ["medicines"] as const,
   list: (f: MedicineFilters) => ["medicines", "list", f] as const,
   detail: (id: string) => ["medicines", "detail", id] as const,
+  otc: ["medicines", "otc"] as const,
 };
 
 /* ------------------------------------------------------------------ stock */
@@ -126,6 +140,14 @@ export function useMovements(id: string | undefined) {
   });
 }
 
+/** Everything the counter may sell without a prescription (`GET /medicines?otc=true`). */
+export function useOtcMedicines() {
+  return useQuery({
+    queryKey: medicineKeys.otc,
+    queryFn: ({ signal }) => fetchAllPages<Medicine>("/medicines", { otc: true }, signal),
+  });
+}
+
 /* ------------------------------------------------------------- dispensing */
 
 export interface DispenseLine {
@@ -137,6 +159,41 @@ export function dispense(prescriptionId: string, items: DispenseLine[]) {
   return api.post<Dispensation>(`/prescriptions/${prescriptionId}/dispense`, { items });
 }
 
+/** One handover (prescription or counter sale) with what came back (guide 3.10). */
+export function fetchHandover(id: string, signal?: AbortSignal) {
+  return api.get<Dispensation>(`/pharmacy/dispensations/${id}`, undefined, signal);
+}
+
+export function useHandover(id: string | undefined) {
+  return useQuery({
+    queryKey: pharmacyKeys.handover(id ?? ""),
+    queryFn: ({ signal }) => fetchHandover(id!, signal),
+    enabled: !!id,
+  });
+}
+
+export interface SaleLine {
+  medicine_id: string;
+  quantity: number;
+}
+
+export function sell(body: { patient_id: string; items: SaleLine[]; override_reason?: string }) {
+  return api.post<Dispensation>("/pharmacy/sales", body);
+}
+
+export interface ReturnLine {
+  dispensation_item_id: string;
+  quantity: number;
+  resellable: boolean;
+}
+
+export function returnMedicines(
+  dispensationId: string,
+  body: { items: ReturnLine[]; reason: string; refund_method?: PaymentMethod },
+) {
+  return api.post<MedicineReturn>(`/pharmacy/dispensations/${dispensationId}/returns`, body);
+}
+
 /* ----------------------------------------------------------- invalidation */
 
 /** After any stock write: stock lists, batches, ledgers, dashboard. */
@@ -144,6 +201,21 @@ export function invalidateStock(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: pharmacyKeys.all });
   void qc.invalidateQueries({ queryKey: ["dashboard"] });
   void qc.invalidateQueries({ queryKey: ["reports"] });
+}
+
+/**
+ * A counter sale or a return: stock moved and an invoice was issued or lowered (maybe with
+ * money back), so stock, the handover, billing, cash shifts and balances all refresh.
+ */
+export function invalidateAfterHandover(qc: QueryClient) {
+  invalidateStock(qc);
+  void qc.invalidateQueries({ queryKey: ["invoices"] });
+  void qc.invalidateQueries({ queryKey: ["billing"] });
+  void qc.invalidateQueries({ queryKey: ["payments"] });
+  void qc.invalidateQueries({ queryKey: ["cash-shifts"] });
+  void qc.invalidateQueries({
+    predicate: (q) => q.queryKey.some((k) => typeof k === "string" && k.includes("balance")),
+  });
 }
 
 /**

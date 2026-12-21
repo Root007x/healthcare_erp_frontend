@@ -1,15 +1,41 @@
 /** Medicine catalogue, batches, the stock ledger, alerts and dispensing (guide 3.10, 7.6). */
-import type { MedicineForm, MovementKind } from "@/api/types";
-import { addMovement, audit, dispense, EXPIRY_WARNING_DAYS, isExpired, mustFind, stockOf } from "../domain";
+import type { MedicineForm, MovementKind, PaymentMethod } from "@/api/types";
+import {
+  addMovement,
+  audit,
+  byId,
+  dispense,
+  EXPIRY_WARNING_DAYS,
+  invoiceFigures,
+  isExpired,
+  mustFind,
+  nextNumber,
+  NOT_RESELLABLE,
+  recordRefund,
+  returnedSoFar,
+  sellOverTheCounter,
+  stockOf,
+} from "../domain";
 import { badRequest, conflict } from "../lib/errors";
 import { created, page, route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { uuid } from "../lib/random";
 import { addDays, nowIso, today } from "../lib/time";
 import { queryBool, queryInt, querySearch, Validator } from "../lib/validate";
-import { db, type BatchRow, type MedicineRow } from "../store";
-import { batchView, dispensationView, dispensingStatusView, expiringView, medicineView, movementView, stockRowView } from "../views";
+import { db, type BatchRow, type MedicineReturnRow, type MedicineRow } from "../store";
+import {
+  batchView,
+  dispensationView,
+  dispensingStatusView,
+  expiringView,
+  medicineReturnView,
+  medicineView,
+  movementView,
+  stockRowView,
+} from "../views";
+import { planGiveBack } from "./billing";
 import { auditCtx } from "./guards";
+import { getPatient } from "./patients";
 import { getPrescription, patientOfPrescription } from "./prescriptions";
 
 const FORMS: readonly MedicineForm[] = [
@@ -19,6 +45,8 @@ const CATALOGUE_FIELDS = ["name", "generic_name", "form", "strength", "drug_clas
 
 const getMedicine = (id: string) => mustFind(db.medicines, id, "Medicine not found");
 const getBatch = (id: string) => mustFind(db.batches, id, "Batch not found");
+const getDispensation = (id: string) => mustFind(db.dispensations, id, "Dispensation not found");
+const METHODS: readonly PaymentMethod[] = ["cash", "card", "mobile_banking", "bank_transfer", "other"];
 
 const sameMedicine = (a: { name: string; form: string; strength: string | null }, b: MedicineRow) =>
   a.name.toLowerCase() === b.name.toLowerCase() && a.form === b.form && (a.strength ?? "").toLowerCase() === (b.strength ?? "").toLowerCase();
@@ -226,6 +254,35 @@ export const pharmacyHandlers = [
     { perms: ["pharmacy:manage"] },
   ),
 
+  route(
+    "post",
+    "/batches/:batchId/expiry-corrections",
+    (ctx: Ctx) => {
+      const b = getBatch(ctx.params.batchId);
+      const v = new Validator(ctx.body);
+      const expiry = v.day("expiry_date", { required: true });
+      const reason = v.str("reason", { required: true, min: 3, max: 500 });
+      v.done();
+      if (expiry === b.expiry_date) throw badRequest(`This batch already says it expires on ${b.expiry_date}`);
+      const wasExpired = isExpired(b);
+      const before = b.expiry_date;
+      b.expiry_date = expiry!;
+      b.expiry_corrections = [
+        ...(b.expiry_corrections ?? []),
+        { from_date: before, to_date: expiry!, reason: reason!, corrected_by: ctx.actor, corrected_at: nowIso() },
+      ];
+      auditCtx(ctx, {
+        action: "stock.expiry_corrected",
+        resource_type: "batch",
+        resource_id: b.id,
+        // Expired stock made usable again, or usable stock made expired.
+        details: { from_date: before, to_date: expiry, alert: wasExpired !== isExpired(b) },
+      });
+      return created(batchView(b));
+    },
+    { perms: ["pharmacy:manage"] },
+  ),
+
   /* ------------------------------------------------------------ alerts */
   route(
     "get",
@@ -269,6 +326,172 @@ export const pharmacyHandlers = [
       return dispensingStatusView(rx);
     },
     { perms: ["pharmacy:read", "prescriptions:read"] },
+  ),
+
+  /* ------------------------------------------------- over the counter */
+  route(
+    "post",
+    "/pharmacy/sales",
+    (ctx: Ctx) => {
+      const v = new Validator(ctx.body);
+      const patientId = v.uuid("patient_id", { required: true });
+      const list = v.list("items", { required: true, min: 1, max: 30 }) ?? [];
+      const overrideReason = v.str("override_reason", { min: 3, max: 500 });
+      const wanted: { medicine_id: string; quantity: number }[] = [];
+      list.forEach((raw, i) => {
+        const iv = new Validator((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, ["body", "items", i], v.errors);
+        const medicineId = iv.uuid("medicine_id", { required: true });
+        const quantity = iv.int("quantity", { required: true, min: 1, max: 100_000 });
+        if (medicineId && quantity) wanted.push({ medicine_id: medicineId, quantity });
+      });
+      if (new Set(wanted.map((w) => w.medicine_id)).size < wanted.length) {
+        v.push("value_error", ["items"], "Value error, list each medicine once, with its total quantity", list);
+      }
+      v.done();
+      const patient = getPatient(patientId!);
+      if (patient.merged_into) {
+        throw badRequest(`This patient was merged into ${patient.merged_into.patient_number}`);
+      }
+      const unknown = wanted.filter((w) => !byId(db.medicines, w.medicine_id)).map((w) => w.medicine_id);
+      if (unknown.length) throw badRequest(`Unknown medicine id(s): ${unknown.join(", ")}`);
+      const d = sellOverTheCounter(patient.id, wanted, overrideReason ?? null, ctx.actor, Date.now(), (warnings) =>
+        auditCtx(ctx, {
+          action: "pharmacy.sale_safety_warned",
+          resource_type: "patient",
+          resource_id: patient.id,
+          patient_id: patient.id,
+          details: { warnings: [...new Set(warnings.map((w) => w.kind))].sort() },
+        }),
+      );
+      auditCtx(ctx, {
+        action: "pharmacy.sold_over_the_counter",
+        resource_type: "dispensation",
+        resource_id: d.id,
+        patient_id: patient.id,
+        details: { invoice_id: d.invoice_id, overridden: [...new Set((d.overridden_warnings ?? []).map((w) => w.kind))].sort() },
+      });
+      return created(dispensationView(d));
+    },
+    { perms: ["pharmacy:dispense"] },
+  ),
+
+  /* --------------------------------------------------------- handovers */
+  route(
+    "get",
+    "/pharmacy/dispensations/:dispensationId",
+    (ctx: Ctx) => {
+      const d = getDispensation(ctx.params.dispensationId);
+      if (d.prescription_id) ctx.require("prescriptions:read");
+      auditCtx(ctx, { action: "dispensation.viewed", resource_type: "dispensation", resource_id: d.id, patient_id: d.patient_id });
+      return dispensationView(d);
+    },
+    { perms: ["pharmacy:read"] },
+  ),
+
+  route(
+    "post",
+    "/pharmacy/dispensations/:dispensationId/returns",
+    (ctx: Ctx) => {
+      const d = getDispensation(ctx.params.dispensationId);
+      const v = new Validator(ctx.body);
+      const list = v.list("items", { required: true, min: 1, max: 30 }) ?? [];
+      const reason = v.str("reason", { required: true, min: 3, max: 500 });
+      const refundMethod = v.oneOf("refund_method", METHODS);
+      const wanted: { dispensation_item_id: string; quantity: number; resellable: boolean }[] = [];
+      list.forEach((raw, i) => {
+        const iv = new Validator((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, ["body", "items", i], v.errors);
+        const itemId = iv.uuid("dispensation_item_id", { required: true });
+        const quantity = iv.int("quantity", { required: true, min: 1, max: 100_000 });
+        const resellable = iv.bool("resellable");
+        if (itemId && quantity) wanted.push({ dispensation_item_id: itemId, quantity, resellable: resellable ?? true });
+      });
+      if (new Set(wanted.map((w) => w.dispensation_item_id)).size < wanted.length) {
+        v.push("value_error", ["items"], "Value error, list each dispensed line once, with its total quantity", list);
+      }
+      v.done();
+
+      // Every check before any write (backend `record_return`).
+      if (wanted.some((w) => !w.resellable)) ctx.require("pharmacy:manage");
+      const inv = mustFind(db.invoices, d.invoice_id, "Invoice not found");
+      const f = invoiceFigures(inv);
+      if (f.covered > 0) {
+        throw badRequest("An insurer or company covers part of this invoice, so its medicines can't be returned: hand the claim back first");
+      }
+      if (f.credited > 0) {
+        throw badRequest(
+          "A credit note already lowered this invoice, so its medicines can't be returned at their full price: cancel the credit note first",
+        );
+      }
+      const back = returnedSoFar(d.id);
+      const lines: MedicineReturnRow["lines"] = [];
+      for (const w of wanted) {
+        const line = d.lines.find((l) => l.id === w.dispensation_item_id);
+        if (!line) throw badRequest("That item isn't part of this handover");
+        const left = line.quantity - (back.get(line.id) ?? 0);
+        if (w.quantity > left) {
+          const med = byId(db.medicines, line.medicine_id);
+          const batch = byId(db.batches, line.batch_id);
+          throw badRequest(`Only ${left} of ${med?.name ?? "this medicine"} (batch ${batch?.batch_number ?? "?"}) can still be returned`);
+        }
+      }
+      if (cents(inv.discount_amount) > 0) throw badRequest("Returns aren't possible on a discounted invoice");
+      for (const w of wanted) {
+        const line = d.lines.find((l) => l.id === w.dispensation_item_id)!;
+        // The price the invoice charged for this medicine, not today's.
+        const price = inv.items.find((i) => i.medicine_id === line.medicine_id)?.unit_price ?? line.unit_price;
+        lines.push({
+          dispensation_item_id: line.id,
+          quantity: w.quantity,
+          unit_price: price,
+          amount: money(cents(price) * w.quantity),
+          resellable: w.resellable,
+        });
+      }
+      const amount = lines.reduce((s, l) => s + cents(l.amount), 0);
+      const owedAfter = f.balance - amount;
+      const plan = planGiveBack(ctx, inv, Math.max(0, -owedAfter), refundMethod, "return");
+
+      const r: MedicineReturnRow = {
+        id: uuid(),
+        number: nextNumber("medicineReturn"),
+        dispensation_id: d.id,
+        invoice_id: inv.id,
+        lines,
+        amount: money(amount),
+        reason: reason!,
+        returned_by: ctx.actor,
+        returned_at: nowIso(),
+      };
+      db.medicineReturns.push(r);
+      const now = Date.now();
+      for (const l of lines) {
+        const batch = byId(db.batches, d.lines.find((x) => x.id === l.dispensation_item_id)!.batch_id)!;
+        addMovement(batch, "returned", l.quantity, null, r.number, ctx.actor, now);
+        if (!l.resellable) addMovement(batch, "write_off", -l.quantity, NOT_RESELLABLE, r.number, ctx.actor, now);
+      }
+      for (const part of plan.parts) {
+        const shift = part.by === "cash" ? (plan.drawer?.id ?? null) : null;
+        recordRefund(part.p, part.portion, part.by, r.reason, ctx.actor, now, shift, null, r.id);
+      }
+      auditCtx(ctx, {
+        action: "pharmacy.medicines_returned",
+        resource_type: "medicine_return",
+        resource_id: r.id,
+        patient_id: d.patient_id,
+        details: {
+          number: r.number,
+          dispensation: d.id,
+          invoice: inv.number,
+          lines: lines.length,
+          units: lines.reduce((s, l) => s + l.quantity, 0),
+          written_off: lines.filter((l) => !l.resellable).reduce((s, l) => s + l.quantity, 0),
+          amount: r.amount,
+          cash_back: money(Math.max(0, -owedAfter)),
+        },
+      });
+      return created(medicineReturnView(r, money(Math.max(0, owedAfter))));
+    },
+    { perms: ["pharmacy:dispense"] },
   ),
 
   route(

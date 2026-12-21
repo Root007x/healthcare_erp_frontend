@@ -57,6 +57,9 @@ land on `/accept-invite` and `/reset-password`.
 | 3.1 The hospital requires two-factor login: its 403 is caught once and routes to set-up (the only other `detail` the app matches, as the guide asks) | `onTwoFactorRequired` in `src/api/client.ts`, `src/auth/AuthProvider.tsx` |
 | 3.9 Cash shifts: the shift shown on the billing desk and inside cash payment and refund dialogs (opened from there), count and reason to close, manager list and close-out sheet | `src/features/cash-shifts/`, `src/api/cashShifts.ts` |
 | 3.9 Credit notes: hidden from whoever issued, took a payment on or claimed the invoice; money back predicted before sending; cancelling | `src/features/billing/creditNotes.tsx`, `CreditNotesPage.tsx` |
+| 3.10 Counter sales: over-the-counter medicines only, safety warnings with a reason to sell anyway, payment from the result | `src/features/pharmacy/CounterSalePage.tsx` |
+| 3.10 Medicine returns: per batch line, write-off for opened ones only with `pharmacy:manage`, money back predicted from the invoice when visible, never resent | `src/features/pharmacy/HandoverPage.tsx`, `ReturnDialog.tsx` |
+| 3.10 Expiry date corrections, with the earlier dates on the batch | `ExpiryDialog` in `src/features/pharmacy/BatchDetailPage.tsx` |
 | 3.11 Dues by age of debt, with CSV | `src/features/billing/DuesPage.tsx` |
 | 3.14 Printouts are the API's PDFs, fetched with the token and opened in a new tab (downloaded if the tab is blocked); receipts also keep an 80 mm slip for thermal printers | `openPdf` in `src/api/client.ts`, `src/components/print/PdfButton.tsx` |
 | 4.2–4.3 Token storage, single-flight refresh across tabs (Web Locks), re-read under lock, store new token first, 401 on refresh signs out | `src/api/session.ts`, `src/api/client.ts` |
