@@ -19,6 +19,8 @@ import type {
   VaccinationScheduleDose,
   Immunization,
   Consent,
+  BirthRecord,
+  DeathRecord,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -393,6 +395,14 @@ export interface ConsentRow extends Omit<Consent, "status" | "explained_by"> {
   explained_by_id: Uuid | null;
 }
 
+export interface BirthRecordRow extends Omit<BirthRecord, "attended_by"> {
+  attended_by_id: Uuid | null;
+}
+
+export interface DeathRecordRow extends Omit<DeathRecord, "certified_by"> {
+  certified_by_id: Uuid;
+}
+
 export interface SmsRow extends SmsMessage {
   patient_id: Uuid;
 }
@@ -462,6 +472,8 @@ export interface Store {
   vaccinationSchedules: VaccinationScheduleRow[];
   immunizations: ImmunizationRow[];
   consents: ConsentRow[];
+  births: BirthRecordRow[];
+  deaths: DeathRecordRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -484,6 +496,8 @@ export interface Store {
     certificate: number;
     referralLetter: number;
     shift: number;
+    birth: number;
+    death: number;
   };
 }
 
@@ -526,13 +540,15 @@ export function emptyStore(): Store {
     vaccinationSchedules: [],
     immunizations: [],
     consents: [],
+    births: [],
+    deaths: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0 },
   };
 }
 

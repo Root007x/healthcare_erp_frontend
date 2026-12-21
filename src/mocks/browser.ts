@@ -63,6 +63,9 @@
  *   Consents: P-000001 has surgery and anaesthesia consents (and one recorded by
  *   mistake); another patient refused a transfusion, another withdrew an endoscopy
  *   consent; a child's admission was signed by the mother.
+ *   Births and deaths: P-000005 had a baby three days ago (the first record cancelled
+ *   for a wrong weight); P-000060 died yesterday (DEATH-000001) with visits still booked,
+ *   so booking, walk-ins and check-in answer 400.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

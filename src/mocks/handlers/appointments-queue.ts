@@ -1,6 +1,6 @@
 /** Booking, rescheduling, cancelling, walk-ins, check-in and the day's queue (guide 3.3, 3.4, 7.1). */
 import type { AppointmentStatus, Queue } from "@/api/types";
-import { addEvent, byId, claimSlot, hasUpcoming, leaveOn, mustFind, nextQueueNumber, referralStateOf } from "../domain";
+import { addEvent, byId, claimSlot, hasUpcoming, leaveOn, mustFind, nextQueueNumber, referralStateOf, requireAlive } from "../domain";
 import { badRequest, conflict, notFound } from "../lib/errors";
 import { created, page, route, type Ctx } from "../lib/http";
 import { uuid } from "../lib/random";
@@ -20,6 +20,7 @@ const timeKey = (a: AppointmentRow) => a.start_at ?? a.checked_in_at ?? a.create
 function bookingParties(patientId: string | null | undefined, doctorId: string | null | undefined, departmentId?: string | null) {
   const patient = byId(db.patients, patientId);
   if (!patient) throw badRequest("Unknown patient");
+  requireAlive(patient.id);
   const doctor = byId(db.staff, doctorId);
   if (!doctor || doctor.staff_type !== "doctor" || !doctor.doctor) throw badRequest("Unknown doctor");
   if (!doctor.is_active) throw badRequest("This doctor is deactivated");
@@ -283,6 +284,7 @@ export const appointmentHandlers = [
       const a = getAppointment(ctx.params.appointmentId);
       if (a.status !== "scheduled") throw badRequest(`${aStatus(a.status)} can't be checked in`);
       if (a.queue_date !== today()) throw badRequest("Patients can only check in on the day of their appointment");
+      requireAlive(a.patient_id);
       a.status = "checked_in";
       a.queue_number = nextQueueNumber(a.doctor_id, a.queue_date);
       a.checked_in_at = nowIso();

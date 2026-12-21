@@ -40,6 +40,8 @@ import { PatientDocumentsTab } from "@/features/documents/PatientDocumentsTab";
 import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
 import { VaccinationsTab } from "@/features/vaccinations/VaccinationsTab";
 import { ConsentsTab } from "@/features/consents/ConsentsTab";
+import { BirthsDeathsTab } from "@/features/vitalRecords/BirthsDeathsTab";
+import { DeathBanner } from "./DeathBanner";
 import { PatientOverviewTab } from "./PatientOverviewTab";
 import { ExportRecordDialog } from "./ExportRecordDialog";
 import { MergePatientDialog } from "./MergePatientDialog";
@@ -116,6 +118,7 @@ function Chart() {
     { key: "vitals", label: "Vital signs", show: can("vitals:read") },
     { key: "vaccinations", label: "Vaccinations", show: can("immunizations:read") },
     { key: "consents", label: "Consents", show: can("consents:read") },
+    { key: "births-deaths", label: "Births and death", show: can("vital_records:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
@@ -127,6 +130,7 @@ function Chart() {
   return (
     <>
       <ChartHeader patient={patient} />
+      {can("vital_records:read") && <DeathBanner patientId={patient.id} />}
       {can("medical_history:read") && <AllergyBanner patientId={patient.id} />}
 
       <Tabs value={current} onValueChange={(v) => setTab(v)} sx={{ mt: 3 }}>
@@ -157,6 +161,7 @@ function Chart() {
         <TabPanel value="consents">
           {current === "consents" && <ConsentsTab patientId={patient.id} patientName={patient.full_name} />}
         </TabPanel>
+        <TabPanel value="births-deaths">{current === "births-deaths" && <BirthsDeathsTab patient={patient} />}</TabPanel>
         <TabPanel value="consultations">
           {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}
         </TabPanel>

@@ -81,6 +81,7 @@ import {
   type SmsRow,
   type ImmunizationRow,
   type ConsentRow,
+  type BirthRecordRow,
   type VaccinationScheduleRow,
   type PrescriptionItemRow,
   type CertificateRow,
@@ -1999,6 +2000,72 @@ export function seed() {
         signed_by: "representative",
         representative_name: "Shahnaz Parvin",
         representative_relationship: "Mother",
+      });
+    }
+  }
+
+  /* ------------------------------------------------- births and deaths */
+
+  // Guide 3.2: a mother with a baby born three days ago (one record cancelled for a
+  // wrong weight and recorded again), and a patient who died yesterday in the emergency
+  // department, certified by the demo doctor, with a booking still on the books.
+  {
+    const nurseStaff = db.staff.find((st) => st.staff_type === "nurse" && st.is_active);
+    const mother = db.patients.find(
+      (p) => !p.merged_into && p.sex === "female" && p.date_of_birth && p.date_of_birth < addDays(T, -20 * 366) && p.date_of_birth > addDays(T, -40 * 366),
+    );
+    if (mother) {
+      const born = iso(at(addDays(T, -3), "04:25"));
+      const birth = (weight: number, recordedAt: string): BirthRecordRow => {
+        const row: BirthRecordRow = {
+          id: rng.uuid(),
+          number: nextNumber("birth"),
+          patient_id: mother.id,
+          born_at: born,
+          outcome: "live_birth",
+          sex: "male",
+          weight_grams: weight,
+          delivery_method: "vaginal",
+          gestation_weeks: 39,
+          birth_order: 1,
+          baby_name: null,
+          father_name: "Rafiqul Islam",
+          attended_by_id: nurseStaff?.id ?? null,
+          admission_id: null,
+          notes: null,
+          cancellation: null,
+          recorded_by: NURSE,
+          recorded_at: recordedAt,
+        };
+        db.births.push(row);
+        return row;
+      };
+      const wrong = birth(3900, iso(at(addDays(T, -3), "05:10")));
+      wrong.cancellation = { reason: "Weight entered as 3900 g; the baby weighed 2900 g", cancelled_by: NURSE, cancelled_at: iso(at(addDays(T, -3), "07:40")) };
+      birth(2900, iso(at(addDays(T, -3), "07:45")));
+    }
+    const upcoming = new Set(db.appointments.filter((a) => a.status === "scheduled" && a.queue_date > T).map((a) => a.patient_id));
+    const deceased = [...db.patients]
+      .reverse()
+      .find((p) => !p.merged_into && upcoming.has(p.id) && p.date_of_birth && p.date_of_birth < addDays(T, -60 * 366) && !db.consents.some((c) => c.patient_id === p.id));
+    if (deceased) {
+      db.deaths.push({
+        id: rng.uuid(),
+        number: nextNumber("death"),
+        patient_id: deceased.id,
+        died_at: iso(at(addDays(T, -1), "22:15")),
+        place: "emergency",
+        admission_id: null,
+        immediate_cause: "Cardiogenic shock",
+        due_to_1: "Acute anterior myocardial infarction",
+        due_to_2: "Coronary artery disease",
+        due_to_3: null,
+        other_conditions: "Type 2 diabetes",
+        manner: "natural",
+        certified_by_id: demo.row.id,
+        cancellation: null,
+        recorded_by: DEMO_DOC,
+        recorded_at: iso(at(addDays(T, -1), "23:00")),
       });
     }
   }

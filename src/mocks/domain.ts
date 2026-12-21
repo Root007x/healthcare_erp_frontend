@@ -129,7 +129,21 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `REF-${n}`;
     case "shift":
       return `SHIFT-${n}`;
+    case "birth":
+      return `BIRTH-${n}`;
+    case "death":
+      return `DEATH-${n}`;
   }
+}
+
+/** The live death record of a patient, if one stands (at most one does). */
+export function deathOf(patientId: Uuid) {
+  return db.deaths.find((d) => d.patient_id === patientId && !d.cancellation);
+}
+
+/** No new visits, walk-ins, check-ins or moved bookings once a death is recorded (400). */
+export function requireAlive(patientId: Uuid) {
+  if (deathOf(patientId)) throw badRequest("This patient's death is recorded");
 }
 
 /* --------------------------------------------------------------- audit */

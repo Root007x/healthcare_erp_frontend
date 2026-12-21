@@ -18,6 +18,7 @@ import { queueDisplayHandlers } from "./queue-display";
 import { patientChartHandlers } from "./patient-chart";
 import { immunizationHandlers } from "./immunizations";
 import { consentHandlers } from "./consents";
+import { vitalRecordHandlers } from "./vital-records";
 import { clinicalHandlers } from "./clinical";
 import { patientHandlers } from "./patients";
 import { pharmacyHandlers } from "./pharmacy";
@@ -50,6 +51,7 @@ export const handlers = [
   ...patientChartHandlers,
   ...immunizationHandlers,
   ...consentHandlers,
+  ...vitalRecordHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,
