@@ -18,6 +18,7 @@ import type {
   VaccinationSchedule,
   VaccinationScheduleDose,
   Immunization,
+  Consent,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -388,6 +389,10 @@ export interface ImmunizationRow extends Omit<Immunization, "vaccine" | "entered
   vaccine_id: Uuid;
 }
 
+export interface ConsentRow extends Omit<Consent, "status" | "explained_by"> {
+  explained_by_id: Uuid | null;
+}
+
 export interface SmsRow extends SmsMessage {
   patient_id: Uuid;
 }
@@ -456,6 +461,7 @@ export interface Store {
   vaccines: VaccineRow[];
   vaccinationSchedules: VaccinationScheduleRow[];
   immunizations: ImmunizationRow[];
+  consents: ConsentRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -519,6 +525,7 @@ export function emptyStore(): Store {
     vaccines: [],
     vaccinationSchedules: [],
     immunizations: [],
+    consents: [],
     cashShifts: [],
     medicines: [],
     batches: [],

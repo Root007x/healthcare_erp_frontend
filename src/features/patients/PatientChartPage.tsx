@@ -39,6 +39,7 @@ import { PatientReferralsTab } from "@/features/referrals/PatientReferralsTab";
 import { PatientDocumentsTab } from "@/features/documents/PatientDocumentsTab";
 import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
 import { VaccinationsTab } from "@/features/vaccinations/VaccinationsTab";
+import { ConsentsTab } from "@/features/consents/ConsentsTab";
 import { PatientOverviewTab } from "./PatientOverviewTab";
 import { ExportRecordDialog } from "./ExportRecordDialog";
 import { MergePatientDialog } from "./MergePatientDialog";
@@ -114,6 +115,7 @@ function Chart() {
     { key: "history", label: "Medical history", show: can("medical_history:read") },
     { key: "vitals", label: "Vital signs", show: can("vitals:read") },
     { key: "vaccinations", label: "Vaccinations", show: can("immunizations:read") },
+    { key: "consents", label: "Consents", show: can("consents:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
@@ -151,6 +153,9 @@ function Chart() {
         </TabPanel>
         <TabPanel value="vaccinations">
           {current === "vaccinations" && <VaccinationsTab patientId={patient.id} patientName={patient.full_name} />}
+        </TabPanel>
+        <TabPanel value="consents">
+          {current === "consents" && <ConsentsTab patientId={patient.id} patientName={patient.full_name} />}
         </TabPanel>
         <TabPanel value="consultations">
           {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}

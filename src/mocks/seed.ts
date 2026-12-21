@@ -80,6 +80,7 @@ import {
   type VitalSignsRow,
   type SmsRow,
   type ImmunizationRow,
+  type ConsentRow,
   type VaccinationScheduleRow,
   type PrescriptionItemRow,
   type CertificateRow,
@@ -1916,6 +1917,90 @@ export function seed() {
     // A PCV 2 recorded on her by mistake (it was her cousin's), withdrawn by the nurse.
     const slip = give(baby.id, epi.doses.find((d) => d.vaccine_id === PCV && d.dose_number === 2)!, addDays(T, -2), true);
     slip.withdrawal = { reason: "Given to her cousin; recorded on the wrong chart", withdrawn_by: NURSE, withdrawn_at: iso(at(addDays(T, -2), "11:05")) };
+  }
+
+  /* ------------------------------------------------------- consents */
+
+  // Guide 3.2: consents and refusals, as signed on paper. The first patient has a surgery
+  // and anaesthesia consent; the second refused a transfusion; the third withdrew a
+  // consent; a child's admission was signed by the mother; one record was entered in error.
+  {
+    const adults = db.patients.filter((p) => !p.merged_into && p.date_of_birth && p.date_of_birth < addDays(T, -18 * 366));
+    const child = db.patients.find((p) => !p.merged_into && p.date_of_birth && p.date_of_birth > addDays(T, -12 * 366) && p.full_name !== "Nafisa Rahman");
+    const consent = (
+      patientId: string,
+      day: string,
+      time: string,
+      fields: Partial<ConsentRow> & Pick<ConsentRow, "kind" | "procedure" | "decision">,
+    ): ConsentRow => {
+      const row: ConsentRow = {
+        id: rng.uuid(),
+        patient_id: patientId,
+        risks_explained: null,
+        signed_by: "patient",
+        representative_name: null,
+        representative_relationship: null,
+        witness_name: null,
+        explained_by_id: demo.row.id,
+        signed_at: iso(at(day, time)),
+        admission_id: null,
+        appointment_id: null,
+        withdrawal: null,
+        recorded_by: NURSE,
+        recorded_at: iso(at(day, time) + 10 * MIN),
+        ...fields,
+      };
+      db.consents.push(row);
+      return row;
+    };
+    const [a, b, c] = adults;
+    if (a) {
+      consent(a.id, addDays(T, -3), "09:40", {
+        kind: "surgery",
+        procedure: "Laparoscopic appendicectomy",
+        decision: "granted",
+        risks_explained: "Bleeding, infection, injury to the bowel, conversion to open surgery.",
+        witness_name: "Rokeya Begum",
+      });
+      consent(a.id, addDays(T, -3), "09:50", {
+        kind: "anaesthesia",
+        procedure: "General anaesthesia for appendicectomy",
+        decision: "granted",
+        risks_explained: "Sore throat, nausea, rarely an allergic reaction.",
+        witness_name: "Rokeya Begum",
+      });
+      // Entered on the wrong form: withdrawn by the nurse who recorded it.
+      const slip = consent(a.id, addDays(T, -3), "09:45", { kind: "procedure", procedure: "Appendicectomy", decision: "granted" });
+      slip.withdrawal = { entered_in_error: true, reason: "Recorded as a procedure; it is the surgery consent above", withdrawn_by: NURSE, withdrawn_at: iso(at(addDays(T, -3), "10:05")) };
+    }
+    if (b) {
+      consent(b.id, addDays(T, -6), "15:20", {
+        kind: "blood_transfusion",
+        procedure: "Transfusion of two units of packed red cells",
+        risks_explained: "Reactions to the blood, fever, rarely infection. Alternatives discussed.",
+        decision: "refused",
+        witness_name: "Abdul Karim",
+      });
+    }
+    if (c) {
+      const w = consent(c.id, addDays(T, -12), "11:00", {
+        kind: "procedure",
+        procedure: "Upper GI endoscopy",
+        risks_explained: "Sore throat, rarely bleeding or a tear.",
+        decision: "granted",
+      });
+      w.withdrawal = { entered_in_error: false, reason: "Decided to wait and try the medicines first", withdrawn_by: DEMO_DOC, withdrawn_at: iso(at(addDays(T, -11), "10:15")) };
+    }
+    if (child) {
+      consent(child.id, addDays(T, -1), "18:30", {
+        kind: "admission",
+        procedure: "Admission to the children's ward for observation",
+        decision: "granted",
+        signed_by: "representative",
+        representative_name: "Shahnaz Parvin",
+        representative_relationship: "Mother",
+      });
+    }
   }
 
   /* ------------------------------------------------- credit notes */

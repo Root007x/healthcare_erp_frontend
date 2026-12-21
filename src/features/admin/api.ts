@@ -2,7 +2,6 @@
 
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { fetchAllPages } from "@/api/paging";
 import type { Department, Page, Role, Specialization, Staff, StaffType, User } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 
@@ -83,17 +82,8 @@ export function useStaffList(f: StaffFilters) {
   });
 }
 
-/** Every staff record (active only unless asked): pickers and "already linked" checks. */
-export function useAllStaff(includeInactive = false, enabled = true) {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: adminKeys.staffAll(includeInactive),
-    queryFn: ({ signal }) =>
-      fetchAllPages<Staff>("/staff", { include_inactive: includeInactive || undefined }, signal),
-    enabled: enabled && can("staff:read"),
-    staleTime: 60_000,
-  });
-}
+/** Shared with other modules' pickers: lives in `@/api/lookups`, under this key. */
+export { useAllStaff } from "@/api/lookups";
 
 export function useStaffMember(id: string | undefined, enabled = true) {
   return useQuery({

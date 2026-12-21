@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import { fetchAllPages } from "./paging";
-import type { Department, Doctor, Permission, Role, Specialization, User } from "./types";
+import type { Department, Doctor, Permission, Role, Specialization, Staff, User } from "./types";
 import { useAuth } from "@/auth/AuthProvider";
 
 /**
@@ -82,5 +82,21 @@ export function useAllUsers(enabled = true) {
     },
     enabled: enabled && can("users:read"),
     staleTime: 30_000,
+  });
+}
+
+/**
+ * Every staff record (active only unless asked): pickers (who explained a consent) and
+ * the admin's "already linked" checks. Under ["staff"], so the admin's staff
+ * invalidations refresh it.
+ */
+export function useAllStaff(includeInactive = false, enabled = true) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: ["staff", "all", { includeInactive }],
+    queryFn: ({ signal }) =>
+      fetchAllPages<Staff>("/staff", { include_inactive: includeInactive || undefined }, signal),
+    enabled: enabled && can("staff:read"),
+    staleTime: 60_000,
   });
 }

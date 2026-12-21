@@ -60,6 +60,9 @@
  *   Vaccinations: the "EPI Bangladesh (under 5)" schedule (a retired Td one for women);
  *   under-5s have their card doses, one missing MR dose 2 (overdue). Nafisa Rahman, ten
  *   weeks old, has her 10-week doses due and a withdrawn PCV dose.
+ *   Consents: P-000001 has surgery and anaesthesia consents (and one recorded by
+ *   mistake); another patient refused a transfusion, another withdrew an endoscopy
+ *   consent; a child's admission was signed by the mother.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
