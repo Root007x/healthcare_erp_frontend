@@ -55,6 +55,10 @@ land on `/accept-invite` and `/reset-password`.
 |---|---|
 | 3.1 Two-factor login: code step at sign-in (challenge in memory only), set-up, recovery codes shown on the login page after enabling, turning off, admin reset | `src/features/auth/LoginPage.tsx`, `src/features/account/TwoFactorSection.tsx`, `src/auth/RecoveryCodes.tsx`, `src/features/admin/UserDetailPage.tsx` |
 | 3.1 The hospital requires two-factor login: its 403 is caught once and routes to set-up (the only other `detail` the app matches, as the guide asks) | `onTwoFactorRequired` in `src/api/client.ts`, `src/auth/AuthProvider.tsx` |
+| 3.3 Follow-up list: due, booked, attended, missed, with a prefilled "Book" link; never the instructions | `src/features/referrals/FollowUpsPage.tsx`, `src/api/referrals.ts` |
+| 3.3 Referral worklist: urgent first, "Referred to me", booking link; the reason only through "Read referral" with `consultations:read` | `src/features/referrals/ReferralsPage.tsx`, `ReferralDialog` in `shared.tsx` |
+| 3.3 Booking and walk-ins carry `follow_up_of` / `referral_id`, ask "Is this the follow-up or referral visit?", and predict the wrong-doctor and wrong-department 400s | `src/features/appointments/VisitFor.tsx`, `BookAppointmentPage.tsx` |
+| 3.6 Referring from the consultation (not to yourself), cancelling by the referring account, never resent after a lost connection; the patient's referrals | `src/features/referrals/ConsultationReferrals.tsx`, `PatientReferralsTab.tsx` |
 | 3.9 Cash shifts: the shift shown on the billing desk and inside cash payment and refund dialogs (opened from there), count and reason to close, manager list and close-out sheet | `src/features/cash-shifts/`, `src/api/cashShifts.ts` |
 | 3.9 Credit notes: hidden from whoever issued, took a payment on or claimed the invoice; money back predicted before sending; cancelling | `src/features/billing/creditNotes.tsx`, `CreditNotesPage.tsx` |
 | 3.10 Counter sales: over-the-counter medicines only, safety warnings with a reason to sell anyway, payment from the result | `src/features/pharmacy/CounterSalePage.tsx` |

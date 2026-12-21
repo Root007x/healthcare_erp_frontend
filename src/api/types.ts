@@ -1123,6 +1123,127 @@ export interface PurchaseOrder extends PurchaseOrderSummary {
   deliveries: Delivery[];
 }
 
+/* ---------- Follow-ups, referrals, certificates, letters (guide 3.3, 3.6) ---------- */
+
+type Cancelled = { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+
+export type FollowUpState = "due" | "booked" | "attended" | "missed";
+
+/** `GET /follow-ups`: who the doctors asked back. Never the instructions. */
+export interface FollowUp {
+  consultation_id: Uuid;
+  patient: PatientSummary;
+  doctor: DoctorRef;
+  visit_date: Day;
+  follow_up_date: Day;
+  state: FollowUpState;
+  /** The upcoming visit (booked) or the completed one (attended). */
+  appointment: Appointment | null;
+}
+
+export type ReferralUrgency = "routine" | "urgent";
+export type ReferralState = "pending" | "booked" | "seen" | "cancelled";
+
+interface ReferralBase {
+  id: Uuid;
+  consultation_id: Uuid;
+  patient: PatientSummary;
+  from_doctor: DoctorRef;
+  to_department: DepartmentRef;
+  /** Null: any doctor in the department. */
+  to_doctor: DoctorRef | null;
+  urgency: ReferralUrgency;
+  referred_at: Instant;
+}
+
+/** On the worklist (`appointments:read`): never the reason. */
+export interface ReferralListed extends ReferralBase {
+  state: ReferralState;
+  appointment: Appointment | null;
+}
+
+/** The referral in full (`consultations:read`, audited). */
+export interface Referral extends ReferralBase {
+  reason: string;
+  referred_by: PersonRef;
+  cancellation: Cancelled;
+}
+
+export type CertificateKind = "sick_leave" | "fitness" | "attendance";
+
+interface IssuedDocument {
+  id: Uuid;
+  number: string;
+  consultation_id: Uuid;
+  patient: PatientSummary;
+  doctor: DoctorRef;
+  /** Copied in when issued (a certificate's only if `show_diagnosis` was set). */
+  diagnosis: string | null;
+  issued_by: PersonRef;
+  issued_at: Instant;
+  cancellation: Cancelled;
+}
+
+/** A medical certificate (`CERT-000001`). Never changes: cancel and issue a new one. */
+export interface Certificate extends IssuedDocument {
+  kind: CertificateKind;
+  unfit_from: Day | null;
+  unfit_until: Day | null;
+  fit_from: Day | null;
+  remarks: string | null;
+}
+
+/** A referral letter to someone outside (`REF-000001`). */
+export interface ReferralLetter extends IssuedDocument {
+  referred_to: string;
+  urgency: ReferralUrgency;
+  reason: string;
+  clinical_summary: string | null;
+}
+
+/* ---------- Prescription templates (guide 3.8) ---------- */
+
+export interface PrescriptionTemplateItem {
+  position: number;
+  medicine: MedicineRef;
+  /** False: the medicine was deactivated; drop or replace it before issuing. */
+  medicine_active: boolean;
+  dose: string;
+  route: Route;
+  frequency: string;
+  duration_days: number | null;
+  quantity: number;
+  instructions: string | null;
+}
+
+/** One of the signed-in user's own templates. */
+export interface PrescriptionTemplate {
+  id: Uuid;
+  name: string;
+  notes: string | null;
+  /** False when any item's medicine is no longer in use. */
+  usable: boolean;
+  items: PrescriptionTemplateItem[];
+  created_at: Instant;
+  updated_at: Instant;
+}
+
+/* ---------- Waiting-room screen (guide 3.4) ---------- */
+
+/** No names and no urgency, on purpose; `waiting_numbers` are not the calling order. */
+export interface DisplayBoard {
+  doctor: { id: Uuid; full_name: string };
+  now_seeing: number | null;
+  waiting_numbers: number[];
+  waiting: number;
+}
+
+export interface QueueDisplay {
+  date: Day;
+  updated_at: Instant;
+  doctors: DisplayBoard[];
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

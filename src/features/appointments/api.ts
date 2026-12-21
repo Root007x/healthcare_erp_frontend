@@ -3,6 +3,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Appointment, AppointmentDetail, AppointmentStatus, Availability, Page, Patient } from "@/api/types";
+import { invalidateReferrals } from "@/api/referrals";
 import { setHospitalZone } from "@/lib/time";
 
 /** Query parameters of GET /appointments (guide 3.4, 6.7). */
@@ -86,7 +87,7 @@ export function usePatientLookup(search: string, limit = 8) {
 
 /**
  * After any appointment change: the lists, details, every doctor's queue and the
- * dashboard depend on it (guide 9.2). Availability is under "appointments" too.
+ * dashboard depend on it (guide 9.2), and so do follow-up and referral states. Availability is under "appointments" too.
  */
 export function invalidateFrontDesk(qc: QueryClient) {
   return Promise.all([
@@ -94,5 +95,6 @@ export function invalidateFrontDesk(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: ["queue"] }),
     qc.invalidateQueries({ queryKey: ["clinical", "appointment"] }),
     qc.invalidateQueries({ queryKey: ["dashboard"] }),
+    invalidateReferrals(qc),
   ]);
 }

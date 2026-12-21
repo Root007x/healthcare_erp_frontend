@@ -73,6 +73,7 @@ import {
   type MedicineReturnRow,
   type DeliveryRow,
   type PurchaseOrderRow,
+  type ReferralRow,
   type SupplierInvoiceRow,
   type SupplierPaymentRow,
   type SupplierReturnRow,
@@ -1172,6 +1173,96 @@ export function seed() {
   db.patients.push(dup);
   log(dupAt, FRONT, "patient.created", "patient", dup.id, dup.id, { patient_number: dup.patient_number });
   log(dupAt + 24 * HOUR, ADMIN, "patient.merged", "patient", dup.id, kept.id, { into: kept.patient_number });
+
+  /* ------------------------------------------ follow-ups and referrals */
+
+  // Guide 3.3: a later visit of the same patient counts for a follow-up only when booked
+  // with `follow_up_of`. Link the first few: some attended, some upcoming; the rest stay
+  // due or missed.
+  {
+    const asked = db.consultations
+      .map((c) => ({ c, a: byId(db.appointments, c.appointment_id)!, date: c.versions[c.versions.length - 1].follow_up_date }))
+      // The latest first, so some land in the follow-up list's default range.
+      .filter((x): x is typeof x & { date: string } => !!x.date && x.date >= addDays(T, -14) && x.date <= addDays(T, 30))
+      .sort((x, y) => y.date.localeCompare(x.date));
+    let attended = 0;
+    let booked = 0;
+    for (const x of asked) {
+      const later = db.appointments
+        .filter((a) => a.patient_id === x.a.patient_id && a.queue_date > x.a.queue_date && !a.follow_up_of)
+        .sort((p, q) => p.queue_date.localeCompare(q.queue_date));
+      // Attended: a visit on or after a few days before the date asked for.
+      const done = later.find((a) => a.status === "completed" && a.queue_date >= addDays(x.date, -3));
+      const upcoming = later.find((a) => a.status === "scheduled");
+      if (done && attended < 3) {
+        done.follow_up_of = x.c.id;
+        attended += 1;
+      } else if (upcoming && booked < 3) {
+        upcoming.follow_up_of = x.c.id;
+        booked += 1;
+      }
+    }
+  }
+
+  // Referrals from signed consultations: one booked with the colleague, one urgent to a
+  // department, one to a named doctor, one cancelled by the referring doctor.
+  {
+    const signed = db.consultations
+      .filter((c) => c.signed_at)
+      .map((c) => ({ c, a: byId(db.appointments, c.appointment_id)! }))
+      .sort((x, y) => y.a.queue_date.localeCompare(x.a.queue_date));
+    const doctorStaff = db.staff.filter((st) => st.doctor && st.is_active);
+    const refer = (
+      from: { c: ConsultationRow; a: AppointmentRow },
+      deptId: string,
+      toDoctorId: string | null,
+      urgency: "routine" | "urgent",
+      reason: string,
+      cancelled?: string,
+    ) => {
+      const by = personRef(db.users.find((u) => u.id === from.c.author_id)!);
+      const ms = Date.parse(from.c.signed_at!) + 2 * MIN;
+      const r: ReferralRow = {
+        id: rng.uuid(),
+        consultation_id: from.c.id,
+        patient_id: from.a.patient_id,
+        from_doctor_id: from.a.doctor_id,
+        to_department_id: deptId,
+        to_doctor_id: toDoctorId,
+        urgency,
+        reason,
+        referred_by: by,
+        referred_at: iso(ms),
+        cancellation: cancelled ? { reason: cancelled, cancelled_by: by, cancelled_at: iso(ms + HOUR) } : null,
+      };
+      db.referrals.push(r);
+      log(ms, by, "referral.made", "referral", r.id, r.patient_id);
+      return r;
+    };
+    // Booked: a patient with an upcoming visit to another doctor.
+    const withVisit = signed.find((x) =>
+      db.appointments.some((a) => a.patient_id === x.a.patient_id && a.status === "scheduled" && a.doctor_id !== x.a.doctor_id && !a.referral_id),
+    );
+    if (withVisit) {
+      const visit = db.appointments.find((a) => a.patient_id === withVisit.a.patient_id && a.status === "scheduled" && a.doctor_id !== withVisit.a.doctor_id)!;
+      const r = refer(withVisit, visit.department_id, visit.doctor_id, "routine", "Second opinion on persistent symptoms, please assess and advise.");
+      visit.referral_id = r.id;
+    }
+    const others = signed.filter((x) => x !== withVisit);
+    const otherDoctor = (from: AppointmentRow) => doctorStaff.find((st) => st.id !== from.doctor_id && st.doctor!.department_ids.length)!;
+    if (others[0]) {
+      const d = otherDoctor(others[0].a);
+      refer(others[0], d.doctor!.department_ids[0], null, "urgent", "Worsening chest pain on exertion; please see today if possible.");
+    }
+    if (others[1]) {
+      const d = otherDoctor(others[1].a);
+      refer(others[1], d.doctor!.department_ids[0], d.id, "routine", "Review of long-standing joint pain and stiffness.");
+    }
+    if (others[2]) {
+      const d = otherDoctor(others[2].a);
+      refer(others[2], d.doctor!.department_ids[0], null, "routine", "Skin rash not settling with first-line treatment.", "Rash settled at review; referral no longer needed.");
+    }
+  }
 
   /* ------------------------------------------------------ purchasing */
 

@@ -29,6 +29,7 @@ import {
   type MovementRow,
   type PaymentRow,
   type PrescriptionRow,
+  type ReferralRow,
   type SupplierReturnRow,
   type RefundRow,
   type StaffRow,
@@ -870,3 +871,34 @@ export function payablesRows(onDay: string = today()) {
   }
   return rows.sort((x, y) => cents(y.balance) - cents(x.balance) || x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
 }
+
+/* ------------------------------------------------ follow-ups and referrals */
+
+const UPCOMING: readonly AppointmentRow["status"][] = ["scheduled", "checked_in", "in_consultation"];
+
+/** The visits linked to a follow-up or referral: the upcoming one and the latest completed one. */
+function linkedVisits(linked: (a: AppointmentRow) => boolean) {
+  const visits = db.appointments
+    .filter((a) => linked(a) && (UPCOMING.includes(a.status) || a.status === "completed"))
+    .sort((x, y) => x.queue_date.localeCompare(y.queue_date) || x.created_at.localeCompare(y.created_at));
+  return {
+    upcoming: visits.filter((a) => UPCOMING.includes(a.status)).at(-1) ?? null,
+    done: visits.filter((a) => a.status === "completed").at(-1) ?? null,
+  };
+}
+
+/** Where a follow-up stands as of `onDay` (backend `FollowUpRepository._state`). */
+export function followUpOf(consultationId: Uuid, followUpDate: string, onDay: string = today()) {
+  const v = linkedVisits((a) => a.follow_up_of === consultationId);
+  const state = v.done ? "attended" : v.upcoming ? "booked" : followUpDate < onDay ? "missed" : "due";
+  return { state, appointment: state === "attended" ? v.done : state === "booked" ? v.upcoming : null } as const;
+}
+
+/** Where a referral stands (backend `ReferralRepository._state`). */
+export function referralStateOf(r: ReferralRow) {
+  const v = linkedVisits((a) => a.referral_id === r.id);
+  const state = r.cancellation ? "cancelled" : v.done ? "seen" : v.upcoming ? "booked" : "pending";
+  return { state, appointment: state === "seen" ? v.done : state === "booked" ? v.upcoming : null } as const;
+}
+
+export const hasUpcoming = (linked: (a: AppointmentRow) => boolean) => db.appointments.some((a) => linked(a) && UPCOMING.includes(a.status));

@@ -45,6 +45,9 @@
  *   accountant can't pay Demo Labs (part paid, overdue, one bounced transfer reversed, one
  *   damaged return). Sample Pharma billed 100.00 more than its delivery cost; Example
  *   Healthcare has an older bill 50 days overdue.
+ *   Follow-ups: some of those dated around today are booked or attended as follow-ups, the
+ *   rest due or missed. Referrals: Dr Farhana Rahman (doctor@) made an urgent one to
+ *   Cardiology and one to Dr Arif Hossain (booked); another doctor's was cancelled.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

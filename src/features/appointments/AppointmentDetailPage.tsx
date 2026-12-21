@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import type { Appointment, AppointmentEvent } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
@@ -19,12 +20,14 @@ import {
   Person,
   Section,
   StatusMark,
+  TextLink,
   WithReason,
 } from "@/components/ui";
 import { useHospitalToday } from "@/lib/hooks";
 import { appointmentEventLabel, sexLabel } from "@/lib/labels";
 import { ageText, formatDateTime, formatTime } from "@/lib/time";
 import { usePatient } from "@/features/patients/api";
+import { ReferralDialog } from "@/features/referrals/shared";
 import { useAppointment } from "./api";
 import { useAppointmentDialogs, useCompleteVisit } from "./actions";
 import { appointmentPermits, useActionContext, type Permits } from "./permits";
@@ -46,6 +49,8 @@ function Detail() {
   const { appointmentId } = useParams<{ appointmentId: string }>();
   const { data: a, error, refetch } = useAppointment(appointmentId);
   const ctx = useActionContext();
+  const { can } = useAuth();
+  const [reading, setReading] = useState<string | null>(null);
 
   if (error && !a) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!a) return <LoadingBlock label="Opening the appointment" />;
@@ -128,6 +133,32 @@ function Detail() {
               },
               { label: "Booked", value: <DateTimeText iso={a.created_at} /> },
               { label: "Reason for visit", value: a.reason_for_visit, wide: true },
+              ...(a.follow_up_of
+                ? [
+                    {
+                      label: "Booked as",
+                      value: can("consultations:read") ? (
+                        <TextLink href={`/consultations/${a.follow_up_of}`}>The follow-up of an earlier consultation</TextLink>
+                      ) : (
+                        "The follow-up of an earlier consultation"
+                      ),
+                    },
+                  ]
+                : []),
+              ...(a.referral_id
+                ? [
+                    {
+                      label: a.follow_up_of ? "And for" : "Booked for",
+                      value: can("consultations:read") ? (
+                        <Button variant="ghost" size="sm" onClick={() => setReading(a.referral_id)} sx={{ ml: -1 }}>
+                          A referral (read it)
+                        </Button>
+                      ) : (
+                        "A referral"
+                      ),
+                    },
+                  ]
+                : []),
               ...(a.stepped_out_at
                 ? [{ label: "Wasn't there when called", value: <DateTimeText iso={a.stepped_out_at} /> }]
                 : []),
@@ -140,6 +171,7 @@ function Detail() {
           <Trail events={a.events} />
         </Section>
       </Box>
+      <ReferralDialog id={reading} onClose={() => setReading(null)} />
     </>
   );
 }

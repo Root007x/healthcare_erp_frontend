@@ -6,6 +6,7 @@ import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
+import EventRepeatRounded from "@mui/icons-material/EventRepeatRounded";
 import FormatListNumberedRounded from "@mui/icons-material/FormatListNumberedRounded";
 import InventoryRounded from "@mui/icons-material/InventoryRounded";
 import LocalPharmacyRounded from "@mui/icons-material/LocalPharmacyRounded";
@@ -17,6 +18,7 @@ import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
 import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
 import MedicationRounded from "@mui/icons-material/MedicationRounded";
 import PendingActionsRounded from "@mui/icons-material/PendingActionsRounded";
+import MoveToInboxRounded from "@mui/icons-material/MoveToInboxRounded";
 import PaymentsRounded from "@mui/icons-material/PaymentsRounded";
 import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
@@ -55,6 +57,8 @@ export const NAV: NavGroup[] = [
       { href: "/my-queue", label: "My queue", icon: ChecklistRounded, doctor: true },
       { href: "/queue", label: "Queue board", icon: FormatListNumberedRounded, all: ["appointments:read"] },
       { href: "/appointments", label: "Appointments", icon: CalendarMonthRounded, all: ["appointments:read"] },
+      { href: "/appointments/follow-ups", label: "Follow-ups", icon: EventRepeatRounded, all: ["appointments:read"] },
+      { href: "/appointments/referrals", label: "Referrals", icon: MoveToInboxRounded, all: ["appointments:read"] },
       { href: "/my-schedule", label: "My schedule", icon: ScheduleRounded, doctor: true },
     ],
   },

@@ -29,6 +29,7 @@ import { PatientAppointmentsTab } from "@/features/appointments/PatientAppointme
 import { PatientBillingTab } from "@/features/billing/PatientBillingTab";
 import type { Patient } from "@/api/types";
 import { usePatient } from "./api";
+import { PatientReferralsTab } from "@/features/referrals/PatientReferralsTab";
 import Box from "@mui/material/Box";
 import EditRounded from "@mui/icons-material/EditRounded";
 import EventAvailableRounded from "@mui/icons-material/EventAvailableRounded";
@@ -96,6 +97,7 @@ function Chart() {
     { key: "history", label: "Medical history", show: can("medical_history:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
+    { key: "referrals", label: "Referrals", show: can("consultations:read") },
     { key: "billing", label: "Billing", show: can("billing:read") },
   ].filter((t) => t.show);
   const current = tabs.some((t) => t.key === tab) ? tab : "details";
@@ -126,6 +128,7 @@ function Chart() {
         <TabPanel value="prescriptions">
           {current === "prescriptions" && <PatientPrescriptionsTab patientId={patient.id} />}
         </TabPanel>
+        <TabPanel value="referrals">{current === "referrals" && <PatientReferralsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="billing">{current === "billing" && <PatientBillingTab patientId={patient.id} />}</TabPanel>
       </Tabs>
     </>

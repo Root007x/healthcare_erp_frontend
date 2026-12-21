@@ -29,22 +29,27 @@ import {
 } from "@/components/ui";
 import { useHospitalToday } from "@/lib/hooks";
 import { nullIfBlank } from "@/lib/forms";
-import { formatTime, formatWeekdayDay, addDays } from "@/lib/time";
+import { formatTime, formatWeekdayDay, addDays, isValidDay } from "@/lib/time";
 import { usePatient } from "@/features/patients/api";
 import { DoctorPicker, DoctorSummary } from "@/features/doctors/DoctorPicker";
 import { appointmentKeys, invalidateFrontDesk, useAppointment } from "./api";
 import { describeWhen } from "./actions";
 import { PatientPicker } from "./PatientPicker";
 import { DayPicker, SlotPicker } from "./SlotPicker";
+import { parseChoice, referralDepartment, referralMismatch, useVisitFor, VisitForSection } from "./VisitFor";
 import Box from "@mui/material/Box";
 
 const TEXT_MAX = 500;
+
+type PresetLinks = { followUp: string | null; referral: string | null };
 
 export function BookAppointmentPage() {
   const params = useSearchParams();
   const rescheduleId = params.get("reschedule");
   const presetPatient = params.get("patient");
   const presetDoctor = params.get("doctor");
+  // Ids only (guide: no clinical text in URLs): from the follow-up and referral lists.
+  const presetLinks = { followUp: params.get("follow_up"), referral: params.get("referral") };
 
   if (rescheduleId) {
     return (
@@ -56,13 +61,13 @@ export function BookAppointmentPage() {
   if (params.get("mode") === "walk-in") {
     return (
       <Guard all={["appointments:manage"]}>
-        <WalkIn presetPatient={presetPatient} presetDoctor={presetDoctor} />
+        <WalkIn presetPatient={presetPatient} presetDoctor={presetDoctor} presetLinks={presetLinks} />
       </Guard>
     );
   }
   return (
     <Guard all={["appointments:manage", "appointments:read"]}>
-      <Book presetPatient={presetPatient} presetDoctor={presetDoctor} />
+      <Book presetPatient={presetPatient} presetDoctor={presetDoctor} presetDay={params.get("day")} presetLinks={presetLinks} />
     </Guard>
   );
 }
@@ -202,14 +207,29 @@ function useBookingDays() {
 
 /* ------------------------------------------------------------------- book */
 
-function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; presetDoctor: string | null }) {
+function Book({
+  presetPatient,
+  presetDoctor,
+  presetDay,
+  presetLinks,
+}: {
+  presetPatient: string | null;
+  presetDoctor: string | null;
+  presetDay: string | null;
+  presetLinks: PresetLinks;
+}) {
   const router = useRouter();
   const qc = useQueryClient();
   const { today, max, inRange } = useBookingDays();
   const patient = usePatientChoice(presetPatient);
   const doctor = useDoctorChoice(presetDoctor);
-  const [day, setDay] = useState(today);
-  const [department, setDepartment] = useState("");
+  const [day, setDay] = useState(presetDay && isValidDay(presetDay) && inRange(presetDay) ? presetDay : today);
+  const [pickedDepartment, setDepartment] = useState("");
+  const visitFor = useVisitFor(patient.value?.id, today, presetLinks);
+  const [choice, setChoice] = useState(visitFor.presetChoice);
+  const link = parseChoice(choice, visitFor);
+  // A referral fixes the department when the doctor practises there.
+  const department = pickedDepartment || referralDepartment(link.referral, doctor.value);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -225,15 +245,18 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
     setSlot(null);
   };
 
+  const mismatch = referralMismatch(link.referral, doctor.value, slot?.department.id ?? null);
   const missing = !patient.value
     ? "Choose the patient first."
     : !doctor.value
       ? "Choose a doctor."
-      : !slot
-        ? "Choose a free time."
-        : reason.trim().length > TEXT_MAX
-          ? "Shorten the reason for visit."
-          : null;
+      : mismatch
+        ? "Fix the referral's doctor or department."
+        : !slot
+          ? "Choose a free time."
+          : reason.trim().length > TEXT_MAX
+            ? "Shorten the reason for visit."
+            : null;
 
   const submit = async () => {
     if (!patient.value || !doctor.value || !slot || missing) return;
@@ -246,6 +269,7 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
         department_id: slot.department.id,
         start_at: slot.start_at, // sent back unchanged (guide 6.9)
         reason_for_visit: nullIfBlank(reason) ?? undefined,
+        ...link.body,
       });
       void invalidateFrontDesk(qc);
       toast.success(`Booked ${a.patient.full_name} with ${a.doctor.full_name}, ${describeWhen(a)}`);
@@ -285,6 +309,17 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
             </>
           )}
         </Section>
+
+        <VisitForSection
+          v={visitFor}
+          choice={choice}
+          onChange={(c) => {
+            setChoice(c);
+            setDepartment("");
+            setSlot(null);
+          }}
+          mismatch={mismatch}
+        />
 
         <Section title="Doctor">
           {doctor.loading ? (
@@ -355,12 +390,25 @@ function Book({ presetPatient, presetDoctor }: { presetPatient: string | null; p
 
 /* ---------------------------------------------------------------- walk-in */
 
-function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null; presetDoctor: string | null }) {
+function WalkIn({
+  presetPatient,
+  presetDoctor,
+  presetLinks,
+}: {
+  presetPatient: string | null;
+  presetDoctor: string | null;
+  presetLinks: PresetLinks;
+}) {
   const router = useRouter();
   const qc = useQueryClient();
+  const today = useHospitalToday();
   const patient = usePatientChoice(presetPatient);
   const doctor = useDoctorChoice(presetDoctor);
-  const [department, setDepartment] = useState("");
+  const [pickedDepartment, setDepartment] = useState("");
+  const visitFor = useVisitFor(patient.value?.id, today, presetLinks);
+  const [choice, setChoice] = useState(visitFor.presetChoice);
+  const link = parseChoice(choice, visitFor);
+  const department = pickedDepartment || referralDepartment(link.referral, doctor.value);
   const [reason, setReason] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -369,17 +417,20 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
   const departments = doctor.value?.departments ?? [];
   const departmentId = department || (departments.length === 1 ? departments[0].id : "");
 
+  const mismatch = referralMismatch(link.referral, doctor.value, departmentId || null);
   const missing = !patient.value
     ? "Choose the patient first."
     : !doctor.value
       ? "Choose a doctor."
       : departments.length === 0
         ? "This doctor has no practice department."
-        : !departmentId
-          ? "Choose the department."
-          : reason.trim().length > TEXT_MAX
-            ? "Shorten the reason for visit."
-            : null;
+        : mismatch
+          ? "Fix the referral's doctor or department."
+          : !departmentId
+            ? "Choose the department."
+            : reason.trim().length > TEXT_MAX
+              ? "Shorten the reason for visit."
+              : null;
 
   const submit = async () => {
     if (!patient.value || !doctor.value || !departmentId || missing) return;
@@ -392,6 +443,7 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
         department_id: departmentId,
         reason_for_visit: nullIfBlank(reason) ?? undefined,
         urgent,
+        ...link.body,
       });
       void invalidateFrontDesk(qc);
       toast.success(
@@ -429,6 +481,16 @@ function WalkIn({ presetPatient, presetDoctor }: { presetPatient: string | null;
             </>
           )}
         </Section>
+
+        <VisitForSection
+          v={visitFor}
+          choice={choice}
+          onChange={(c) => {
+            setChoice(c);
+            setDepartment("");
+          }}
+          mismatch={mismatch}
+        />
 
         <Section title="Doctor">
           {doctor.loading ? (

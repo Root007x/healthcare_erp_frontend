@@ -1,5 +1,9 @@
 import type {
   AppointmentEventType,
+  CertificateKind,
+  FollowUpState,
+  ReferralState,
+  ReferralUrgency,
   AppointmentKind,
   AppointmentStatus,
   CreditKind,
@@ -397,4 +401,29 @@ export const supplierReturnReasonLabel: Record<SupplierReturnReason, string> = {
   wrong_item: "Wrong item sent",
   recalled: "Recalled",
   other: "Other",
+};
+
+export const followUpStateLabel: Record<FollowUpState, string> = {
+  due: "Due",
+  booked: "Booked",
+  attended: "Attended",
+  missed: "Missed",
+};
+
+export const referralStateLabel: Record<ReferralState, string> = {
+  pending: "Not booked",
+  booked: "Booked",
+  seen: "Seen",
+  cancelled: "Cancelled",
+};
+
+export const referralUrgencyLabel: Record<ReferralUrgency, string> = {
+  routine: "Routine",
+  urgent: "Urgent",
+};
+
+export const certificateKindLabel: Record<CertificateKind, string> = {
+  sick_leave: "Sick leave",
+  fitness: "Fitness to return",
+  attendance: "Attendance",
 };

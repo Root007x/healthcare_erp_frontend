@@ -33,6 +33,9 @@ import type {
   PurchaseOrderSummary,
   Supplier,
   SupplierSummary,
+  FollowUp,
+  Referral,
+  ReferralListed,
   SupplierAccount,
   SupplierInvoice,
   SupplierPayment,
@@ -64,6 +67,8 @@ import {
   deliveryValueCents,
   returnCreditCents,
   supplierAccount,
+  followUpOf,
+  referralStateOf,
   stockOf,
 } from "./domain";
 import { cents, money } from "./lib/money";
@@ -76,6 +81,7 @@ import {
   type DeliveryRow,
   type PurchaseOrderRow,
   type SupplierRow,
+  type ReferralRow,
   type SupplierInvoiceRow,
   type SupplierPaymentRow,
   type SupplierReturnRow,
@@ -672,6 +678,46 @@ export function purchaseOrderView(o: PurchaseOrderRow): PurchaseOrder {
       lines: d.lines.map(deliveryLineView),
     })),
   };
+}
+
+/* ------------------------------------------------ follow-ups and referrals */
+
+/** A consultation whose current version asks the patient back on `follow_up_date`. */
+export function followUpView(c: ConsultationRow, onDay?: string): FollowUp {
+  const a = byId(db.appointments, c.appointment_id)!;
+  const date = c.versions[c.versions.length - 1].follow_up_date!;
+  const f = followUpOf(c.id, date, onDay);
+  return {
+    consultation_id: c.id,
+    patient: patientRef(a.patient_id),
+    doctor: doctorRef(a.doctor_id),
+    visit_date: a.queue_date,
+    follow_up_date: date,
+    state: f.state,
+    appointment: f.appointment ? appointmentView(f.appointment) : null,
+  };
+}
+
+function referralBase(r: ReferralRow) {
+  return {
+    id: r.id,
+    consultation_id: r.consultation_id,
+    patient: patientRef(r.patient_id),
+    from_doctor: doctorRef(r.from_doctor_id),
+    to_department: departmentRef(r.to_department_id),
+    to_doctor: r.to_doctor_id ? doctorRef(r.to_doctor_id) : null,
+    urgency: r.urgency,
+    referred_at: r.referred_at,
+  };
+}
+
+export function referralListedView(r: ReferralRow): ReferralListed {
+  const s = referralStateOf(r);
+  return { ...referralBase(r), state: s.state, appointment: s.appointment ? appointmentView(s.appointment) : null };
+}
+
+export function referralView(r: ReferralRow): Referral {
+  return { ...referralBase(r), reason: r.reason, referred_by: r.referred_by, cancellation: r.cancellation };
 }
 
 /* ---------------------------------------------------- supplier accounts */

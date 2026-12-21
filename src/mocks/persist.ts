@@ -25,7 +25,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v10: over-the-counter sales and medicine returns.
 // v11: suppliers, purchase orders and deliveries.
 // v12: supplier invoices, payments and returns.
-const DB_KEY = `${DB_PREFIX}v12`;
+// v13: referrals, and visits booked for follow-ups and referrals.
+const DB_KEY = `${DB_PREFIX}v13`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

@@ -28,6 +28,7 @@ import { isForbidden, useClinicalAppointment, useConsultation, useConsultationBy
 import { ConsultationEditor } from "./ConsultationEditor";
 import { ConsultationNotes } from "./ConsultationNotes";
 import { ConsultationPrescriptions } from "./ConsultationPrescriptions";
+import { ConsultationReferrals } from "@/features/referrals/ConsultationReferrals";
 import { ConsultationSnapshot, ConsultationStatusMark } from "./shared";
 import Box from "@mui/material/Box";
 
@@ -210,6 +211,16 @@ function ConsultationScreen() {
               consultationId={consultation.id}
               patient={identity}
               canPrescribe={canPrescribe}
+            />
+          )}
+
+          {consultation && patient && doctor && can("consultations:read") && (
+            <ConsultationReferrals
+              consultationId={consultation.id}
+              patientId={patient.id}
+              patientName={patient.full_name}
+              doctorId={doctor.id}
+              canRefer={editable}
             />
           )}
         </Box>

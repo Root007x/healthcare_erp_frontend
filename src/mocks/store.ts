@@ -11,6 +11,7 @@ import type {
   Appointment,
   AuditEvent,
   PaymentMethod,
+  ReferralUrgency,
   SupplierReturnReason,
   Batch,
   ClinicalNote,
@@ -313,6 +314,20 @@ export interface SupplierReturnRow {
   lines: { delivery_line_id: Uuid; quantity: number; unit_credit: Money }[];
 }
 
+export interface ReferralRow {
+  id: Uuid;
+  consultation_id: Uuid;
+  patient_id: Uuid;
+  from_doctor_id: Uuid;
+  to_department_id: Uuid;
+  to_doctor_id: Uuid | null;
+  urgency: ReferralUrgency;
+  reason: string;
+  referred_by: PersonRef;
+  referred_at: Instant;
+  cancellation: { reason: string; cancelled_by: PersonRef; cancelled_at: Instant } | null;
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -368,6 +383,7 @@ export interface Store {
   supplierInvoices: SupplierInvoiceRow[];
   supplierPayments: SupplierPaymentRow[];
   supplierReturns: SupplierReturnRow[];
+  referrals: ReferralRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -420,6 +436,7 @@ export function emptyStore(): Store {
     supplierInvoices: [],
     supplierPayments: [],
     supplierReturns: [],
+    referrals: [],
     cashShifts: [],
     medicines: [],
     batches: [],
