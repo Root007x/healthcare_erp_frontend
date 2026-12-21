@@ -113,8 +113,8 @@ function ItemRow({ order, item, actions }: { order: LabOrder; item: LabOrderItem
   const amendmentWaiting = item.status === "entered" && !!shown?.verification;
   return (
     <Box component="li" sx={{ py: 1.5 }}>
-      <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: "wrap", justifyContent: "space-between" }}>
-        <Box sx={{ minWidth: 0 }}>
+      <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: { xs: "wrap", sm: "nowrap" }, justifyContent: "space-between" }}>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
           <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
             <Box component="span" sx={{ fontWeight: 500, textDecoration: item.status === "cancelled" ? "line-through" : undefined }}>
               {item.lab_test.name}
@@ -136,7 +136,7 @@ function ItemRow({ order, item, actions }: { order: LabOrder; item: LabOrderItem
             </Box>
           )}
         </Box>
-        {actions && <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{actions}</Box>}
+        {actions && <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", justifyContent: "flex-end", flexShrink: 0 }}>{actions}</Box>}
       </Box>
 
       {item.rejections.length > 0 && (

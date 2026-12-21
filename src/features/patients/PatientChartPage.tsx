@@ -43,6 +43,7 @@ import { ConsentsTab } from "@/features/consents/ConsentsTab";
 import { BirthsDeathsTab } from "@/features/vitalRecords/BirthsDeathsTab";
 import { DeathBanner } from "./DeathBanner";
 import { AttachmentsTab } from "@/features/attachments/AttachmentsTab";
+import { PatientImagingTab } from "@/features/imaging/PatientImagingTab";
 import { PatientLabTab } from "@/features/lab/PatientLabTab";
 import { UploadAttachmentDialog } from "@/features/attachments/UploadAttachmentDialog";
 import UploadFileRounded from "@mui/icons-material/UploadFileRounded";
@@ -127,6 +128,7 @@ function Chart() {
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "lab", label: "Lab tests", show: canAny("lab:read", "lab:order", "lab:process", "lab:verify") },
+    { key: "imaging", label: "Imaging", show: canAny("imaging:read", "imaging:order", "imaging:perform", "imaging:report") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
     { key: "documents", label: "Certificates and letters", show: can("consultations:read") },
     { key: "billing", label: "Billing", show: can("billing:read") },
@@ -176,6 +178,9 @@ function Chart() {
           {current === "prescriptions" && <PatientPrescriptionsTab patientId={patient.id} />}
         </TabPanel>
         <TabPanel value="lab">{current === "lab" && <PatientLabTab patientId={patient.id} patientName={patient.full_name} />}</TabPanel>
+        <TabPanel value="imaging">
+          {current === "imaging" && <PatientImagingTab patientId={patient.id} patientName={patient.full_name} />}
+        </TabPanel>
         <TabPanel value="referrals">{current === "referrals" && <PatientReferralsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="documents">{current === "documents" && <PatientDocumentsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="billing">{current === "billing" && <PatientBillingTab patientId={patient.id} />}</TabPanel>

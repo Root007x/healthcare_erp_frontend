@@ -30,6 +30,7 @@ import { ConsultationNotes } from "./ConsultationNotes";
 import { ConsultationPrescriptions } from "./ConsultationPrescriptions";
 import { ConsultationReferrals } from "@/features/referrals/ConsultationReferrals";
 import { ConsultationDocuments } from "@/features/documents/ConsultationDocuments";
+import { ConsultationImagingOrders } from "@/features/imaging/ConsultationImagingOrders";
 import { ConsultationLabOrders } from "@/features/lab/ConsultationLabOrders";
 import { ConsultationSnapshot, ConsultationStatusMark } from "./shared";
 import Box from "@mui/material/Box";
@@ -232,6 +233,15 @@ function ConsultationScreen() {
               patientId={patient.id}
               patientName={patient.full_name}
               canOrder={isTheDoctor && isAuthor && can("lab:order")}
+            />
+          )}
+
+          {consultation && patient && can("imaging:read") && (
+            <ConsultationImagingOrders
+              consultationId={consultation.id}
+              patientId={patient.id}
+              patientName={patient.full_name}
+              canOrder={isTheDoctor && isAuthor && can("imaging:order")}
             />
           )}
 
