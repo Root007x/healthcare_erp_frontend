@@ -52,6 +52,7 @@
  *   referral letter that she cancelled and reissued.
  *   Her prescription templates include "Dyspepsia", which still names Ranitidine (no longer
  *   in use), so it needs a change.
+ *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */
