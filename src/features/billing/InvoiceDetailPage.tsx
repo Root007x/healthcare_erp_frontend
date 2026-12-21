@@ -31,20 +31,17 @@ import {
   THead,
   TR,
 } from "@/components/ui";
-import { config } from "@/config";
-import { invoiceStatusLabel, paymentMethodLabel } from "@/lib/labels";
-import { formatDateTime } from "@/lib/time";
+import { paymentMethodLabel } from "@/lib/labels";
 import { toCents } from "@/lib/money";
 import { invalidateAfterMoney, isPharmacyInvoice, useInvoice } from "./api";
 import { CancelCreditNoteDialog, CreditNoteDialog, CreditNotesTable, handledBill, lowerReason } from "./creditNotes";
-import { PrintRow, PrintSheet, printNow } from "./print";
+import { PdfButton } from "@/components/print/PdfButton";
 import { personName } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
 import { TakePaymentDialog } from "./TakePaymentDialog";
 import Box from "@mui/material/Box";
 import BlockRounded from "@mui/icons-material/BlockRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
-import PrintRounded from "@mui/icons-material/PrintRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 import RemoveCircleOutlineRounded from "@mui/icons-material/RemoveCircleOutlineRounded";
 
@@ -136,9 +133,9 @@ function InvoiceDetail() {
           }
           actions={
             <>
-              <Button icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={printNow}>
+              <PdfButton path={`/invoices/${inv.id}/pdf`} filename={`invoice-${inv.number}.pdf`}>
                 Print invoice
-              </Button>
+              </PdfButton>
               {/* Guide 3.9: never on a bill you issued, took a payment on or claimed. */}
               {can("billing:discount") && !handledBill(inv, user?.id) && (
                 <Button
@@ -222,10 +219,6 @@ function InvoiceDetail() {
           </Section>
         )}
       </Box>
-
-      <PrintSheet>
-        <PrintableInvoice inv={inv} />
-      </PrintSheet>
 
       <TakePaymentDialog invoiceId={paying ? inv.id : null} onClose={() => setPaying(false)} />
 
@@ -555,157 +548,5 @@ function PaymentRows({ p, currency, onRefund }: { p: Payment; currency: string; 
         </TR>
       ))}
     </>
-  );
-}
-
-/* --------------------------------------------------------------- printing */
-
-function PrintableInvoice({ inv }: { inv: Invoice }) {
-  const hasDiscount = toCents(inv.discount_amount) > 0n;
-  const payments = inv.payments ?? [];
-  return (
-    <Box sx={{ mx: "auto", width: "100%", maxWidth: "190mm", fontSize: "10pt", lineHeight: 1.375, color: "#000" }}>
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: 1.5,
-          borderBottom: 1,
-          borderColor: "#000",
-          pb: 1,
-        }}
-      >
-        <div>
-          <Box component="p" sx={{ fontSize: "13pt", fontWeight: 500 }}>
-            {config.hospitalName}
-          </Box>
-          <p>Invoice</p>
-        </div>
-        <Box sx={{ textAlign: "right" }}>
-          <Box component="p" sx={{ fontSize: "12pt", fontWeight: 500 }}>
-            <Ident>{inv.number}</Ident>
-          </Box>
-          <Box component="p" sx={{ fontVariantNumeric: "tabular-nums" }}>
-            {formatDateTime(inv.issued_at)}
-          </Box>
-          <Box component="p" sx={{ fontWeight: 500 }}>
-            {invoiceStatusLabel[inv.status]}
-          </Box>
-        </Box>
-      </Box>
-
-      <Box sx={{ py: 1 }}>
-        <p>
-          <Box component="span" sx={{ fontWeight: 500 }}>
-            {inv.patient.full_name}
-          </Box>{" "}
-          <Ident>{inv.patient.patient_number}</Ident>
-        </p>
-        {inv.void && <p>Void: {inv.void.reason}</p>}
-      </Box>
-
-      <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <Box component="tr" sx={{ borderBottom: 1, borderColor: "#000", textAlign: "left" }}>
-            <Box component="th" sx={{ py: 0.5, pr: 1, fontWeight: 500 }}>
-              Item
-            </Box>
-            <Box component="th" sx={{ py: 0.5, pl: 1, textAlign: "right", fontWeight: 500 }}>
-              Unit price
-            </Box>
-            <Box component="th" sx={{ py: 0.5, pl: 1, textAlign: "right", fontWeight: 500 }}>
-              Qty
-            </Box>
-            <Box component="th" sx={{ py: 0.5, pl: 1, textAlign: "right", fontWeight: 500 }}>
-              Amount
-            </Box>
-          </Box>
-        </thead>
-        <tbody>
-          {inv.items.map((l) => (
-            <Box
-              component="tr"
-              key={l.position}
-              sx={{ borderBottom: 1, borderColor: "outline.strong", verticalAlign: "top" }}
-            >
-              <Box component="td" sx={{ py: 0.5, pr: 1 }}>
-                {l.description}
-              </Box>
-              <Box component="td" sx={{ py: 0.5, pl: 1, textAlign: "right" }}>
-                <MoneyText amount={l.unit_price} currency={inv.currency} />
-              </Box>
-              <Box component="td" sx={{ py: 0.5, pl: 1, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                {l.quantity}
-              </Box>
-              <Box component="td" sx={{ py: 0.5, pl: 1, textAlign: "right" }}>
-                <MoneyText amount={l.amount} currency={inv.currency} />
-              </Box>
-            </Box>
-          ))}
-        </tbody>
-      </Box>
-
-      <Box sx={{ ml: "auto", mt: 1, width: "100%", maxWidth: "80mm" }}>
-        <PrintRow label="Subtotal">
-          <MoneyText amount={inv.subtotal} currency={inv.currency} />
-        </PrintRow>
-        {hasDiscount && (
-          <PrintRow label={inv.discount_reason ? `Discount (${inv.discount_reason})` : "Discount"}>
-            <Discount amount={inv.discount_amount} currency={inv.currency} />
-          </PrintRow>
-        )}
-        <Box sx={{ borderTop: 1, borderColor: "#000" }}>
-          <PrintRow label="Total" strong>
-            <MoneyText amount={inv.total} currency={inv.currency} />
-          </PrintRow>
-        </Box>
-        {takenOff(inv).map((t) => (
-          <PrintRow label={t.label} key={t.label}>
-            <Discount amount={t.amount} currency={inv.currency} />
-          </PrintRow>
-        ))}
-        <PrintRow label="Paid">
-          <MoneyText amount={inv.paid} currency={inv.currency} />
-        </PrintRow>
-        {toCents(inv.refunded) > 0n && (
-          <PrintRow label="Refunded">
-            <MoneyText amount={inv.refunded} currency={inv.currency} />
-          </PrintRow>
-        )}
-        <Box sx={{ borderTop: 1, borderColor: "#000" }}>
-          <PrintRow label="Balance due" strong>
-            <MoneyText amount={inv.balance} currency={inv.currency} />
-          </PrintRow>
-        </Box>
-      </Box>
-
-      {payments.length > 0 && (
-        <Box sx={{ mt: 2 }}>
-          <Box component="p" sx={{ fontWeight: 500 }}>
-            Payments
-          </Box>
-          {payments.map((p) => (
-            <PrintRow
-              key={p.id}
-              label={
-                <>
-                  <Ident>{p.receipt_number}</Ident> {formatDateTime(p.received_at)} {paymentMethodLabel[p.method]}
-                  {toCents(p.refunded) > 0n &&
-                    (toCents(p.refunded) >= toCents(p.amount) ? " (refunded)" : " (part refunded)")}
-                </>
-              }
-            >
-              <MoneyText amount={p.amount} currency={inv.currency} />
-            </PrintRow>
-          ))}
-        </Box>
-      )}
-
-      <Box component="p" sx={{ mt: 3, borderTop: 1, borderColor: "outline.strong", pt: 0.5, fontSize: "8pt" }}>
-        Issued by {inv.issued_by?.full_name || "the billing desk"}. Printed {formatDateTime(new Date().toISOString())}.
-      </Box>
-    </Box>
   );
 }

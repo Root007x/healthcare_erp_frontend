@@ -58,6 +58,7 @@ land on `/accept-invite` and `/reset-password`.
 | 3.9 Cash shifts: the shift shown on the billing desk and inside cash payment and refund dialogs (opened from there), count and reason to close, manager list and close-out sheet | `src/features/cash-shifts/`, `src/api/cashShifts.ts` |
 | 3.9 Credit notes: hidden from whoever issued, took a payment on or claimed the invoice; money back predicted before sending; cancelling | `src/features/billing/creditNotes.tsx`, `CreditNotesPage.tsx` |
 | 3.11 Dues by age of debt, with CSV | `src/features/billing/DuesPage.tsx` |
+| 3.14 Printouts are the API's PDFs, fetched with the token and opened in a new tab (downloaded if the tab is blocked); receipts also keep an 80 mm slip for thermal printers | `openPdf` in `src/api/client.ts`, `src/components/print/PdfButton.tsx` |
 | 4.2–4.3 Token storage, single-flight refresh across tabs (Web Locks), re-read under lock, store new token first, 401 on refresh signs out | `src/api/session.ts`, `src/api/client.ts` |
 | 4.6 401 refresh-once, 403 refetches `/users/me` on `Missing permission` | `src/api/client.ts`, `src/lib/queryClient.ts` |
 | 4.8 Token read from `location.hash`, then removed from the address bar | `src/features/auth/SetPasswordPage.tsx` |

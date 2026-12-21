@@ -28,10 +28,10 @@ import { paymentMethodLabel } from "@/lib/labels";
 import { toCents } from "@/lib/money";
 import { useInvoice, usePayment } from "./api";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
+import { PdfButton } from "@/components/print/PdfButton";
 import { PaymentReceiptDocument, personName, type ReceiptData } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
 import Box from "@mui/material/Box";
-import PrintRounded from "@mui/icons-material/PrintRounded";
 import UndoRounded from "@mui/icons-material/UndoRounded";
 
 export function PaymentDetailPage() {
@@ -100,14 +100,18 @@ function PaymentDetail() {
           }
           actions={
             <>
+              <PdfButton path={`/payments/${payment.id}/pdf`} filename={`receipt-${payment.receipt_number}.pdf`}>
+                Print receipt
+              </PdfButton>
+              {/* The 80 mm slip for a desk's thermal printer, drawn here. */}
               <Button
-                icon={<PrintRounded sx={{ fontSize: 16 }} />}
+                variant="ghost"
                 onClick={printNow}
                 disabledReason={
                   invoice ? null : invoiceQuery.error ? "The invoice couldn't be loaded." : "Loading the invoice…"
                 }
               >
-                Print receipt
+                Print slip
               </Button>
               {can("billing:refund") && (
                 <Button

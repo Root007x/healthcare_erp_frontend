@@ -8,6 +8,7 @@ import { auditHandlers } from "./audit";
 import { authHandlers } from "./auth";
 import { billingHandlers } from "./billing";
 import { cashShiftHandlers } from "./cash-shifts";
+import { printoutHandlers } from "./printouts";
 import { clinicalHandlers } from "./clinical";
 import { patientHandlers } from "./patients";
 import { pharmacyHandlers } from "./pharmacy";
@@ -30,6 +31,7 @@ export const handlers = [
   ...prescriptionHandlers,
   ...billingHandlers,
   ...cashShiftHandlers,
+  ...printoutHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,

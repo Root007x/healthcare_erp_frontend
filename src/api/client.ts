@@ -339,6 +339,40 @@ export function hasSession() {
 /* ------------------------------------------------------------ CSV export */
 
 /** Reports need the Authorization header, so a plain link won't do (guide 6.11). */
+/**
+ * Open a PDF the API makes (guide 3.14) in a new tab. It needs the Authorization header, so
+ * it is fetched and shown from a blob URL. The tab is opened before the fetch, while the
+ * click still counts as the user's, or browsers block it; if it was blocked anyway the
+ * file downloads instead. Errors close the tab and throw `ApiError` like any call.
+ */
+export async function openPdf(path: string, fallbackName: string, query?: Query) {
+  const tab = window.open("", "_blank");
+  try {
+    const res = await request<Response>("GET", path, { query, raw: true });
+    const url = URL.createObjectURL(await res.blob());
+    if (tab && !tab.closed) {
+      tab.opener = null;
+      tab.location.replace(url);
+      // Long enough for the tab to load it; the tab keeps its copy after that.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else {
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+      const a = Object.assign(document.createElement("a"), {
+        href: url,
+        download: match ? decodeURIComponent(match[1]) : fallbackName,
+      });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
+
 export async function downloadFile(path: string, query: Query, fallbackName: string) {
   const res = await request<Response>("GET", path, { query, raw: true });
   const disposition = res.headers.get("Content-Disposition") ?? "";

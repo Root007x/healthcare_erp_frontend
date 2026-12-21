@@ -32,11 +32,11 @@ import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { invalidateAfterMoney, useInvoice } from "./api";
 import { METHOD_VALUES, PAYMENT_METHODS, changeDue, moneyField, positiveAmount } from "@/lib/moneyFields";
 import { PrintSheet, ReceiptPaper, printNow } from "./print";
+import { PdfButton } from "@/components/print/PdfButton";
 import { PaymentReceiptDocument, personName, receiptData } from "./receipts";
 import { UnconfirmedWrite } from "./UnconfirmedWrite";
 import { CashShiftNotice } from "@/features/cash-shifts/MyShift";
 import Box from "@mui/material/Box";
-import PrintRounded from "@mui/icons-material/PrintRounded";
 
 const paymentSchema = z.object({
   amount: moneyField({ positive: true, required: true }),
@@ -561,9 +561,15 @@ function ReceiptStage({
         >
           Open the payment
         </TextLink>
-        <Button icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={printNow}>
-          Print receipt
+        <Button variant="ghost" onClick={printNow}>
+          Print slip
         </Button>
+        <PdfButton
+          path={`/payments/${receipt.payment.id}/pdf`}
+          filename={`receipt-${receipt.payment.receipt_number}.pdf`}
+        >
+          Print receipt
+        </PdfButton>
         <Button variant="primary" onClick={onClose} autoFocus>
           Done
         </Button>
