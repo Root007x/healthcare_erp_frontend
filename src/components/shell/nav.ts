@@ -7,6 +7,7 @@ import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
 import ScienceRounded from "@mui/icons-material/ScienceRounded";
+import BiotechRounded from "@mui/icons-material/BiotechRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
 import ChecklistRounded from "@mui/icons-material/ChecklistRounded";
 import EventRepeatRounded from "@mui/icons-material/EventRepeatRounded";
@@ -64,6 +65,8 @@ export const NAV: NavGroup[] = [
       { href: "/appointments/referrals", label: "Referrals", icon: MoveToInboxRounded, all: ["appointments:read"] },
       { href: "/my-schedule", label: "My schedule", icon: ScheduleRounded, doctor: true },
       { href: "/prescriptions/templates", label: "My templates", icon: BookmarksRounded, all: ["prescriptions:write"] },
+      // Last in Today, so it is the lab's home (homeFor) without moving anyone else's.
+      { href: "/lab", label: "Lab worklist", icon: BiotechRounded, all: ["lab:process"] },
     ],
   },
   {

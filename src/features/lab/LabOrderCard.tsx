@@ -181,8 +181,8 @@ function ItemRow({ order, item, actions }: { order: LabOrder; item: LabOrderItem
             </Button>
           </Box>
           {amendmentWaiting && (
-            <Box sx={{ mt: 0.75, typography: "body2", color: "warning.main" }}>
-              An amended result is waiting for verification; this is the last verified one.
+            <Box sx={{ mt: 1 }}>
+              <StatusMark tone="caution">An amended result is waiting for verification; this is the last verified one</StatusMark>
             </Box>
           )}
         </Box>
