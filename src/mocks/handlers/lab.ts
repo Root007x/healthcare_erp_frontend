@@ -339,8 +339,13 @@ function abnormalOf(o: LabOrderRow, item: LabItemRow): AbnormalResult | null {
 
 /** Numbers for the report: "12.5", "17". */
 const num = (n: number | null) => (n == null ? "" : String(n));
-const reference = (x: LabValue) =>
-  x.reference_text ?? (x.reference_low != null || x.reference_high != null ? `${num(x.reference_low)} - ${num(x.reference_high)}`.trim() : "");
+function reference(x: LabValue) {
+  if (x.reference_text) return x.reference_text;
+  if (x.reference_low != null && x.reference_high != null) return `${num(x.reference_low)} - ${num(x.reference_high)}`;
+  if (x.reference_high != null) return `up to ${num(x.reference_high)}`;
+  if (x.reference_low != null) return `at least ${num(x.reference_low)}`;
+  return "";
+}
 
 export const labHandlers = [
   /* ------------------------------------------------------------ catalogue */

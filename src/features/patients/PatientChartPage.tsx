@@ -43,6 +43,7 @@ import { ConsentsTab } from "@/features/consents/ConsentsTab";
 import { BirthsDeathsTab } from "@/features/vitalRecords/BirthsDeathsTab";
 import { DeathBanner } from "./DeathBanner";
 import { AttachmentsTab } from "@/features/attachments/AttachmentsTab";
+import { PatientLabTab } from "@/features/lab/PatientLabTab";
 import { UploadAttachmentDialog } from "@/features/attachments/UploadAttachmentDialog";
 import UploadFileRounded from "@mui/icons-material/UploadFileRounded";
 import { PatientOverviewTab } from "./PatientOverviewTab";
@@ -67,7 +68,7 @@ export function PatientChartPage() {
 
 function Chart() {
   const { patientId } = useParams<{ patientId: string }>();
-  const { can } = useAuth();
+  const { can, canAny } = useAuth();
   const { data: patient, error, refetch } = usePatient(patientId);
   const [tab, setTab] = useSearchParamState("tab", "overview");
 
@@ -125,6 +126,7 @@ function Chart() {
     { key: "files", label: "Files", show: can("attachments:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
+    { key: "lab", label: "Lab tests", show: canAny("lab:read", "lab:order", "lab:process", "lab:verify") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
     { key: "documents", label: "Certificates and letters", show: can("consultations:read") },
     { key: "billing", label: "Billing", show: can("billing:read") },
@@ -173,6 +175,7 @@ function Chart() {
         <TabPanel value="prescriptions">
           {current === "prescriptions" && <PatientPrescriptionsTab patientId={patient.id} />}
         </TabPanel>
+        <TabPanel value="lab">{current === "lab" && <PatientLabTab patientId={patient.id} patientName={patient.full_name} />}</TabPanel>
         <TabPanel value="referrals">{current === "referrals" && <PatientReferralsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="documents">{current === "documents" && <PatientDocumentsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="billing">{current === "billing" && <PatientBillingTab patientId={patient.id} />}</TabPanel>

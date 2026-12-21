@@ -2313,11 +2313,11 @@ export function seed() {
       const o = order({ patient: byId(db.patients, kidney.a.patient_id)!, consultation: kidney.c, codes: ["CREAT", "LIPID"], atMs: time(kidney, "12:00"), orderedBy: DEMO_DOC });
       collect(o, "CREAT", time(kidney, "12:15"));
       collect(o, "LIPID", time(kidney, "12:15"));
-      enter(o, "CREAT", ["84"], time(kidney, "16:00"));
+      enter(o, "CREAT", ["72"], time(kidney, "16:00"));
       verify(o, "CREAT", time(kidney, "17:00"));
       enter(o, "LIPID", ["4.6", "1.3", "2.8", "1.4"], time(kidney, "16:05"));
       verify(o, "LIPID", time(kidney, "17:01"));
-      enter(o, "CREAT", ["88"], at(addDays(T, -1), "10:30"), LAB, { reason: "Re-run on the analyser after calibration" });
+      enter(o, "CREAT", ["76"], at(addDays(T, -1), "10:30"), LAB, { reason: "Re-run on the analyser after calibration" });
     }
 
     // Today's worklist.
