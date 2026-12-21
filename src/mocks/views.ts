@@ -29,6 +29,11 @@ import type {
   Medicine,
   MedicineRef,
   MedicineReturn,
+  PurchaseOrder,
+  PurchaseOrderSummary,
+  Supplier,
+  SupplierSummary,
+  DeliveryLine,
   Patient,
   PatientSummary,
   Payment,
@@ -61,6 +66,9 @@ import {
   type AppointmentRow,
   type BatchRow,
   type MedicineReturnRow,
+  type DeliveryRow,
+  type PurchaseOrderRow,
+  type SupplierRow,
   type CashShiftRow,
   type ConsultationRow,
   type CreditNoteRow,
@@ -526,6 +534,127 @@ export function medicineReturnView(r: MedicineReturnRow, balance: string | null)
     refunds: balance === null ? null : db.refunds.filter((x) => x.medicine_return_id === r.id).map(refundView),
     returned_by: r.returned_by,
     returned_at: r.returned_at,
+  };
+}
+
+/* ------------------------------------------------------------ purchasing */
+
+export function supplierView(sup: SupplierRow): Supplier {
+  return { ...sup };
+}
+
+function supplierSummary(id: string): SupplierSummary {
+  const sup = byId(db.suppliers, id);
+  return { id, name: sup?.name ?? "" };
+}
+
+/** Units of each order line that have arrived. */
+export function receivedByLine(orderId: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const d of db.deliveries) {
+    if (d.order_id !== orderId) continue;
+    for (const l of d.lines) out.set(l.order_line_id, (out.get(l.order_line_id) ?? 0) + l.quantity);
+  }
+  return out;
+}
+
+/** Approved, and every line has had all its units (backend `fully_received`). */
+export function fullyReceived(o: PurchaseOrderRow): boolean {
+  if (o.status !== "approved") return false;
+  const got = receivedByLine(o.id);
+  return o.lines.every((l) => (got.get(l.id) ?? 0) >= l.quantity);
+}
+
+function orderedValue(o: PurchaseOrderRow): string | null {
+  if (o.lines.some((l) => l.unit_cost === null)) return null;
+  return money(o.lines.reduce((s, l) => s + cents(l.unit_cost!) * l.quantity, 0));
+}
+
+export function purchaseOrderSummaryView(o: PurchaseOrderRow): PurchaseOrderSummary {
+  return {
+    id: o.id,
+    number: o.number,
+    supplier: supplierSummary(o.supplier_id),
+    status: o.status,
+    fully_received: fullyReceived(o),
+    created_by: o.created_by,
+    created_at: o.created_at,
+    submitted_at: o.submitted_at,
+    approved_at: o.approved_at,
+    closed_at: o.closed_at,
+    ordered_value: orderedValue(o),
+  };
+}
+
+export function deliveryLineView(l: DeliveryRow["lines"][number]): DeliveryLine {
+  const b = byId(db.batches, l.batch_id);
+  return {
+    id: l.id,
+    order_line_id: l.order_line_id,
+    medicine: medicineRef(b?.medicine_id ?? ""),
+    batch_id: l.batch_id,
+    batch_number: b?.batch_number ?? "",
+    expiry_date: b?.expiry_date ?? "",
+    quantity: l.quantity,
+    unit_cost: l.unit_cost,
+  };
+}
+
+export function purchaseOrderView(o: PurchaseOrderRow): PurchaseOrder {
+  const deliveries = db.deliveries
+    .filter((d) => d.order_id === o.id)
+    .sort((a, b) => a.received_at.localeCompare(b.received_at));
+  const got = receivedByLine(o.id);
+  const arrivals = deliveries.flatMap((d) => d.lines);
+  const receivedValue = arrivals.some((l) => l.unit_cost === null)
+    ? null
+    : money(arrivals.reduce((s, l) => s + cents(l.unit_cost!) * l.quantity, 0));
+  return {
+    ...purchaseOrderSummaryView(o),
+    note: o.note,
+    rejection_reason: o.rejection_reason,
+    approved_by: o.approved_by,
+    closed_by: o.closed_by,
+    close_reason: o.close_reason,
+    received_value: receivedValue,
+    lines: o.lines.map((l) => {
+      const received = got.get(l.id) ?? 0;
+      return {
+        id: l.id,
+        medicine: medicineRef(l.medicine_id),
+        quantity: l.quantity,
+        unit_cost: l.unit_cost,
+        received,
+        // Only an approved order still expects anything.
+        outstanding: o.status === "approved" ? Math.max(0, l.quantity - received) : 0,
+        deliveries: deliveries.flatMap((d) =>
+          d.lines
+            .filter((x) => x.order_line_id === l.id)
+            .map((x) => {
+              const b = byId(db.batches, x.batch_id);
+              return {
+                delivery_number: d.number,
+                challan_number: d.challan_number,
+                batch_id: x.batch_id,
+                batch_number: b?.batch_number ?? "",
+                expiry_date: b?.expiry_date ?? "",
+                quantity: x.quantity,
+                unit_cost: x.unit_cost,
+                received_at: d.received_at,
+              };
+            }),
+        ),
+      };
+    }),
+    deliveries: deliveries.map((d) => ({
+      id: d.id,
+      number: d.number,
+      challan_number: d.challan_number,
+      note: d.note,
+      received_by: d.received_by,
+      received_at: d.received_at,
+      lines: d.lines.map(deliveryLineView),
+    })),
   };
 }
 

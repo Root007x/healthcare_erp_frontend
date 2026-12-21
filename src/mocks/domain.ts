@@ -110,6 +110,10 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `CN-${n}`;
     case "medicineReturn":
       return `RT-${n}`;
+    case "purchaseOrder":
+      return `PO-${n}`;
+    case "delivery":
+      return `DL-${n}`;
     case "shift":
       return `SHIFT-${n}`;
   }

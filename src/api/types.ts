@@ -1022,6 +1022,107 @@ export interface MedicineReturn {
   returned_at: Instant;
 }
 
+/* ---------- Purchasing (guide 3.10) ---------- */
+
+export interface Supplier {
+  id: Uuid;
+  name: string;
+  contact_person: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  is_active: boolean;
+  created_at: Instant;
+  updated_at: Instant;
+}
+
+export interface SupplierSummary {
+  id: Uuid;
+  name: string;
+}
+
+export type PurchaseOrderStatus = "draft" | "submitted" | "approved" | "closed" | "cancelled";
+
+/** One arrival against an order line (backend `DeliveredBatch`). */
+export interface DeliveredBatch {
+  delivery_number: string;
+  challan_number: string;
+  batch_id: Uuid;
+  batch_number: string;
+  expiry_date: Day;
+  quantity: number;
+  /** What this arrival cost per unit. */
+  unit_cost: Money | null;
+  received_at: Instant;
+}
+
+export interface PurchaseOrderLine {
+  id: Uuid;
+  medicine: MedicineRef;
+  quantity: number;
+  /** The agreed cost per unit. */
+  unit_cost: Money | null;
+  received: number;
+  /** Units still expected (0 once closed or complete). */
+  outstanding: number;
+  deliveries: DeliveredBatch[];
+}
+
+export interface DeliveryLine {
+  /** Names this arrival when returning stock to the supplier. */
+  id: Uuid;
+  order_line_id: Uuid;
+  medicine: MedicineRef;
+  batch_id: Uuid;
+  batch_number: string;
+  expiry_date: Day;
+  quantity: number;
+  unit_cost: Money | null;
+}
+
+export interface Delivery {
+  id: Uuid;
+  /** `DL-000001`. */
+  number: string;
+  /** The supplier's delivery or invoice number. */
+  challan_number: string;
+  note: string | null;
+  received_by: PersonRef;
+  received_at: Instant;
+  lines: DeliveryLine[];
+}
+
+/** A row of `GET /purchase-orders` (backend `PurchaseOrderSummaryPublic`), newest first. */
+export interface PurchaseOrderSummary {
+  id: Uuid;
+  /** `PO-000001`. */
+  number: string;
+  supplier: SupplierSummary;
+  status: PurchaseOrderStatus;
+  /** Approved, and everything has arrived. */
+  fully_received: boolean;
+  created_by: PersonRef;
+  created_at: Instant;
+  submitted_at: Instant | null;
+  approved_at: Instant | null;
+  closed_at: Instant | null;
+  /** Quantities at the agreed costs; null while any line's cost is unknown. */
+  ordered_value: Money | null;
+}
+
+export interface PurchaseOrder extends PurchaseOrderSummary {
+  note: string | null;
+  /** Why it was sent back to draft, until it is submitted again. */
+  rejection_reason: string | null;
+  approved_by: PersonRef | null;
+  closed_by: PersonRef | null;
+  close_reason: string | null;
+  /** What has arrived, at each arrival's cost; null while any cost is unknown. */
+  received_value: Money | null;
+  lines: PurchaseOrderLine[];
+  deliveries: Delivery[];
+}
+
 /* ---------- Reports, dashboard, audit ---------- */
 
 export interface Dashboard {

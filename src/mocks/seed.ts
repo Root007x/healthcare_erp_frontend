@@ -15,6 +15,7 @@ import type {
   CreditKind,
   HistoryVersion,
   PaymentMethod,
+  PurchaseOrderStatus,
   PersonRef,
   Uuid,
 } from "@/api/types";
@@ -70,6 +71,8 @@ import {
   type BatchRow,
   type CashShiftRow,
   type MedicineReturnRow,
+  type DeliveryRow,
+  type PurchaseOrderRow,
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
@@ -1166,6 +1169,92 @@ export function seed() {
   db.patients.push(dup);
   log(dupAt, FRONT, "patient.created", "patient", dup.id, dup.id, { patient_number: dup.patient_number });
   log(dupAt + 24 * HOUR, ADMIN, "patient.merged", "patient", dup.id, kept.id, { into: kept.patient_number });
+
+  /* ------------------------------------------------------ purchasing */
+
+  // Guide 3.10: the makers the batches name are the suppliers (one more, no longer used).
+  // The pharmacy writes orders, the manager approves them, the pharmacy receives them.
+  const makers = [...new Set(db.batches.map((b) => b.supplier).filter((x): x is string => !!x))].sort();
+  const contactOf = ["Rafiq Hossain", "Nasima Begum", "Tarek Aziz", "Shamim Ahmed", "Mousumi Roy", "Jamal Uddin"];
+  makers.forEach((name, i) => {
+    const t = iso(at(addDays(T, -120 + i), "11:00"));
+    db.suppliers.push({
+      id: rng.uuid(),
+      name,
+      contact_person: contactOf[i % contactOf.length],
+      phone: `+88017${String(10000000 + i * 1234567).slice(0, 8)}`,
+      email: `orders@${name.toLowerCase().replace(/[^a-z]+/g, "")}.example`,
+      address: `${12 + i} Industrial Area, Tejgaon, Dhaka`,
+      is_active: true,
+      created_at: t,
+      updated_at: t,
+    });
+  });
+  const oldT = iso(at(addDays(T, -200), "11:00"));
+  db.suppliers.push({ id: rng.uuid(), name: "Old Distributors", contact_person: null, phone: null, email: null, address: null, is_active: false, created_at: oldT, updated_at: oldT });
+  const supplierNamed = (n: string) => db.suppliers.find((x) => x.name === n)!;
+  const medNamed = (n: string) => db.medicines.find((m) => m.name === n)!;
+  type Order = { supplier: string; back: number; status: PurchaseOrderStatus; lines: [string, number, string | null][]; note?: string; rejected?: string };
+  const orders: Order[] = [
+    { supplier: "Demo Labs", back: 21, status: "approved", lines: [["Amoxicillin", 600, "5.20"], ["Metformin", 1000, "2.40"]] },
+    { supplier: "Sample Pharma Ltd", back: 9, status: "approved", lines: [["Omeprazole", 900, "3.80"], ["Amlodipine", 800, "3.10"], ["Cetirizine", 500, null]], note: "Deliver before noon, back gate" },
+    { supplier: "Demo Labs", back: 1, status: "submitted", lines: [["Azithromycin", 200, "22.00"], ["Clopidogrel", 300, "7.50"]] },
+    { supplier: "Example Healthcare", back: 3, status: "draft", lines: [["Ciprofloxacin", 400, "8.00"], ["Zinc", 100, "24.00"]], rejected: "Ciprofloxacin is cheaper from Demo Labs this month; check the price" },
+    { supplier: "Example Biotech", back: 0, status: "draft", lines: [["Normal saline", 240, "62.00"]] },
+  ];
+  for (const ord of orders) {
+    const created = at(addDays(T, -ord.back), "10:30");
+    const o: PurchaseOrderRow = {
+      id: rng.uuid(),
+      number: nextNumber("purchaseOrder"),
+      supplier_id: supplierNamed(ord.supplier).id,
+      status: ord.status,
+      note: ord.note ?? null,
+      created_by: PHARM,
+      created_at: iso(created),
+      submitted_at: ord.status === "draft" ? null : iso(created + 20 * MIN),
+      approved_by: ord.status === "approved" ? MANAGER : null,
+      approved_at: ord.status === "approved" ? iso(created + 3 * HOUR) : null,
+      closed_by: null,
+      closed_at: null,
+      close_reason: null,
+      rejection_reason: ord.rejected ?? null,
+      lines: ord.lines.map(([name, quantity, cost]) => ({ id: rng.uuid(), medicine_id: medNamed(name).id, quantity, unit_cost: cost })),
+    };
+    db.purchaseOrders.push(o);
+    log(created, PHARM, "purchase_order.created", "purchase_order", o.id, null, { number: o.number });
+    if (o.approved_at) log(Date.parse(o.approved_at), MANAGER, "purchase_order.approved", "purchase_order", o.id, null, { number: o.number });
+  }
+  // The older order arrived in full; the newer one in part, one line dearer than agreed.
+  const receive = (o: PurchaseOrderRow, back: number, challan: string, parts: [number, number, string | null][]) => {
+    const ms = at(addDays(T, -back), "14:15");
+    const d: DeliveryRow = { id: rng.uuid(), number: nextNumber("delivery"), order_id: o.id, challan_number: challan, note: null, received_by: PHARM, received_at: iso(ms), lines: [] };
+    parts.forEach(([lineIndex, quantity, cost], k) => {
+      const line = o.lines[lineIndex];
+      const med = byId(db.medicines, line.medicine_id)!;
+      const batch: BatchRow = {
+        id: rng.uuid(),
+        medicine_id: med.id,
+        batch_number: `${med.name.slice(0, 3).toUpperCase()}-${7100 + db.deliveries.length * 10 + k}`,
+        expiry_date: addDays(T, 540 + k * 30),
+        quantity_received: quantity,
+        quantity_on_hand: 0,
+        unit_cost: cost ?? line.unit_cost,
+        supplier: supplierNamed(ord(o)).name,
+        received_at: iso(ms),
+        expiry_corrections: [],
+      };
+      db.batches.push(batch);
+      addMovement(batch, "received", quantity, null, d.number, PHARM, ms);
+      d.lines.push({ id: rng.uuid(), order_line_id: line.id, batch_id: batch.id, quantity, unit_cost: cost ?? line.unit_cost });
+    });
+    db.deliveries.push(d);
+    log(ms, PHARM, "delivery.received", "delivery", d.id, null, { number: d.number });
+  };
+  const ord = (o: PurchaseOrderRow) => db.suppliers.find((x) => x.id === o.supplier_id)!.name;
+  const [fullOrder, partOrder] = db.purchaseOrders;
+  receive(fullOrder, 18, "DL/2291", [[0, 600, null], [1, 1000, null]]);
+  receive(partOrder, 6, "SP-55120", [[0, 600, "4.10"], [1, 800, null]]);
 
   /* ------------------------------------------- counter sales, returns */
 

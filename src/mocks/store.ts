@@ -17,6 +17,8 @@ import type {
   HistoryCategory,
   HistoryVersion,
   CreditNote,
+  PurchaseOrderStatus,
+  Supplier,
   Instant,
   InvoiceLine,
   Invoice,
@@ -238,6 +240,37 @@ export interface MedicineReturnRow {
   returned_at: Instant;
 }
 
+export type SupplierRow = Supplier;
+
+export interface PurchaseOrderRow {
+  id: Uuid;
+  number: string;
+  supplier_id: Uuid;
+  status: PurchaseOrderStatus;
+  note: string | null;
+  created_by: PersonRef;
+  created_at: Instant;
+  submitted_at: Instant | null;
+  approved_by: PersonRef | null;
+  approved_at: Instant | null;
+  closed_by: PersonRef | null;
+  closed_at: Instant | null;
+  close_reason: string | null;
+  rejection_reason: string | null;
+  lines: { id: Uuid; medicine_id: Uuid; quantity: number; unit_cost: Money | null }[];
+}
+
+export interface DeliveryRow {
+  id: Uuid;
+  number: string;
+  order_id: Uuid;
+  challan_number: string;
+  note: string | null;
+  received_by: PersonRef;
+  received_at: Instant;
+  lines: { id: Uuid; order_line_id: Uuid; batch_id: Uuid; quantity: number; unit_cost: Money | null }[];
+}
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -287,6 +320,9 @@ export interface Store {
   refunds: RefundRow[];
   creditNotes: CreditNoteRow[];
   medicineReturns: MedicineReturnRow[];
+  suppliers: SupplierRow[];
+  purchaseOrders: PurchaseOrderRow[];
+  deliveries: DeliveryRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -301,6 +337,8 @@ export interface Store {
     refund: number;
     creditNote: number;
     medicineReturn: number;
+    purchaseOrder: number;
+    delivery: number;
     shift: number;
   };
 }
@@ -328,13 +366,16 @@ export function emptyStore(): Store {
     refunds: [],
     creditNotes: [],
     medicineReturns: [],
+    suppliers: [],
+    purchaseOrders: [],
+    deliveries: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, shift: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, shift: 0 },
   };
 }
 

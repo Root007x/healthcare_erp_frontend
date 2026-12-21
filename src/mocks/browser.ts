@@ -37,6 +37,10 @@
  *   accountant include a cancelled one, so they can't add one to those invoices themselves.
  *   The pharmacy made three counter sales (one paid, one partly returned, one unpaid).
  *   Paracetamol tablets with the syrup on one sale raise a same-drug warning.
+ *   Purchasing: the pharmacist wrote five orders (one fully arrived, one partly arrived at a
+ *   dearer cost, one waiting for approval, one sent back, one draft); the manager approved
+ *   them, so the admin can approve the waiting one and the manager can't receive deliveries.
+ *   "Old Distributors" is an inactive supplier.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.
  */

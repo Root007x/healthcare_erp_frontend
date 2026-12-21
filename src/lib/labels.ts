@@ -19,6 +19,7 @@ import type {
   Severity,
   Sex,
   StaffType,
+  PurchaseOrderStatus,
 } from "@/api/types";
 
 /** Labels from guide section 7. Values are what the API sends; labels are what people read. */
@@ -380,3 +381,11 @@ export function humanize(code: string) {
 export function options<T extends string>(labels: Record<T, string>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 }
+
+export const purchaseOrderStatusLabel: Record<PurchaseOrderStatus, string> = {
+  draft: "Draft",
+  submitted: "Waiting for approval",
+  approved: "Approved",
+  closed: "Closed",
+  cancelled: "Cancelled",
+};

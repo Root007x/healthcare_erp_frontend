@@ -11,7 +11,7 @@ import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
 import { db } from "../store";
-import { invoiceView, paymentView } from "../views";
+import { invoiceView, paymentView, purchaseOrderView } from "../views";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -115,5 +115,37 @@ export const printoutHandlers = [
       return pdfResponse(pdfDocument(`Receipt ${p.receipt_number}`, lines), `receipt-${p.receipt_number}.pdf`);
     },
     { perms: ["billing:read"] },
+  ),
+
+  route(
+    "get",
+    "/purchase-orders/:orderId/pdf",
+    (ctx: Ctx) => {
+      ctx.requireAny("purchasing:order", "purchasing:approve", "pharmacy:read");
+      const o = purchaseOrderView(mustFind(db.purchaseOrders, ctx.params.orderId, "Purchase order not found"));
+      const sup = mustFind(db.suppliers, o.supplier.id, "Supplier not found");
+      const lines: PdfLine[] = [
+        ...letterhead("Purchase order", o.number, o.approved_at ?? o.created_at),
+      ];
+      // Only an approved order is one; anything else prints as a draft for checking.
+      if (o.status !== "approved") lines.push({ text: `NOT AN ORDER (${o.status})`, bold: true, size: 14, gap: 6 });
+      lines.push(
+        { text: `To: ${sup.name}`, gap: 8 },
+        ...[sup.contact_person, sup.phone, sup.email, sup.address].filter((x): x is string => !!x).map((text) => ({ text, size: 9 })),
+        { text: "Medicine", bold: true, right: "Units      Unit cost", gap: 10, rule: true },
+        ...o.lines.map((l) => ({
+          text: [l.medicine.name, l.medicine.strength].filter(Boolean).join(" "),
+          right: `${String(l.quantity).padStart(5)}  ${(l.unit_cost ? amount(l.unit_cost) : "to agree").padStart(17)}`,
+        })),
+      );
+      if (o.ordered_value) lines.push({ text: "Order value", bold: true, right: amount(o.ordered_value), gap: 6 });
+      if (o.note) lines.push({ text: `Note: ${o.note}`, gap: 8 });
+      lines.push({
+        text: o.approved_by ? `Approved by ${o.approved_by.full_name ?? "staff"}.` : `Written by ${o.created_by.full_name ?? "staff"}.`,
+        size: 8,
+        gap: 14,
+      });
+      return pdfResponse(pdfDocument(`Purchase order ${o.number}`, lines), `${o.number}.pdf`);
+    },
   ),
 ];

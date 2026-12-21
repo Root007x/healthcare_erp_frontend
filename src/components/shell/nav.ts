@@ -10,6 +10,8 @@ import FormatListNumberedRounded from "@mui/icons-material/FormatListNumberedRou
 import InventoryRounded from "@mui/icons-material/InventoryRounded";
 import LocalPharmacyRounded from "@mui/icons-material/LocalPharmacyRounded";
 import ShoppingBagRounded from "@mui/icons-material/ShoppingBagRounded";
+import LocalShippingRounded from "@mui/icons-material/LocalShippingRounded";
+import StorefrontRounded from "@mui/icons-material/StorefrontRounded";
 import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
 import ManageSearchRounded from "@mui/icons-material/ManageSearchRounded";
 import MedicalServicesRounded from "@mui/icons-material/MedicalServicesRounded";
@@ -41,6 +43,8 @@ export interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+const PURCHASING = ["purchasing:order", "purchasing:approve", "pharmacy:read"];
 
 export const NAV: NavGroup[] = [
   {
@@ -78,6 +82,8 @@ export const NAV: NavGroup[] = [
       { href: "/pharmacy/sale", label: "Counter sale", icon: ShoppingBagRounded, all: ["pharmacy:dispense"] },
       { href: "/pharmacy", label: "Stock", icon: InventoryRounded, all: ["pharmacy:read"] },
       { href: "/pharmacy/medicines", label: "Medicines", icon: LocalPharmacyRounded, all: ["medicines:read"] },
+      { href: "/pharmacy/orders", label: "Purchase orders", icon: LocalShippingRounded, any: PURCHASING },
+      { href: "/pharmacy/suppliers", label: "Suppliers", icon: StorefrontRounded, any: PURCHASING },
     ],
   },
   {
