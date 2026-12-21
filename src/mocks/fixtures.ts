@@ -62,6 +62,7 @@ export const ROLES: RoleFixture[] = [
       "admissions:read", "attachments:read", "attachments:write", "patients:export", "immunizations:read",
       "immunizations:write", "consents:read", "consents:write", "vital_records:read", "births:record",
       "deaths:certify", "lab:read", "lab:order", "imaging:read", "imaging:order", "inpatient_care:read",
+      "vitals:read", "vitals:write",
     ],
   },
   {
@@ -74,7 +75,7 @@ export const ROLES: RoleFixture[] = [
       "medicines:read", "prescriptions:read", "pharmacy:read", "admissions:read", "admissions:manage",
       "attachments:read", "attachments:write", "immunizations:read", "immunizations:write", "consents:read",
       "consents:write", "vital_records:read", "births:record", "lab:read", "imaging:read",
-      "inpatient_care:read", "nursing:write",
+      "inpatient_care:read", "nursing:write", "vitals:read", "vitals:write",
     ],
   },
   {

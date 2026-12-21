@@ -28,7 +28,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v13: referrals, and visits booked for follow-ups and referrals.
 // v14: certificates and referral letters.
 // v15: prescription templates.
-const DB_KEY = `${DB_PREFIX}v15`;
+// v16: vital signs; doctor and nurse hold vitals:read and vitals:write.
+const DB_KEY = `${DB_PREFIX}v16`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

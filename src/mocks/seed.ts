@@ -63,7 +63,7 @@ import {
 } from "./fixtures";
 import { cents, money } from "./lib/money";
 import { seededRandom } from "./lib/random";
-import { addDays, at, dayOf, daysBetween, iso, today, weekdayOf } from "./lib/time";
+import { addDays, ageOn, at, dayOf, daysBetween, iso, today, weekdayOf } from "./lib/time";
 import {
   db,
   emptyStore,
@@ -75,6 +75,7 @@ import {
   type DeliveryRow,
   type PurchaseOrderRow,
   type ReferralRow,
+  type VitalSignsRow,
   type PrescriptionItemRow,
   type CertificateRow,
   type ReferralLetterRow,
@@ -1607,6 +1608,61 @@ export function seed() {
       closed_by: shift.cashier,
       closed_at: iso(closedAt),
     };
+  }
+
+  /* ---------------------------------------------------- vital signs */
+
+  // The nurse takes a set at check-in for most visits of the last month; a few patients
+  // have a trend worth reading (blood pressure coming down, weight), one reading was
+  // withdrawn as taken on the wrong patient.
+  {
+    const ageOf = (pid: string) => ageOn(byId(db.patients, pid)!.date_of_birth) ?? 40;
+    const visits = db.appointments
+      .filter((a) => a.checked_in_at && a.queue_date >= addDays(T, -30) && Date.parse(a.checked_in_at) <= NOW)
+      .sort((x, y) => x.checked_in_at!.localeCompare(y.checked_in_at!));
+    const base = new Map<string, { sys: number; dia: number; wt: number; ht: number }>();
+    let withdrawn = false;
+    for (const a of visits) {
+      if (rng.next() < 0.15) continue;
+      const age = ageOf(a.patient_id);
+      const child = age < 12;
+      let b = base.get(a.patient_id);
+      if (!b) {
+        b = child
+          ? { sys: 100, dia: 65, wt: 8 + age * 2.6, ht: 70 + age * 6 }
+          : { sys: 118 + rng.int(0, 40), dia: 74 + rng.int(0, 20), wt: 52 + rng.int(0, 35), ht: 150 + rng.int(0, 30) };
+        base.set(a.patient_id, b);
+      } else if (b.sys > 135) {
+        b.sys -= rng.int(3, 8);
+        b.dia -= rng.int(1, 4);
+      }
+      const ms = Date.parse(a.checked_in_at!) + 4 * MIN;
+      const row: VitalSignsRow = {
+        id: rng.uuid(),
+        patient_id: a.patient_id,
+        appointment_id: a.id,
+        measured_at: iso(ms),
+        systolic_mmhg: b.sys + rng.int(-4, 4),
+        diastolic_mmhg: b.dia + rng.int(-3, 3),
+        pulse_bpm: (child ? 95 : 70) + rng.int(0, 22),
+        respiratory_rate: (child ? 24 : 14) + rng.int(0, 6),
+        temperature_c: Math.round((36.5 + rng.next() * (rng.next() < 0.2 ? 2.4 : 0.8)) * 10) / 10,
+        spo2_percent: 95 + rng.int(0, 4),
+        weight_kg: Math.round((b.wt + rng.next() - 0.5) * 10) / 10,
+        height_cm: rng.next() < 0.4 ? Math.round(b.ht) : null,
+        blood_glucose_mmol_l: rng.next() < 0.25 ? Math.round((5 + rng.next() * 6) * 10) / 10 : null,
+        pain_score: rng.next() < 0.4 ? rng.int(0, 7) : null,
+        withdrawal: null,
+        recorded_by: NURSE,
+        recorded_at: iso(ms + MIN),
+      };
+      if (!withdrawn && a.queue_date < T && rng.next() < 0.1) {
+        withdrawn = true;
+        row.withdrawal = { reason: "Taken on the wrong patient; recorded again on the right chart", withdrawn_by: NURSE, withdrawn_at: iso(ms + 20 * MIN) };
+      }
+      db.vitalSigns.push(row);
+      log(ms + MIN, NURSE, "vitals.recorded", "vital_signs", row.id, a.patient_id, { appointment: a.id });
+    }
   }
 
   /* ------------------------------------------------- credit notes */

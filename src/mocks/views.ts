@@ -57,6 +57,7 @@ import type {
   StockRow,
   User,
   Uuid,
+  VitalSigns,
 } from "@/api/types";
 import {
   byId,
@@ -109,6 +110,7 @@ import {
   type ServiceRow,
   type StaffRow,
   type UserRow,
+  type VitalSignsRow,
 } from "./store";
 
 /* ---------------------------------------------------------- accounts */
@@ -873,4 +875,15 @@ export function dispensingStatusView(rx: PrescriptionRow): DispensingStatus {
       .sort((a, b) => a.dispensed_at.localeCompare(b.dispensed_at))
       .map(dispensationView),
   };
+}
+
+/* ------------------------------------------------------ patient chart */
+
+export function vitalSignsView(r: VitalSignsRow): VitalSigns {
+  let bmi: number | null = null;
+  if (r.weight_kg != null && r.height_cm != null) {
+    const m = r.height_cm / 100;
+    bmi = Math.round((r.weight_kg / (m * m)) * 10) / 10;
+  }
+  return { ...r, bmi, entered_in_error: r.withdrawal !== null };
 }

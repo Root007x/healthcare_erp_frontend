@@ -12,6 +12,7 @@ import type {
   AuditEvent,
   PaymentMethod,
   ReferralUrgency,
+  VitalSigns,
   CertificateKind,
   Day,
   SupplierReturnReason,
@@ -370,6 +371,8 @@ export interface PrescriptionTemplateRow {
   updated_at: Instant;
 }
 
+export type VitalSignsRow = Omit<VitalSigns, "bmi" | "entered_in_error">;
+
 export type AuditRow = AuditEvent;
 
 /* ------------------------------------------------------------------ auth */
@@ -429,6 +432,7 @@ export interface Store {
   certificates: CertificateRow[];
   referralLetters: ReferralLetterRow[];
   prescriptionTemplates: PrescriptionTemplateRow[];
+  vitalSigns: VitalSignsRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -487,6 +491,7 @@ export function emptyStore(): Store {
     certificates: [],
     referralLetters: [],
     prescriptionTemplates: [],
+    vitalSigns: [],
     cashShifts: [],
     medicines: [],
     batches: [],

@@ -1244,6 +1244,371 @@ export interface QueueDisplay {
   doctors: DisplayBoard[];
 }
 
+/* ---------- Patient chart extras (guide 3.2) ---------- */
+
+/** Backend `StaffSummary`: a staff member named on a record. */
+export interface StaffSummary {
+  id: Uuid;
+  employee_number: string;
+  full_name: string;
+}
+
+export interface Withdrawal {
+  reason: string;
+  withdrawn_by: PersonRef;
+  withdrawn_at: Instant;
+}
+
+/** Vital signs in fixed units; only the measurements taken are set. */
+export interface VitalMeasurements {
+  systolic_mmhg?: number | null;
+  diastolic_mmhg?: number | null;
+  pulse_bpm?: number | null;
+  respiratory_rate?: number | null;
+  temperature_c?: number | null;
+  spo2_percent?: number | null;
+  weight_kg?: number | null;
+  height_cm?: number | null;
+  blood_glucose_mmol_l?: number | null;
+  pain_score?: number | null;
+}
+
+export interface VitalSigns extends VitalMeasurements {
+  id: Uuid;
+  patient_id: Uuid;
+  appointment_id: Uuid | null;
+  measured_at: Instant;
+  /** kg/m², one decimal, when weight and height were both taken. */
+  bmi: number | null;
+  entered_in_error: boolean;
+  withdrawal: Withdrawal | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+}
+
+export type SmsKind =
+  | "appointment_reminder"
+  | "follow_up_reminder"
+  | "lab_report_ready"
+  | "imaging_report_ready"
+  | "appointment_moved";
+export type SmsStatus = "pending" | "sent" | "failed";
+
+export interface SmsMessage {
+  id: Uuid;
+  kind: SmsKind;
+  phone: string;
+  text: string;
+  status: SmsStatus;
+  error: string | null;
+  attempts: number;
+  /** A failed text with this is tried again then; without it, it failed for good. */
+  retry_at: Instant | null;
+  created_at: Instant;
+  sent_at: Instant | null;
+}
+
+export interface PatientMergeResult {
+  patient: Patient;
+  /** Rows moved, per table. */
+  moved: Record<string, number>;
+}
+
+/* Vaccinations */
+
+export interface VaccineRef {
+  id: Uuid;
+  name: string;
+}
+
+export interface Vaccine extends VaccineRef {
+  description: string | null;
+  is_active: boolean;
+}
+
+export type AgeStep = "days" | "weeks" | "months" | "years";
+
+export interface VaccinationScheduleDose {
+  vaccine: VaccineRef;
+  dose_number: number;
+  due_age: number;
+  due_age_unit: AgeStep;
+  min_days_after_previous: number | null;
+}
+
+export interface VaccinationSchedule {
+  id: Uuid;
+  name: string;
+  description: string | null;
+  /** Only patients of this sex; null for everyone. */
+  sex: Sex | null;
+  until_age: number | null;
+  until_age_unit: AgeStep | null;
+  is_active: boolean;
+  doses: VaccinationScheduleDose[];
+}
+
+export type VaccinationSite = "left_arm" | "right_arm" | "left_thigh" | "right_thigh" | "oral" | "other";
+
+export interface Immunization {
+  id: Uuid;
+  patient_id: Uuid;
+  vaccine: VaccineRef;
+  dose_number: number;
+  given_on: Day;
+  /** False for a dose copied from the patient's card. */
+  given_here: boolean;
+  batch_number: string | null;
+  site: VaccinationSite | null;
+  appointment_id: Uuid | null;
+  notes: string | null;
+  entered_in_error: boolean;
+  withdrawal: Withdrawal | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+}
+
+/** `overdue` is 4 weeks or more late; `no_birth_date` has no `due_on`. */
+export type DoseStatus = "given" | "overdue" | "due" | "upcoming" | "no_birth_date";
+
+export interface ForecastDose {
+  vaccine: VaccineRef;
+  dose_number: number;
+  due_on: Day | null;
+  status: DoseStatus;
+  given: Immunization | null;
+}
+
+export interface ScheduleForecast {
+  schedule: { id: Uuid; name: string };
+  doses: ForecastDose[];
+}
+
+export interface ImmunizationChart {
+  /** Latest given first. */
+  records: Immunization[];
+  schedules: ScheduleForecast[];
+  birth_date_estimated: boolean;
+}
+
+/** The overview's `vaccinations_due`: doses due or overdue. */
+export interface DueDose {
+  schedule: { id: Uuid; name: string };
+  vaccine: VaccineRef;
+  dose_number: number;
+  due_on: Day;
+  status: DoseStatus;
+}
+
+/* Consents */
+
+export type ConsentKind = "admission" | "surgery" | "anaesthesia" | "blood_transfusion" | "procedure" | "other";
+export type ConsentDecision = "granted" | "refused";
+export type ConsentSigner = "patient" | "representative";
+export type ConsentStatus = "granted" | "refused" | "withdrawn" | "entered_in_error";
+
+export interface Consent {
+  id: Uuid;
+  patient_id: Uuid;
+  kind: ConsentKind;
+  procedure: string;
+  risks_explained: string | null;
+  decision: ConsentDecision;
+  status: ConsentStatus;
+  signed_by: ConsentSigner;
+  representative_name: string | null;
+  representative_relationship: string | null;
+  witness_name: string | null;
+  explained_by: StaffSummary | null;
+  signed_at: Instant;
+  admission_id: Uuid | null;
+  appointment_id: Uuid | null;
+  withdrawal: (Withdrawal & { entered_in_error: boolean }) | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+}
+
+/* Births and deaths */
+
+export interface RecordCancellation {
+  reason: string;
+  cancelled_by: PersonRef;
+  cancelled_at: Instant;
+}
+
+export type BirthOutcome = "live_birth" | "stillbirth";
+export type DeliveryMethod = "vaginal" | "assisted" | "caesarean";
+
+/** Recorded on the mother's chart (`BIRTH-000001`). */
+export interface BirthRecord {
+  id: Uuid;
+  number: string;
+  patient_id: Uuid;
+  born_at: Instant;
+  outcome: BirthOutcome;
+  sex: Sex;
+  weight_grams: number;
+  delivery_method: DeliveryMethod;
+  gestation_weeks: number | null;
+  birth_order: number;
+  baby_name: string | null;
+  father_name: string | null;
+  attended_by: StaffSummary | null;
+  admission_id: Uuid | null;
+  notes: string | null;
+  cancellation: RecordCancellation | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+}
+
+export type DeathPlace = "inpatient" | "emergency" | "outpatient" | "dead_on_arrival";
+export type DeathManner = "natural" | "accident" | "suicide" | "homicide" | "pending_investigation" | "undetermined";
+
+export interface DeathRecord {
+  id: Uuid;
+  number: string;
+  patient_id: Uuid;
+  died_at: Instant;
+  place: DeathPlace;
+  admission_id: Uuid | null;
+  immediate_cause: string;
+  due_to_1: string | null;
+  due_to_2: string | null;
+  due_to_3: string | null;
+  other_conditions: string | null;
+  manner: DeathManner;
+  certified_by: StaffSummary;
+  cancellation: RecordCancellation | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+}
+
+/* Attachments */
+
+export type AttachmentKind =
+  | "outside_report"
+  | "imaging"
+  | "discharge_summary"
+  | "referral_note"
+  | "identity"
+  | "consent_form"
+  | "other";
+
+export interface Attachment {
+  id: Uuid;
+  patient_id: Uuid;
+  kind: AttachmentKind;
+  title: string;
+  document_date: Day | null;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  uploaded_by: PersonRef;
+  uploaded_at: Instant;
+  withdrawal: Withdrawal | null;
+}
+
+/* Overview */
+
+export type OverviewSection =
+  | "medical_history"
+  | "vital_signs"
+  | "lab_results"
+  | "imaging_reports"
+  | "prescriptions"
+  | "balance"
+  | "immunizations"
+  | "consents"
+  | "vital_records"
+  | "inpatient_care";
+
+export type ResultFlag = "low" | "normal" | "high";
+
+export interface LabValue {
+  name: string;
+  unit: string | null;
+  value: string;
+  value_numeric: number | null;
+  reference_low: number | null;
+  reference_high: number | null;
+  reference_text: string | null;
+  flag: ResultFlag | null;
+}
+
+/** The overview's lab results: verified ones for clinicians, the latest entered for the lab. */
+export interface RecentLabResult {
+  id: Uuid;
+  lab_test: { id: Uuid; code: string; name: string };
+  status: "ordered" | "collected" | "entered" | "verified" | "cancelled";
+  collected_at: Instant | null;
+  result: {
+    version: number;
+    values: LabValue[];
+    comment: string | null;
+    recorded_at: Instant;
+    verification: { verified_by: PersonRef; verified_at: Instant } | null;
+  } | null;
+  order: { id: Uuid; number: string; priority: "routine" | "urgent"; ordered_at: Instant };
+}
+
+/** The overview's imaging reports: signed ones for clinicians, the latest for imaging staff. */
+export interface RecentImagingReport {
+  id: Uuid;
+  exam: { id: Uuid; code: string; name: string };
+  exam_name: string;
+  side: "left" | "right" | null;
+  status: "ordered" | "performed" | "reported" | "signed" | "cancelled";
+  performed_at: Instant | null;
+  report: {
+    version: number;
+    findings: string;
+    impression: string;
+    urgent_finding: boolean;
+    recorded_at: Instant;
+    signature: { doctor: StaffSummary; signed_at: Instant } | null;
+  } | null;
+  order: { id: Uuid; number: string; priority: "routine" | "urgent"; ordered_at: Instant };
+}
+
+/** A medicine running on the current stay (the overview's `ward_medicines`). */
+export interface WardMedicine {
+  id: Uuid;
+  admission_id: Uuid;
+  medicine: MedicineRef;
+  dose: string;
+  route: Route;
+  frequency: string;
+  as_needed: boolean;
+  instructions: string | null;
+  doctor: StaffSummary;
+  ordered_at: Instant;
+  active?: boolean;
+}
+
+/**
+ * `GET /patients/{id}/overview`, the chart's first screen. A section the reader may not
+ * see is null and missing from `included`: hide its panel; an included empty list is
+ * "None recorded".
+ */
+export interface PatientOverview {
+  patient: Patient;
+  included: OverviewSection[];
+  allergies: HistoryEntry[] | null;
+  chronic_conditions: HistoryEntry[] | null;
+  current_medications: HistoryEntry[] | null;
+  latest_vital_signs: VitalSigns | null;
+  recent_lab_results: RecentLabResult[] | null;
+  recent_imaging_reports: RecentImagingReport[] | null;
+  running_prescriptions: Prescription[] | null;
+  vaccinations_due: DueDose[] | null;
+  consents_on_file: Consent[] | null;
+  death: { id: Uuid; number: string; died_at: Instant } | null;
+  ward_medicines: WardMedicine[] | null;
+  outstanding: Money | null;
+  currency: string;
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

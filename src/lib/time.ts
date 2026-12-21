@@ -59,6 +59,39 @@ export function hospitalToday(): string {
   return hospitalDayOf(new Date());
 }
 
+/** Minutes the hospital's zone is ahead of UTC at an instant. */
+function zoneOffsetMinutes(ms: number, zone = hospitalZone): number {
+  const name =
+    new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" })
+      .formatToParts(new Date(ms))
+      .find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+}
+
+/**
+ * A wall-clock day and time in the hospital ("2030-01-07", "09:05") as an ISO instant
+ * with the hospital's offset, for fields the API wants with one (`measured_at`,
+ * `born_at`, `signed_at`).
+ */
+export function hospitalInstant(day: string, hhmm: string): string {
+  const naive = Date.parse(`${day}T${hhmm}:00Z`);
+  let off = zoneOffsetMinutes(naive);
+  const again = zoneOffsetMinutes(naive - off * 60_000);
+  if (again !== off) off = again;
+  const sign = off < 0 ? "-" : "+";
+  const abs = Math.abs(off);
+  return `${day}T${hhmm}:00${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+}
+
+/** The hospital's wall-clock time of an instant, "HH:MM" (24-hour, for time inputs). */
+export function hospitalTimeOf(instant: Date | string = new Date()): string {
+  const d = typeof instant === "string" ? new Date(instant) : instant;
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: hospitalZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("hour")}:${get("minute")}`;
+}
+
 /** Adds whole days to a YYYY-MM-DD string without touching time zones. */
 export function addDays(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);

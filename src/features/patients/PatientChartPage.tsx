@@ -31,6 +31,8 @@ import type { Patient } from "@/api/types";
 import { usePatient } from "./api";
 import { PatientReferralsTab } from "@/features/referrals/PatientReferralsTab";
 import { PatientDocumentsTab } from "@/features/documents/PatientDocumentsTab";
+import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
+import { PatientOverviewTab } from "./PatientOverviewTab";
 import Box from "@mui/material/Box";
 import EditRounded from "@mui/icons-material/EditRounded";
 import EventAvailableRounded from "@mui/icons-material/EventAvailableRounded";
@@ -48,7 +50,7 @@ function Chart() {
   const { patientId } = useParams<{ patientId: string }>();
   const { can } = useAuth();
   const { data: patient, error, refetch } = usePatient(patientId);
-  const [tab, setTab] = useSearchParamState("tab", "details");
+  const [tab, setTab] = useSearchParamState("tab", "overview");
 
   if (error) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!patient) return <LoadingBlock label="Opening the chart" />;
@@ -93,16 +95,18 @@ function Chart() {
 
   // Each tab appears only for people who may read it; every clinical read is audited.
   const tabs = [
+    { key: "overview", label: "Overview", show: true },
     { key: "details", label: "Details", show: true },
     { key: "appointments", label: "Appointments", show: can("appointments:read") },
     { key: "history", label: "Medical history", show: can("medical_history:read") },
+    { key: "vitals", label: "Vital signs", show: can("vitals:read") },
     { key: "consultations", label: "Consultations", show: can("consultations:read") },
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
     { key: "documents", label: "Certificates and letters", show: can("consultations:read") },
     { key: "billing", label: "Billing", show: can("billing:read") },
   ].filter((t) => t.show);
-  const current = tabs.some((t) => t.key === tab) ? tab : "details";
+  const current = tabs.some((t) => t.key === tab) ? tab : "overview";
 
   return (
     <>
@@ -117,6 +121,7 @@ function Chart() {
             </Tab>
           ))}
         </TabList>
+        <TabPanel value="overview">{current === "overview" && <PatientOverviewTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="details">
           <Details patient={patient} />
         </TabPanel>
@@ -124,6 +129,9 @@ function Chart() {
           {current === "appointments" && <PatientAppointmentsTab patientId={patient.id} />}
         </TabPanel>
         <TabPanel value="history">{current === "history" && <PatientHistoryTab patientId={patient.id} />}</TabPanel>
+        <TabPanel value="vitals">
+          {current === "vitals" && <VitalSignsTab patientId={patient.id} patientName={patient.full_name} />}
+        </TabPanel>
         <TabPanel value="consultations">
           {current === "consultations" && <PatientConsultationsTab patientId={patient.id} />}
         </TabPanel>

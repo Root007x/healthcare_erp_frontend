@@ -25,6 +25,19 @@ import type {
   StaffType,
   PurchaseOrderStatus,
   SupplierReturnReason,
+  AgeStep,
+  AttachmentKind,
+  BirthOutcome,
+  ConsentKind,
+  ConsentSigner,
+  ConsentStatus,
+  DeathManner,
+  DeathPlace,
+  DeliveryMethod,
+  DoseStatus,
+  SmsKind,
+  SmsStatus,
+  VaccinationSite,
 } from "@/api/types";
 
 /** Labels from guide section 7. Values are what the API sends; labels are what people read. */
@@ -426,4 +439,100 @@ export const certificateKindLabel: Record<CertificateKind, string> = {
   sick_leave: "Sick leave",
   fitness: "Fitness to return",
   attendance: "Attendance",
+};
+
+export const smsKindLabel: Record<SmsKind, string> = {
+  appointment_reminder: "Appointment reminder",
+  appointment_moved: "Appointment moved",
+  follow_up_reminder: "Follow-up reminder",
+  lab_report_ready: "Lab report ready",
+  imaging_report_ready: "Imaging report ready",
+};
+
+export const smsStatusLabel: Record<SmsStatus, string> = {
+  pending: "Waiting to send",
+  sent: "Sent",
+  failed: "Failed",
+};
+
+export const doseStatusLabel: Record<DoseStatus, string> = {
+  given: "Given",
+  overdue: "Overdue",
+  due: "Due",
+  upcoming: "Upcoming",
+  no_birth_date: "Needs a birth date",
+};
+
+export const vaccinationSiteLabel: Record<VaccinationSite, string> = {
+  left_arm: "Left arm",
+  right_arm: "Right arm",
+  left_thigh: "Left thigh",
+  right_thigh: "Right thigh",
+  oral: "By mouth",
+  other: "Other",
+};
+
+export const ageStepLabel: Record<AgeStep, string> = {
+  days: "days",
+  weeks: "weeks",
+  months: "months",
+  years: "years",
+};
+
+export const consentKindLabel: Record<ConsentKind, string> = {
+  admission: "Admission",
+  surgery: "Surgery",
+  anaesthesia: "Anaesthesia",
+  blood_transfusion: "Blood transfusion",
+  procedure: "Procedure",
+  other: "Other",
+};
+
+export const consentStatusLabel: Record<ConsentStatus, string> = {
+  granted: "Granted",
+  refused: "Refused",
+  withdrawn: "Withdrawn",
+  entered_in_error: "Recorded by mistake",
+};
+
+export const consentSignerLabel: Record<ConsentSigner, string> = {
+  patient: "The patient",
+  representative: "A representative",
+};
+
+export const birthOutcomeLabel: Record<BirthOutcome, string> = {
+  live_birth: "Live birth",
+  stillbirth: "Stillbirth",
+};
+
+export const deliveryMethodLabel: Record<DeliveryMethod, string> = {
+  vaginal: "Vaginal",
+  assisted: "Assisted (forceps or vacuum)",
+  caesarean: "Caesarean",
+};
+
+export const deathPlaceLabel: Record<DeathPlace, string> = {
+  inpatient: "On a ward (inpatient)",
+  emergency: "In the emergency department",
+  outpatient: "In outpatients",
+  dead_on_arrival: "Dead on arrival",
+};
+
+export const deathMannerLabel: Record<DeathManner, string> = {
+  natural: "Natural",
+  accident: "Accident",
+  suicide: "Suicide",
+  homicide: "Homicide",
+  pending_investigation: "Pending investigation",
+  undetermined: "Undetermined",
+};
+
+export const attachmentKindLabel: Record<AttachmentKind, string> = {
+  outside_report: "Outside report",
+  imaging: "Imaging report or film",
+  discharge_summary: "Discharge summary",
+  referral_note: "Referral note",
+  identity: "ID copy",
+  consent_form: "Signed consent form",
+  other: "Other",
 };

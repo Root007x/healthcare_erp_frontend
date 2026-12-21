@@ -15,6 +15,7 @@ import { referralHandlers } from "./referrals";
 import { documentHandlers } from "./documents";
 import { prescriptionTemplateHandlers } from "./prescription-templates";
 import { queueDisplayHandlers } from "./queue-display";
+import { patientChartHandlers } from "./patient-chart";
 import { clinicalHandlers } from "./clinical";
 import { patientHandlers } from "./patients";
 import { pharmacyHandlers } from "./pharmacy";
@@ -44,6 +45,7 @@ export const handlers = [
   ...documentHandlers,
   ...prescriptionTemplateHandlers,
   ...queueDisplayHandlers,
+  ...patientChartHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,

@@ -169,6 +169,33 @@ export class Validator {
     return n;
   }
 
+  /** A decimal reading (not money): a number or a numeric string, range and decimal places checked. */
+  decimal(field: string, opts: Common & { min?: number; max?: number; places?: number } = {}): number | null | undefined {
+    const state = this.present(field, opts);
+    if (state === "absent") return undefined;
+    if (state === "null") return null;
+    const raw = this.body[field];
+    const n = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+    if (typeof n !== "number" || !Number.isFinite(n)) {
+      this.push("decimal_parsing", [field], "Input should be a valid decimal", raw);
+      return undefined;
+    }
+    if (opts.min !== undefined && n < opts.min) {
+      this.push("greater_than_equal", [field], `Input should be greater than or equal to ${opts.min}`, raw, { ge: opts.min });
+      return undefined;
+    }
+    if (opts.max !== undefined && n > opts.max) {
+      this.push("less_than_equal", [field], `Input should be less than or equal to ${opts.max}`, raw, { le: opts.max });
+      return undefined;
+    }
+    if (opts.places !== undefined && Math.abs(Math.round(n * 10 ** opts.places) - n * 10 ** opts.places) > 1e-6) {
+      const pl = opts.places;
+      this.push("decimal_max_places", [field], `Decimal input should have no more than ${pl} decimal place${pl === 1 ? "" : "s"}`, raw, { decimal_places: pl });
+      return undefined;
+    }
+    return n;
+  }
+
   bool(field: string, opts: Common = {}): boolean | null | undefined {
     const state = this.present(field, opts);
     if (state === "absent") return undefined;
