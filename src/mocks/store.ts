@@ -7,6 +7,10 @@
  * response shapes.
  */
 import type {
+  Admission,
+  Bed,
+  BedStay,
+  Ward,
   AppointmentEvent,
   ImagingExam,
   ImagingOrder,
@@ -458,6 +462,19 @@ export interface ImagingOrderRow
   items: ImagingItemRow[];
 }
 
+export type WardRow = Omit<Ward, "beds">;
+
+export interface BedRow extends Omit<Bed, "daily_charge"> {
+  service_id: Uuid;
+}
+
+/** The patient is in a bed while its last stay has no `ended_at`. */
+export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "bed" | "stays"> {
+  patient_id: Uuid;
+  doctor_id: Uuid;
+  stays: (Omit<BedStay, "bed"> & { bed_id: Uuid })[];
+}
+
 /* ------------------------------------------------------------------ auth */
 
 export interface AccessTokenRow {
@@ -528,6 +545,9 @@ export interface Store {
   labOrders: LabOrderRow[];
   imagingExams: ImagingExamRow[];
   imagingOrders: ImagingOrderRow[];
+  wards: WardRow[];
+  beds: BedRow[];
+  admissions: AdmissionRow[];
   cashShifts: CashShiftRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
@@ -554,6 +574,7 @@ export interface Store {
     death: number;
     labOrder: number;
     imagingOrder: number;
+    admission: number;
   };
 }
 
@@ -603,13 +624,16 @@ export function emptyStore(): Store {
     labOrders: [],
     imagingExams: [],
     imagingOrders: [],
+    wards: [],
+    beds: [],
+    admissions: [],
     cashShifts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0 },
   };
 }
 

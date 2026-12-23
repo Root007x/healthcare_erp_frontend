@@ -25,6 +25,7 @@ import {
   addEvent,
   addMovement,
   audit,
+  bedDays,
   byId,
   createInvoice,
   diagnosisLine,
@@ -73,6 +74,9 @@ import {
   db,
   emptyStore,
   replaceStore,
+  type AdmissionRow,
+  type BedRow,
+  type WardRow,
   type AppointmentRow,
   type BatchRow,
   type CashShiftRow,
@@ -2685,6 +2689,117 @@ export function seed() {
   }
   const goodwill = lowerable.find((i) => i !== mistaken && daysOld(i) >= 2 && daysOld(i) <= 6 && owedOn(i) >= 20000);
   if (goodwill) note(goodwill, "discount", 10000, "Goodwill: waited over two hours past the booked time", at(addDays(T, -1), "16:10"));
+
+  /* ------------------------------------------------------- inpatient */
+
+  // Guide 3.15: three wards (one closed), and stays in every state: patients in bed now
+  // (one of them moved to a cabin), one discharged and one admitted by mistake. Last, and
+  // with its own randomness, so nothing above shifts: every invoice issued during a stay
+  // belongs to it.
+  {
+    const wrng = seededRandom(31_500);
+    const openedAt = iso(at(addDays(T, -300), "09:00"));
+    const ward = (name: string, active = true): WardRow => {
+      const w: WardRow = { id: wrng.uuid(), name, is_active: active, created_at: openedAt, updated_at: openedAt };
+      db.wards.push(w);
+      return w;
+    };
+    const bed = (w: WardRow, label: string, service: string, active = true): BedRow => {
+      const b: BedRow = { id: wrng.uuid(), ward_id: w.id, label, service_id: serviceByCode(service).id, is_active: active };
+      db.beds.push(b);
+      return b;
+    };
+    const maleWard = ward("Male ward");
+    const femaleWard = ward("Female ward");
+    const cabins = ward("Cabins");
+    const oldWard = ward("Isolation ward", false);
+    const M = ["M-01", "M-02", "M-03", "M-04", "M-05", "M-06"].map((l) => bed(maleWard, l, "BED-GEN", l !== "M-06"));
+    const F = ["F-01", "F-02", "F-03", "F-04", "F-05"].map((l) => bed(femaleWard, l, "BED-GEN"));
+    const C = ["Cabin 1", "Cabin 2", "Cabin 3"].map((l) => bed(cabins, l, "BED-CAB"));
+    bed(oldWard, "I-01", "BED-GEN");
+
+    const busyToday = new Set(db.appointments.filter((a) => a.queue_date === T).map((a) => a.patient_id));
+    const usedPatients = new Set<string>();
+    const adult = (sex: "male" | "female", fits: (p: PatientRow) => boolean = () => true) => {
+      const p = db.patients.find(
+        (x) =>
+          x.sex === sex &&
+          !x.merged_into &&
+          !!x.date_of_birth &&
+          x.date_of_birth < addDays(T, -18 * 366) &&
+          x.created_at < iso(at(addDays(T, -20), "00:00")) &&
+          !busyToday.has(x.id) &&
+          !usedPatients.has(x.id) &&
+          !db.deaths.some((d) => d.patient_id === x.id && !d.cancellation) &&
+          fits(x),
+      )!;
+      usedPatients.add(p.id);
+      return p;
+    };
+    const admit = (p: PatientRow, doctorId: string, b: BedRow, atMs: number): AdmissionRow => {
+      usedPatients.add(p.id);
+      const a: AdmissionRow = {
+        id: wrng.uuid(),
+        number: nextNumber("admission"),
+        status: "admitted",
+        patient_id: p.id,
+        doctor_id: doctorId,
+        admitted_at: iso(atMs),
+        admitted_by: FRONT,
+        discharged_at: null,
+        discharged_by: null,
+        outcome: null,
+        cancelled_at: null,
+        cancelled_by: null,
+        stays: [{ bed_id: b.id, started_at: iso(atMs), ended_at: null, started_by: FRONT }],
+      };
+      db.admissions.push(a);
+      log(atMs, FRONT, "admission.admitted", "admission", a.id, p.id, { number: a.number });
+      return a;
+    };
+    const move = (a: AdmissionRow, b: BedRow, atMs: number) => {
+      a.stays.at(-1)!.ended_at = iso(atMs);
+      a.stays.push({ bed_id: b.id, started_at: iso(atMs), ended_at: null, started_by: NURSE });
+      log(atMs, NURSE, "admission.moved", "admission", a.id, a.patient_id, {});
+    };
+    const colleague = doctors[1].row.id;
+
+    const birth = db.births.find((b) => !b.cancellation);
+    if (birth) busyToday.add(birth.patient_id);
+
+    // Discharged last week, the bed days billed on leaving and paid by card.
+    const home = admit(adult("male"), demo.row.id, M[0], at(addDays(T, -9), "11:20"));
+    {
+      const leftAt = at(addDays(T, -5), "12:10");
+      home.stays[0].ended_at = iso(leftAt);
+      const lines: NewLine[] = bedDays(home, iso(leftAt)).map(({ bed_id, days }) => {
+        const b = byId(db.beds, bed_id)!;
+        const svc = byId(db.services, b.service_id)!;
+        return { service_id: svc.id, medicine_id: null, description: `${svc.name}, bed ${b.label}`, quantity: days, unit_price: svc.price, category: svc.category };
+      });
+      const inv = createInvoice({ patient_id: home.patient_id, appointment_id: null, admission_id: home.id, lines, issued_by: FRONT, at: leftAt });
+      recordPayment(inv, cents(inv.total), "card", null, FRONT, leftAt + 6 * MIN);
+      Object.assign(home, { status: "discharged", discharged_at: iso(leftAt), discharged_by: FRONT, outcome: "recovered" });
+      log(leftAt, FRONT, "admission.discharged", "admission", home.id, home.patient_id, { outcome: "recovered" });
+    }
+
+    // The mother of the baby born three days ago, still in the female ward.
+    if (birth && !usedPatients.has(birth.patient_id)) {
+      const a = admit(byId(db.patients, birth.patient_id)!, colleague, F[0], at(addDays(T, -4), "21:40"));
+      for (const b of db.births) if (b.patient_id === birth.patient_id) b.admission_id = a.id;
+    }
+    // In for pneumonia under Dr Rahman, moved to a cabin after two days.
+    move(admit(adult("male"), demo.row.id, M[1], at(addDays(T, -3), "10:15")), C[0], at(addDays(T, -1), "16:30"));
+    admit(adult("female"), demo.row.id, F[2], at(addDays(T, -1), "18:05"));
+    admit(adult("male"), colleague, M[2], past(NOW - 3 * HOUR, 180));
+
+    // Admitted by mistake two days ago, cancelled minutes later.
+    const wrong = admit(adult("female"), colleague, F[1], at(addDays(T, -2), "13:00"));
+    const cancelledAt = iso(at(addDays(T, -2), "13:12"));
+    wrong.stays[0].ended_at = cancelledAt;
+    Object.assign(wrong, { status: "cancelled", cancelled_at: cancelledAt, cancelled_by: FRONT });
+    log(at(addDays(T, -2), "13:12"), FRONT, "admission.cancelled", "admission", wrong.id, wrong.patient_id, {});
+  }
 
   db.audit.sort((x, y) => x.at.localeCompare(y.at));
 }

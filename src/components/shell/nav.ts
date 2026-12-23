@@ -3,6 +3,8 @@ import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalle
 import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRounded";
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
 import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
+import BedRounded from "@mui/icons-material/BedRounded";
+import HotelRounded from "@mui/icons-material/HotelRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
 import BookmarksRounded from "@mui/icons-material/BookmarksRounded";
@@ -84,6 +86,10 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Inpatient",
+    items: [{ href: "/wards", label: "Bed board", icon: HotelRounded, all: ["admissions:read"] }],
+  },
+  {
     label: "Diagnostics",
     items: [
       { href: "/lab/tests", label: "Lab tests", icon: ScienceRounded, any: ["lab:manage", "lab:process"] },
@@ -132,6 +138,7 @@ export const NAV: NavGroup[] = [
       { href: "/admin/roles", label: "Roles", icon: AdminPanelSettingsRounded, all: ["roles:read"] },
       { href: "/admin/staff", label: "Staff register", icon: BadgeRounded, all: ["staff:read"] },
       { href: "/admin/departments", label: "Departments", icon: ApartmentRounded, all: ["departments:read"] },
+      { href: "/admin/wards", label: "Wards and beds", icon: BedRounded, all: ["wards:manage", "admissions:read"] },
       { href: "/admin/vaccines", label: "Vaccines", icon: VaccinesRounded, all: ["vaccines:manage"] },
     ],
   },

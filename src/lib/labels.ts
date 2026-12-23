@@ -1,4 +1,6 @@
 import type {
+  AdmissionStatus,
+  DischargeOutcome,
   AppointmentEventType,
   BodySide,
   ImagingItemStatus,
@@ -230,9 +232,11 @@ export const employmentTypeLabel: Record<EmploymentType, string> = {
 };
 
 export const auditAreas = [
+  "admission",
   "appointment",
   "audit",
   "auth",
+  "bed",
   "clinical_note",
   "consultation",
   "department",
@@ -251,6 +255,7 @@ export const auditAreas = [
   "staff",
   "stock",
   "user",
+  "ward",
 ] as const;
 
 /** Records that are switched off rather than deleted: "Inactive", one wording everywhere. */
@@ -583,6 +588,19 @@ export const resultFlagLabel: Record<ResultFlag, string> = {
 export const priorityLabel: Record<"routine" | "urgent", string> = {
   routine: "Routine",
   urgent: "Urgent",
+};
+
+export const admissionStatusLabel: Record<AdmissionStatus, string> = {
+  admitted: "Admitted",
+  discharged: "Discharged",
+  cancelled: "Cancelled",
+};
+
+export const dischargeOutcomeLabel: Record<DischargeOutcome, string> = {
+  recovered: "Recovered",
+  referred: "Referred",
+  left_against_advice: "Left against advice",
+  died: "Died",
 };
 
 export const imagingItemStatusLabel: Record<ImagingItemStatus, string> = {

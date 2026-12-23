@@ -26,6 +26,7 @@ import { randomHex, uuid } from "./lib/random";
 import { at, addDays, dayOf, daysBetween, iso, minutesOf, today, weekdayOf } from "./lib/time";
 import {
   db,
+  type AdmissionRow,
   type AppointmentRow,
   type BatchRow,
   type CashShiftRow,
@@ -144,12 +145,37 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `LAB-${n}`;
     case "imagingOrder":
       return `IMG-${n}`;
+    case "admission":
+      return `ADM-${n}`;
   }
 }
 
 /** The live death record of a patient, if one stands (at most one does). */
 export function deathOf(patientId: Uuid) {
   return db.deaths.find((d) => d.patient_id === patientId && !d.cancellation);
+}
+
+/** The patient's current stay, if they are in hospital now (at most one). */
+export function openAdmissionOf(patientId: Uuid): AdmissionRow | undefined {
+  return db.admissions.find((a) => a.patient_id === patientId && a.status === "admitted");
+}
+
+/** The stay whose patient is in this bed now. */
+export function occupantOf(bedId: Uuid): AdmissionRow | undefined {
+  return db.admissions.find((a) => a.stays.some((s) => s.bed_id === bedId && !s.ended_at));
+}
+
+/**
+ * Days each bed is charged for (backend `BedDays`): hospital calendar days, the day of a
+ * move on the new bed and the last day not counted; a stay under a day is one day.
+ */
+export function bedDays(a: AdmissionRow, untilIso: string): { bed_id: Uuid; days: number }[] {
+  const days = new Map<Uuid, number>();
+  for (const s of a.stays) {
+    days.set(s.bed_id, (days.get(s.bed_id) ?? 0) + daysBetween(dayOf(s.started_at), dayOf(s.ended_at ?? untilIso)));
+  }
+  if (a.stays.length && [...days.values()].every((n) => n === 0)) days.set(a.stays.at(-1)!.bed_id, 1);
+  return [...days].filter(([, n]) => n > 0).map(([bed_id, n]) => ({ bed_id, days: n }));
 }
 
 /** No new visits, walk-ins, check-ins or moved bookings once a death is recorded (400). */
@@ -370,7 +396,8 @@ export function createInvoice(input: {
     number: nextNumber("invoice"),
     patient_id: input.patient_id,
     appointment_id: input.appointment_id,
-    admission_id: input.admission_id ?? null,
+    // Issued while the patient is in hospital: it belongs to the stay (guide 3.15).
+    admission_id: input.admission_id ?? openAdmissionOf(input.patient_id)?.id ?? null,
     dispensation_id: input.dispensation_id ?? null,
     items,
     subtotal: money(subtotal),

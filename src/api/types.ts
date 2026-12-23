@@ -1855,6 +1855,92 @@ export interface UrgentFinding {
   acknowledgement: { acknowledged_by: PersonRef; acknowledged_at: Instant } | null;
 }
 
+/* ---------- Inpatient care (guide 3.15) ---------- */
+
+/** What a bed costs per day: a `bed` service on the price list. */
+export interface DailyCharge {
+  id: Uuid;
+  code: string;
+  name: string;
+  price: Money;
+}
+
+export interface Bed {
+  id: Uuid;
+  ward_id: Uuid;
+  label: string;
+  daily_charge: DailyCharge;
+  is_active: boolean;
+}
+
+export interface Ward {
+  id: Uuid;
+  name: string;
+  is_active: boolean;
+  /** Every bed, out-of-use ones included. */
+  beds: Bed[];
+  created_at: Instant;
+  updated_at: Instant;
+}
+
+export interface BoardBed {
+  id: Uuid;
+  label: string;
+  daily_charge: DailyCharge;
+  occupant: { admission_id: Uuid; admission_number: string; patient: PatientSummary; since: Instant } | null;
+}
+
+export interface BoardWard {
+  id: Uuid;
+  name: string;
+  free: number;
+  occupied: number;
+  beds: BoardBed[];
+}
+
+/** `GET /wards/board`: every bed in use, ward by ward. */
+export interface BedBoard {
+  free: number;
+  occupied: number;
+  wards: BoardWard[];
+}
+
+export type AdmissionStatus = "admitted" | "discharged" | "cancelled";
+export type DischargeOutcome = "recovered" | "referred" | "left_against_advice" | "died";
+
+export interface BedRef {
+  id: Uuid;
+  label: string;
+  ward: { id: Uuid; name: string };
+}
+
+export interface BedStay {
+  bed: BedRef;
+  started_at: Instant;
+  ended_at: Instant | null;
+  started_by: PersonRef;
+}
+
+/** A patient's stay (`ADM-000001`), from admission to discharge. */
+export interface Admission {
+  id: Uuid;
+  number: string;
+  status: AdmissionStatus;
+  patient: PatientSummary;
+  doctor: StaffSummary;
+  /** Where the patient is now; null once the stay has ended. */
+  bed: BedRef | null;
+  admitted_at: Instant;
+  admitted_by: PersonRef;
+  discharged_at: Instant | null;
+  discharged_by: PersonRef | null;
+  outcome: DischargeOutcome | null;
+  cancelled_at: Instant | null;
+  cancelled_by: PersonRef | null;
+  /** Oldest first. */
+  stays: BedStay[];
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */
