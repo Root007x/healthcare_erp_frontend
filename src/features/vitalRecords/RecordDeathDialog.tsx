@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError, openPdf, type ApiError } from "@/api/client";
 import type { DeathManner, DeathPlace, DeathRecord } from "@/api/types";
+import { StayField, useStayChoice, type StayChoice } from "@/components/inpatient";
 import { Button, DateInput, Dialog, Field, FormError, Input, Notice, Select, Textarea } from "@/components/ui";
 import { deathMannerLabel, deathPlaceLabel, options } from "@/lib/labels";
 import { hospitalInstant, hospitalTimeOf, hospitalToday } from "@/lib/time";
@@ -21,6 +22,7 @@ interface Form {
   due3: string;
   other: string;
   manner: DeathManner | "";
+  stay: StayChoice;
 }
 
 const initial = (): Form => ({
@@ -33,6 +35,7 @@ const initial = (): Form => ({
   due3: "",
   other: "",
   manner: "",
+  stay: undefined,
 });
 
 /**
@@ -70,6 +73,8 @@ export function RecordDeathDialog({
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const stayId = useStayChoice(patientId, form.stay, open);
+
   const today = hospitalToday();
   const causeProblem = (s: string, required = false) =>
     !s.trim() ? (required ? "The disease or condition that led directly to death." : undefined) : s.trim().length < 2 || s.trim().length > 300 ? "2 to 300 characters." : undefined;
@@ -100,6 +105,7 @@ export function RecordDeathDialog({
         place: form.place,
         immediate_cause: form.immediate.trim(),
         manner: form.manner,
+        ...(stayId ? { admission_id: stayId } : {}),
         ...opt("due_to_1", form.due1),
         ...opt("due_to_2", form.due2),
         ...opt("due_to_3", form.due3),
@@ -168,6 +174,7 @@ export function RecordDeathDialog({
             </Select>
           </Field>
         </Box>
+        <StayField id="death-stay" patientId={patientId} value={stayId} onChange={(id) => set("stay", id)} />
         <Box component="h3" sx={{ m: 0, typography: "subtitle2" }}>
           Part I: the chain of events leading to death
         </Box>

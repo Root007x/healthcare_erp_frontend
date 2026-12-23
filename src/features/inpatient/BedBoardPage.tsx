@@ -16,6 +16,7 @@ import {
   PageHeader,
   Section,
   StatusMark,
+  TextLink,
 } from "@/components/ui";
 import { useHospitalToday, useSearchParamState } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
@@ -97,6 +98,7 @@ function Board() {
 }
 
 function BedTile({ bed }: { bed: BoardBed }) {
+  const { can } = useAuth();
   const today = useHospitalToday();
   const who = bed.occupant;
   return (
@@ -124,7 +126,7 @@ function BedTile({ bed }: { bed: BoardBed }) {
       {who ? (
         <>
           <Box sx={{ fontWeight: 500 }}>
-            {who.patient.full_name}
+            <TextLink href={`/admissions/${who.admission_id}`}>{who.patient.full_name}</TextLink>
           </Box>
           <Box sx={{ typography: "body2", color: "text.secondary" }}>
             <Ident>{who.patient.patient_number}</Ident>
@@ -141,6 +143,13 @@ function BedTile({ bed }: { bed: BoardBed }) {
           <Box>
             <MoneyText amount={bed.daily_charge.price} /> a day
           </Box>
+          {can("admissions:manage") && (
+            <Box sx={{ mt: 0.75 }}>
+              <TextLink href={`/admissions/new?bed=${bed.id}`} aria-label={`Admit a patient to ${bed.label}`}>
+                Admit here
+              </TextLink>
+            </Box>
+          )}
         </Box>
       )}
     </Box>

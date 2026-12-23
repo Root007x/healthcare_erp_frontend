@@ -17,7 +17,7 @@ import { Validator } from "../lib/validate";
 import { db, type BirthRecordRow, type DeathRecordRow, type PatientRow } from "../store";
 import { patientRef } from "../views";
 import { staffSummary } from "./consents";
-import { auditCtx } from "./guards";
+import { auditCtx, requireAdmissionOf } from "./guards";
 import { mergeChecks, mergeTables, overviewParts, recordParts, requireNotMerged } from "./patient-chart";
 import { getPatient } from "./patients";
 
@@ -139,7 +139,7 @@ export const vitalRecordHandlers = [
           throw badRequest("Who attended must be an active doctor or nurse");
         }
       }
-      if (admissionId) throw badRequest("That admission isn't one of this patient's");
+      requireAdmissionOf(p.id, admissionId);
       requireAfterBirth(p, bornAt!);
       const twin = liveTwin(p.id, order, bornAt!);
       if (twin) throw conflict(`This baby's birth is already recorded (${twin.number})`);
@@ -158,7 +158,7 @@ export const vitalRecordHandlers = [
         baby_name: babyName ?? null,
         father_name: fatherName ?? null,
         attended_by_id: attendedBy ?? null,
-        admission_id: null,
+        admission_id: admissionId ?? null,
         notes: notes ?? null,
         cancellation: null,
         recorded_by: ctx.actor,
@@ -265,7 +265,7 @@ export const vitalRecordHandlers = [
       const doctor = requireCertifier(ctx);
       const p = getPatient(ctx.params.patientId);
       requireNotMerged(p);
-      if (admissionId) throw badRequest("That admission isn't one of this patient's");
+      requireAdmissionOf(p.id, admissionId);
       requireAfterBirth(p, diedAt!);
       const earlier = deathOf(p.id);
       if (earlier) throw conflict(`This patient's death is already recorded (${earlier.number})`);
@@ -275,7 +275,7 @@ export const vitalRecordHandlers = [
         patient_id: p.id,
         died_at: diedAt!,
         place: place!,
-        admission_id: null,
+        admission_id: admissionId ?? null,
         immediate_cause: immediate!,
         due_to_1: due1 ?? null,
         due_to_2: due2 ?? null,

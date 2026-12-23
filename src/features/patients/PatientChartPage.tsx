@@ -22,6 +22,7 @@ import {
   TabList,
   TabPanel,
   Tabs,
+  TextLink,
 } from "@/components/ui";
 import { useSearchParamState } from "@/lib/hooks";
 import { sexLabel } from "@/lib/labels";
@@ -41,6 +42,9 @@ import { VitalSignsTab } from "@/features/vitals/VitalSignsTab";
 import { VaccinationsTab } from "@/features/vaccinations/VaccinationsTab";
 import { ConsentsTab } from "@/features/consents/ConsentsTab";
 import { BirthsDeathsTab } from "@/features/vitalRecords/BirthsDeathsTab";
+import { usePatientAdmissions } from "@/api/admissions";
+import { bedName } from "@/components/inpatient";
+import { PatientAdmissionsTab } from "@/features/inpatient/PatientAdmissionsTab";
 import { DeathBanner } from "./DeathBanner";
 import { AttachmentsTab } from "@/features/attachments/AttachmentsTab";
 import { PatientImagingTab } from "@/features/imaging/PatientImagingTab";
@@ -129,6 +133,7 @@ function Chart() {
     { key: "prescriptions", label: "Prescriptions", show: can("prescriptions:read") },
     { key: "lab", label: "Lab tests", show: canAny("lab:read", "lab:order", "lab:process", "lab:verify") },
     { key: "imaging", label: "Imaging", show: canAny("imaging:read", "imaging:order", "imaging:perform", "imaging:report") },
+    { key: "stays", label: "Hospital stays", show: can("admissions:read") },
     { key: "referrals", label: "Referrals", show: can("consultations:read") },
     { key: "documents", label: "Certificates and letters", show: can("consultations:read") },
     { key: "billing", label: "Billing", show: can("billing:read") },
@@ -181,6 +186,7 @@ function Chart() {
         <TabPanel value="imaging">
           {current === "imaging" && <PatientImagingTab patientId={patient.id} patientName={patient.full_name} />}
         </TabPanel>
+        <TabPanel value="stays">{current === "stays" && <PatientAdmissionsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="referrals">{current === "referrals" && <PatientReferralsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="documents">{current === "documents" && <PatientDocumentsTab patientId={patient.id} />}</TabPanel>
         <TabPanel value="billing">{current === "billing" && <PatientBillingTab patientId={patient.id} />}</TabPanel>
@@ -193,6 +199,7 @@ function ChartHeader({ patient }: { patient: Patient }) {
   const { can } = useAuth();
   const today = useHospitalToday();
   const [dialog, setDialog] = useState<"export" | "merge" | "upload" | null>(null);
+  const stay = usePatientAdmissions(patient.merged_into ? null : patient.id).data?.find((a) => a.status === "admitted");
   const facts = [
     sexLabel[patient.sex],
     ageText(patient, today),
@@ -243,6 +250,11 @@ function ChartHeader({ patient }: { patient: Patient }) {
             </Box>
           ))}
         </Box>
+        {stay && (
+          <Box sx={{ mt: 0.75, typography: "body2" }}>
+            In hospital{stay.bed ? `: ${bedName(stay.bed)}` : ""} (<TextLink href={`/admissions/${stay.id}`}>{stay.number}</TextLink>)
+          </Box>
+        )}
       </Box>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, "&:empty": { display: "none" } }}>
         {!patient.merged_into && can("appointments:manage") && (

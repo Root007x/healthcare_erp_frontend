@@ -387,8 +387,7 @@ export const patientChartHandlers = [
         invoices: has("billing") ? db.invoices.filter((i) => i.patient_id === p.id).map(invoiceView) : null,
         lab_orders: has("lab_results") ? (recordParts.lab_orders?.(p) ?? []) : null,
         imaging_orders: has("imaging_reports") ? (recordParts.imaging_orders?.(p) ?? []) : null,
-        // The mock has no ward data yet.
-        admissions: has("admissions") ? [] : null,
+        admissions: has("admissions") ? (recordParts.admissions?.(p) ?? []) : null,
         inpatient_care: has("inpatient_care") ? [] : null,
         immunizations: has("immunizations") ? (recordParts.immunizations?.(p) ?? []) : null,
         consents: has("consents") ? (recordParts.consents?.(p) ?? []) : null,

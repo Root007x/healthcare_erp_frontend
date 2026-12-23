@@ -15,7 +15,7 @@ import { nowIso, parseInstant } from "../lib/time";
 import { queryBool, Validator } from "../lib/validate";
 import { db, type ConsentRow, type PatientRow } from "../store";
 import { patientRef } from "../views";
-import { auditCtx } from "./guards";
+import { auditCtx, requireAdmissionOf } from "./guards";
 import { mergeTables, overviewParts, recordParts, requireNotMerged } from "./patient-chart";
 import { getPatient } from "./patients";
 
@@ -95,7 +95,7 @@ export const consentHandlers = [
         const s = byId(db.staff, explainedBy);
         if (!s || !s.is_active) throw badRequest("The clinician who explained it isn't an active staff member");
       }
-      if (admissionId) throw badRequest("That admission isn't one of this patient's");
+      requireAdmissionOf(p.id, admissionId);
       if (appointmentId) {
         const a = byId(db.appointments, appointmentId);
         if (!a || a.patient_id !== p.id) throw badRequest("That appointment isn't one of this patient's");
@@ -114,7 +114,7 @@ export const consentHandlers = [
         witness_name: witness ?? null,
         explained_by_id: explainedBy ?? null,
         signed_at: signedAt ?? now,
-        admission_id: null,
+        admission_id: admissionId ?? null,
         appointment_id: appointmentId ?? null,
         withdrawal: null,
         recorded_by: ctx.actor,

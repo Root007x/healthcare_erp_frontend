@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError, openPdf, type ApiError } from "@/api/client";
 import { useAllStaff } from "@/api/lookups";
 import type { BirthOutcome, BirthRecord, DeliveryMethod, Sex } from "@/api/types";
+import { StayField, useStayChoice, type StayChoice } from "@/components/inpatient";
 import { Button, DateInput, Dialog, Field, FormError, Input, Select, Textarea } from "@/components/ui";
 import { birthOutcomeLabel, deliveryMethodLabel, options, sexLabel } from "@/lib/labels";
 import { hospitalInstant, hospitalTimeOf, hospitalToday } from "@/lib/time";
@@ -25,6 +26,7 @@ interface Form {
   fatherName: string;
   attendedBy: string;
   notes: string;
+  stay: StayChoice;
 }
 
 const initial = (): Form => ({
@@ -40,6 +42,7 @@ const initial = (): Form => ({
   fatherName: "",
   attendedBy: "",
   notes: "",
+  stay: undefined,
 });
 
 const int = (s: string, min: number, max: number) => /^\d+$/.test(s) && Number(s) >= min && Number(s) <= max;
@@ -81,6 +84,8 @@ export function RecordBirthDialog({
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const stayId = useStayChoice(patientId, form.stay, open);
+
   const today = hospitalToday();
   const name = (s: string) => (s.trim() && (s.trim().length < 2 || s.trim().length > 100) ? "2 to 100 characters." : undefined);
   const problems: Record<string, string | undefined> = {
@@ -117,6 +122,7 @@ export function RecordBirthDialog({
         ...(form.babyName.trim() ? { baby_name: form.babyName.trim() } : {}),
         ...(form.fatherName.trim() ? { father_name: form.fatherName.trim() } : {}),
         ...(form.attendedBy ? { attended_by_id: form.attendedBy } : {}),
+        ...(stayId ? { admission_id: stayId } : {}),
         ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
       });
       void invalidateVitalRecords(qc, patientId);
@@ -218,6 +224,7 @@ export function RecordBirthDialog({
             ))}
           </Select>
         </Field>
+        <StayField id="birth-stay" patientId={patientId} value={stayId} onChange={(id) => set("stay", id)} />
         <Field label="Notes" htmlFor="birth-notes" optional error={shown("notes")}>
           <Textarea id="birth-notes" rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>

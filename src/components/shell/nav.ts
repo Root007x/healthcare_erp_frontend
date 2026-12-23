@@ -4,6 +4,7 @@ import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRou
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
 import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
 import BedRounded from "@mui/icons-material/BedRounded";
+import PersonalInjuryRounded from "@mui/icons-material/PersonalInjuryRounded";
 import HotelRounded from "@mui/icons-material/HotelRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
@@ -86,10 +87,6 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Inpatient",
-    items: [{ href: "/wards", label: "Bed board", icon: HotelRounded, all: ["admissions:read"] }],
-  },
-  {
     label: "Diagnostics",
     items: [
       { href: "/lab/tests", label: "Lab tests", icon: ScienceRounded, any: ["lab:manage", "lab:process"] },
@@ -106,6 +103,14 @@ export const NAV: NavGroup[] = [
       { href: "/billing/payables", label: "Payables", icon: PaymentsRounded, any: ["purchasing:bill", "purchasing:pay", "reports:financial"] },
       { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },
+    ],
+  },
+  {
+    // After Billing, so an accountant still starts at the billing desk (homeFor).
+    label: "Inpatient",
+    items: [
+      { href: "/admissions", label: "Admissions", icon: PersonalInjuryRounded, all: ["admissions:read"] },
+      { href: "/wards", label: "Bed board", icon: HotelRounded, all: ["admissions:read"] },
     ],
   },
   {

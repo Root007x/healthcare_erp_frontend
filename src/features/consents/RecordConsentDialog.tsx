@@ -6,6 +6,7 @@ import { api, isApiError, openPdf, type ApiError } from "@/api/client";
 import { useAllStaff } from "@/api/lookups";
 import type { Consent, ConsentDecision, ConsentKind, ConsentSigner } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { StayField, useStayChoice, type StayChoice } from "@/components/inpatient";
 import { Button, Checkbox, DateInput, Dialog, Field, FormError, Input, Notice, Select, Textarea } from "@/components/ui";
 import { consentKindLabel, options } from "@/lib/labels";
 import { hospitalInstant, hospitalTimeOf, hospitalToday } from "@/lib/time";
@@ -32,6 +33,7 @@ interface Form {
   earlier: boolean;
   day: string;
   time: string;
+  stay: StayChoice;
 }
 
 const initial = (preset: ConsentPreset | null, staffId: string | null): Form => ({
@@ -47,6 +49,7 @@ const initial = (preset: ConsentPreset | null, staffId: string | null): Form => 
   earlier: false,
   day: hospitalToday(),
   time: hospitalTimeOf(),
+  stay: undefined,
 });
 
 /**
@@ -89,6 +92,8 @@ export function RecordConsentDialog({
     }
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const stayId = useStayChoice(patientId, form.stay, open);
 
   const today = hospitalToday();
   const rep = form.signedBy === "representative";
@@ -136,6 +141,7 @@ export function RecordConsentDialog({
         ...(rep ? { representative_name: form.repName.trim(), representative_relationship: form.repRelationship.trim() } : {}),
         ...(form.witness.trim() ? { witness_name: form.witness.trim() } : {}),
         ...(form.explainedBy ? { explained_by_id: form.explainedBy } : {}),
+        ...(stayId ? { admission_id: stayId } : {}),
         ...(form.earlier ? { signed_at: hospitalInstant(form.day, form.time) } : {}),
       });
       void invalidateConsents(qc, patientId);
@@ -245,6 +251,7 @@ export function RecordConsentDialog({
             <Input id="consent-witness" value={form.witness} onChange={(e) => set("witness", e.target.value)} autoComplete="off" />
           </Field>
         </Box>
+        <StayField id="consent-stay" patientId={patientId} value={stayId} onChange={(id) => set("stay", id)} />
         <Checkbox checked={form.earlier} onChange={(e) => set("earlier", e.target.checked)} label="Signed earlier, not just now" />
         {form.earlier && (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "1fr 1fr", maxWidth: "420px" }}>

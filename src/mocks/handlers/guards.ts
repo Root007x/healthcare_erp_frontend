@@ -1,7 +1,7 @@
 /** Rules beyond permissions (guide 5.3) shared by several handler files. */
 import type { AppointmentStatus, Uuid } from "@/api/types";
 import { actingDoctorId, audit, byId, escalationMessage, linkedStaff, missing, permissionsOf, type AuditInput } from "../domain";
-import { forbidden, notFound } from "../lib/errors";
+import { badRequest, forbidden, notFound } from "../lib/errors";
 import type { Ctx } from "../lib/http";
 import { db, type StaffRow, type UserRow } from "../store";
 
@@ -60,4 +60,11 @@ export function aStatus(status: AppointmentStatus) {
 /** Audit with the request's actor and id filled in. */
 export function auditCtx(ctx: Ctx, e: Omit<AuditInput, "actor" | "request_id">) {
   audit({ ...e, actor: ctx.actor, request_id: ctx.requestId });
+}
+
+/** A consent, birth or death may name a stay, but only one of its patient's. */
+export function requireAdmissionOf(patientId: string, admissionId: string | null | undefined) {
+  if (admissionId && byId(db.admissions, admissionId)?.patient_id !== patientId) {
+    throw badRequest("That admission isn't one of this patient's");
+  }
 }
