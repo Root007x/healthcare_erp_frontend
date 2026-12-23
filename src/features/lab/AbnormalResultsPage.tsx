@@ -229,7 +229,7 @@ export function AbnormalResultsPanel() {
         tone="caution"
         title={`${n} abnormal lab result${n === 1 ? "" : "s"} to review`}
         action={
-          <ButtonLink size="sm" href="/lab/abnormal-results">
+          <ButtonLink size="sm" href="/lab/abnormal-results" aria-label="Review abnormal lab results">
             Review
           </ButtonLink>
         }
