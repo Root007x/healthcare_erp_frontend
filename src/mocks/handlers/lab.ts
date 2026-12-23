@@ -36,9 +36,11 @@ import { queryBool, querySearch, Validator } from "../lib/validate";
 import { db, type LabItemRow, type LabOrderRow, type LabTestRow, type PatientRow } from "../store";
 import { patientRef, staffSummary } from "../views";
 import { getConsultation, requireAuthor } from "./clinical";
-import { auditCtx, getDoctor } from "./guards";
+import { getAdmission, requireAdmitted } from "./admissions";
+import { auditCtx, getDoctor, requireBasedOn } from "./guards";
 import { mergeTables, overviewParts, recordParts, requireNotMerged } from "./patient-chart";
 import { getPatient } from "./patients";
+import { requireAnyDoctor } from "./ward-care";
 
 const SAMPLE_TYPES: readonly SampleType[] = ["blood", "urine", "stool", "sputum", "swab", "body_fluid", "other"];
 const KINDS: readonly ParameterKind[] = ["numeric", "text"];
@@ -270,14 +272,6 @@ function place(
   return o;
 }
 
-function versionCheck(current: number, based: number, what: "result") {
-  if (based !== current) {
-    throw conflict(`This ${what} has changed since version ${based}; it is now at version ${current}. Reload it and try again.`, {
-      current_version: current,
-    });
-  }
-}
-
 /** Open orders first by urgency, then oldest first (backend worklist order). */
 const worklistOrder = (a: LabOrderRow, b: LabOrderRow) =>
   (a.priority === "urgent" ? 0 : 1) - (b.priority === "urgent" ? 0 : 1) || a.ordered_at.localeCompare(b.ordered_at) || a.number.localeCompare(b.number);
@@ -441,6 +435,20 @@ export const labHandlers = [
       return created(shown(ctx, place(ctx, input, appt.patient_id, c.id, appt.doctor_id)));
     },
     {},
+  ),
+
+  // Any doctor on the ward, while the patient is in; they become the ordering doctor.
+  route(
+    "post",
+    "/admissions/:admissionId/lab-orders",
+    (ctx: Ctx) => {
+      const a = getAdmission(ctx);
+      const input = readOrder(ctx, false);
+      const doctorId = requireAnyDoctor(ctx, "Only a doctor (an active doctor's linked account) can order this");
+      requireAdmitted(a);
+      return created(shown(ctx, place(ctx, input, a.patient_id, null, doctorId, a.id)));
+    },
+    { perms: ["lab:order"] },
   ),
 
   route(
@@ -674,7 +682,7 @@ export const labHandlers = [
       if (!current) {
         if (based !== 0) throw badRequest("There are no results to amend yet: send based_on_version 0");
       } else {
-        versionCheck(current.version, based, "result");
+        requireBasedOn(current.version, based, "result");
         if (!reason) throw badRequest("Amending results needs a change_reason");
       }
       const test = getLabTest(item.lab_test_id);
@@ -728,7 +736,7 @@ export const labHandlers = [
       if (item.status === "verified") throw badRequest("These results are already verified");
       const current = item.versions.at(-1);
       if (item.status !== "entered" || !current) throw badRequest("There are no results waiting for verification");
-      versionCheck(current.version, version!, "result");
+      requireBasedOn(current.version, version!, "result");
       if (current.recorded_by.id === ctx.user.id) throw forbidden("Results must be verified by someone other than whoever entered them");
       current.verification = { verified_by: ctx.actor, verified_at: nowIso() };
       item.status = "verified";
@@ -759,7 +767,7 @@ export const labHandlers = [
       }
       const verified = latestVerified(item);
       if (!verified) throw badRequest("These results aren't verified yet");
-      versionCheck(verified.version, version!, "result");
+      requireBasedOn(verified.version, version!, "result");
       if (!isAbnormal(verified)) throw badRequest("These results are within their reference ranges");
       if (verified.acknowledgement) throw badRequest("These results are already acknowledged");
       verified.acknowledgement = { acknowledged_by: ctx.actor, acknowledged_at: nowIso() };

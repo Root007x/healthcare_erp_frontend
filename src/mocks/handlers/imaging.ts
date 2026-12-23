@@ -33,9 +33,11 @@ import { queryBool, querySearch, Validator } from "../lib/validate";
 import { db, type ImagingExamRow, type ImagingItemRow, type ImagingOrderRow, type PatientRow } from "../store";
 import { patientRef, staffSummary } from "../views";
 import { getConsultation, requireAuthor } from "./clinical";
-import { auditCtx, getDoctor } from "./guards";
+import { getAdmission, requireAdmitted } from "./admissions";
+import { auditCtx, getDoctor, requireBasedOn } from "./guards";
 import { mergeTables, overviewParts, recordParts, requireNotMerged } from "./patient-chart";
 import { getPatient } from "./patients";
+import { requireAnyDoctor } from "./ward-care";
 
 const MODALITIES: readonly ImagingModality[] = ["xray", "ultrasound", "ct", "mri", "mammography", "fluoroscopy", "other"];
 const ALWAYS_RADIATION: readonly ImagingModality[] = ["xray", "ct", "mammography", "fluoroscopy"];
@@ -183,13 +185,14 @@ function place(
   patientId: string,
   consultationId: string | null,
   doctorId: string | null,
+  admissionId: string | null = null,
 ): ImagingOrderRow {
   const o: ImagingOrderRow = {
     id: uuid(),
     number: nextNumber("imagingOrder"),
     patient_id: patientId,
     consultation_id: consultationId,
-    admission_id: null,
+    admission_id: admissionId,
     doctor_id: doctorId,
     referred_by: input.referredBy,
     clinical_info: input.info,
@@ -205,7 +208,7 @@ function place(
     resource_type: "imaging_order",
     resource_id: o.id,
     patient_id: patientId,
-    details: { number: o.number, exams: o.items.length, priority: o.priority },
+    details: { number: o.number, admission: admissionId, exams: o.items.length, priority: o.priority },
   });
   return o;
 }
@@ -239,14 +242,6 @@ export function needsPregnancyCheck(exam: ImagingExamRow, p: PatientRow, on: str
   if (age == null) return true;
   const margin = p.dob_is_estimated ? 5 : 0;
   return 10 - margin <= age && age <= 55 + margin;
-}
-
-function versionCheck(current: number, based: number) {
-  if (based !== current) {
-    throw conflict(`This report has changed since version ${based}; it is now at version ${current}. Reload it and try again.`, {
-      current_version: current,
-    });
-  }
 }
 
 /** At most one blank line in a row, and at most 200 lines (backend `_tidy_lines`). */
@@ -440,6 +435,20 @@ export const imagingHandlers = [
       return created(shown(ctx, place(ctx, input, appt.patient_id, c.id, appt.doctor_id)));
     },
     {},
+  ),
+
+  // Any doctor on the ward, while the patient is in; they become the ordering doctor.
+  route(
+    "post",
+    "/admissions/:admissionId/imaging-orders",
+    (ctx: Ctx) => {
+      const a = getAdmission(ctx);
+      const input = readOrder(ctx, false);
+      const doctorId = requireAnyDoctor(ctx, "Only a doctor (an active doctor's linked account) can order this");
+      requireAdmitted(a);
+      return created(shown(ctx, place(ctx, input, a.patient_id, null, doctorId, a.id)));
+    },
+    { perms: ["imaging:order"] },
   ),
 
   route(
@@ -658,7 +667,7 @@ export const imagingHandlers = [
       if (!current) {
         if (based !== 0) throw badRequest("There is no report to change yet: send based_on_version 0");
       } else {
-        versionCheck(current.version, based);
+        requireBasedOn(current.version, based, "report");
         const signed = latestSigned(item);
         if (signed && !reason) throw badRequest("Amending a signed report needs a change_reason");
         // Only a change to a signed report is an amendment; a draft's reason isn't kept.
@@ -705,7 +714,7 @@ export const imagingHandlers = [
       if (item.status === "signed") throw badRequest("This report is already signed");
       const current = item.versions.at(-1);
       if (item.status !== "reported" || !current) throw badRequest("There is no report waiting for a signature");
-      versionCheck(current.version, version!);
+      requireBasedOn(current.version, version!, "report");
       current.signature = { doctor: staffSummary(doctorId)!, signed_by: ctx.actor, signed_at: nowIso() };
       item.status = "signed";
       auditCtx(ctx, {
@@ -735,7 +744,7 @@ export const imagingHandlers = [
       }
       const signed = latestSigned(item);
       if (!signed) throw badRequest("This report isn't signed yet");
-      versionCheck(signed.version, version!);
+      requireBasedOn(signed.version, version!, "report");
       if (!signed.urgent_finding) throw badRequest("This report has no urgent finding");
       if (signed.acknowledgement) throw badRequest("This report is already acknowledged");
       signed.acknowledgement = { acknowledged_by: ctx.actor, acknowledged_at: nowIso() };

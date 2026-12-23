@@ -90,6 +90,9 @@ function OrderScreen({ orderId }: { orderId: string }) {
       <PageHeader
         title={`Imaging order ${o.number}`}
         description={<PatientIdentity patient={o.patient} size="sm" href={`/patients/${o.patient.id}?tab=imaging`} />}
+        meta={
+          o.admission_id && can("admissions:read") ? <TextLink href={`/admissions/${o.admission_id}?tab=tests`}>Ordered during a hospital stay</TextLink> : undefined
+        }
         actions={
           performs &&
           billed &&

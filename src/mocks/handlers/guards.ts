@@ -1,7 +1,7 @@
 /** Rules beyond permissions (guide 5.3) shared by several handler files. */
 import type { AppointmentStatus, Uuid } from "@/api/types";
 import { actingDoctorId, audit, byId, escalationMessage, linkedStaff, missing, permissionsOf, type AuditInput } from "../domain";
-import { badRequest, forbidden, notFound } from "../lib/errors";
+import { badRequest, conflict, forbidden, notFound } from "../lib/errors";
 import type { Ctx } from "../lib/http";
 import { db, type StaffRow, type UserRow } from "../store";
 
@@ -67,4 +67,15 @@ export function requireAdmissionOf(patientId: string, admissionId: string | null
   if (admissionId && byId(db.admissions, admissionId)?.patient_id !== patientId) {
     throw badRequest("That admission isn't one of this patient's");
   }
+}
+
+/**
+ * Refuses a change to a versioned record that isn't based on its latest version
+ * (backend `_require_based_on`): a 409 with `current_version`.
+ */
+export function requireBasedOn(current: number, based: number, noun: string) {
+  if (based === current) return;
+  throw conflict(`This ${noun} has changed since version ${based}; it is now at version ${current}. Reload it and try again.`, {
+    current_version: current,
+  });
 }

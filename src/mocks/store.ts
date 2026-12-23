@@ -7,6 +7,7 @@
  * response shapes.
  */
 import type {
+  DischargeSummaryVersion,
   MedicationOrder,
   FluidEntry,
   WardNote,
@@ -493,6 +494,7 @@ export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "be
   notes: Omit<WardNote, "corrected">[];
   fluids: Omit<FluidEntry, "intake">[];
   orders: MedicationOrderRow[];
+  summary: { id: Uuid; versions: DischargeSummaryVersion[] } | null;
 }
 
 /* ------------------------------------------------------------------ auth */

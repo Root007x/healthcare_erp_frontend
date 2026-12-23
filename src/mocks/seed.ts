@@ -2763,6 +2763,7 @@ export function seed() {
         notes: [],
         fluids: [],
         orders: [],
+        summary: null,
       };
       db.admissions.push(a);
       log(atMs, FRONT, "admission.admitted", "admission", a.id, p.id, { number: a.number });
@@ -2886,6 +2887,31 @@ export function seed() {
       stomach.stop = { reason: "Not tolerated, no longer needed", stopped_by: DEMO_DOC, stopped_at: iso(at(D1, "09:20")) };
       supplyWard(pneumonia, new Map([[antibiotic.id, 7], [painkiller.id, 10]]), PHARM, at(D3, "11:50"));
       order(db.admissions.find((a) => a.number === "ADM-000004")!, med("Normal saline", "infusion"), "500 ml", "intravenous", "every 8 hours", past(NOW - 2 * HOUR, 120));
+    }
+
+    // The discharged stay's summary: signed on leaving, then amended and waiting for a signature.
+    {
+      const content = {
+        diagnosis: "Acute gastroenteritis with moderate dehydration",
+        hospital_course: "Admitted with vomiting and loose stools for two days.\nRehydrated with IV fluids for 24 hours, then by mouth. Eating normally from day 3.",
+        procedures: null,
+        condition_at_discharge: "Well, eating and drinking normally",
+        home_medicines: "Oral rehydration salts after each loose stool\nZinc 20 mg once a day for 10 days",
+        advice: "Boil drinking water. Come back at once if the vomiting returns.",
+        follow_up_date: null,
+      };
+      const leftAt = Date.parse(home.discharged_at!);
+      const signedAt = leftAt - 30 * MIN;
+      home.summary = {
+        id: wrng.uuid(),
+        versions: [
+          {
+            version: 1, ...content, change_reason: null, recorded_by: DEMO_DOC, recorded_at: iso(signedAt - 10 * MIN),
+            signature: { doctor: { id: demo.row.id, employee_number: demo.row.employee_number, full_name: demo.row.full_name }, signed_by: DEMO_DOC, signed_at: iso(signedAt) },
+          },
+          { version: 2, ...content, follow_up_date: addDays(T, 2), change_reason: "Follow-up date agreed by phone", recorded_by: DEMO_DOC, recorded_at: iso(leftAt + 26 * HOUR), signature: null },
+        ],
+      };
     }
 
     // Admitted by mistake two days ago, cancelled minutes later.

@@ -37,6 +37,8 @@ import { AccountTab } from "./AccountTab";
 import { FluidsTab } from "./FluidsTab";
 import { MedicinesTab } from "./MedicinesTab";
 import { NotesTab } from "./NotesTab";
+import { SummaryTab } from "./SummaryTab";
+import { TestsTab } from "./TestsTab";
 import { CancelStayDialog, DischargeDialog, MoveDialog } from "./StayDialogs";
 import Box from "@mui/material/Box";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
@@ -67,6 +69,8 @@ function Stay() {
     { key: "notes", label: "Notes", show: can("inpatient_care:read") },
     { key: "medicines", label: "Medicines", show: can("inpatient_care:read") },
     { key: "fluids", label: "Fluids", show: can("inpatient_care:read") },
+    { key: "tests", label: "Tests and imaging", show: can("lab:read") || can("imaging:read") },
+    { key: "summary", label: "Discharge summary", show: can("inpatient_care:read") && stay.status !== "cancelled" },
     { key: "account", label: "Account", show: can("billing:read") },
   ].filter((t) => t.show);
   const current = tabs.some((t) => t.key === tab) ? tab : "stay";
@@ -133,6 +137,8 @@ function Stay() {
         <TabPanel value="notes">{current === "notes" && <NotesTab admission={stay} />}</TabPanel>
         <TabPanel value="medicines">{current === "medicines" && <MedicinesTab admission={stay} />}</TabPanel>
         <TabPanel value="fluids">{current === "fluids" && <FluidsTab admission={stay} />}</TabPanel>
+        <TabPanel value="tests">{current === "tests" && <TestsTab admission={stay} />}</TabPanel>
+        <TabPanel value="summary">{current === "summary" && <SummaryTab admission={stay} />}</TabPanel>
         <TabPanel value="account">{current === "account" && <AccountTab admissionId={stay.id} />}</TabPanel>
       </Tabs>
 

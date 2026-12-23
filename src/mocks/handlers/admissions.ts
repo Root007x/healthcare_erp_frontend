@@ -150,6 +150,7 @@ export const admissionHandlers = [
         notes: [],
         fluids: [],
         orders: [],
+        summary: null,
       };
       db.admissions.push(a);
       auditCtx(ctx, {

@@ -31,6 +31,8 @@ import Box from "@mui/material/Box";
 export type ImagingOrderTarget =
   /** A doctor's order from their own consultation. */
   | { kind: "consultation"; consultationId: string }
+  /** Any doctor's order for a patient in hospital (guide 3.15). */
+  | { kind: "admission"; admissionId: string }
   /** The front desk, from an outside doctor's paper (`referred_by`). */
   | { kind: "patient" };
 
@@ -103,7 +105,12 @@ export function OrderExamsDialog({
       clinical_info: info.trim() || null,
       ...(referred ? { referred_by: referredBy.trim() } : {}),
     };
-    const path = target.kind === "consultation" ? `/consultations/${target.consultationId}/imaging-orders` : `/patients/${patientId}/imaging-orders`;
+    const path =
+      target.kind === "consultation"
+        ? `/consultations/${target.consultationId}/imaging-orders`
+        : target.kind === "admission"
+          ? `/admissions/${target.admissionId}/imaging-orders`
+          : `/patients/${patientId}/imaging-orders`;
     setBusy(true);
     setError(null);
     try {
@@ -135,7 +142,7 @@ export function OrderExamsDialog({
       title={referred ? `Order imaging for ${patientName}` : "Order imaging"}
       description={
         referred
-          ? "From an outside doctor's request. Exams a doctor here asks for are ordered from the consultation."
+          ? "From an outside doctor's request. Exams a doctor here asks for are ordered from the consultation or the hospital stay."
           : `For ${patientName}. The front desk bills the order, then imaging does the exams.`
       }
       footer={

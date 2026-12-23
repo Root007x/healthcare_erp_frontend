@@ -5,30 +5,31 @@ import { LostWriteNotice } from "@/components/orders/LostWriteNotice";
 import { Button, ErrorNotice, LoadingBlock, Section } from "@/components/ui";
 import { usePatientImagingOrders } from "./api";
 import { ImagingOrders } from "./ImagingOrders";
-import { OrderExamsDialog } from "./OrderExamsDialog";
+import { OrderExamsDialog, type ImagingOrderTarget } from "./OrderExamsDialog";
 import Box from "@mui/material/Box";
 import SensorOccupiedRounded from "@mui/icons-material/SensorOccupiedRounded";
 
 /**
- * Imaging ordered from this consultation (guide 3.16): the consultation's doctor and
- * author orders it (`imaging:order`); reports appear once a doctor signs them.
+ * Imaging ordered from one consultation or during one stay (guide 3.15, 3.16): by the
+ * consultation's doctor and author, or by any doctor on the ward (`imaging:order`);
+ * reports appear once a doctor signs them.
  */
-export function ConsultationImagingOrders({
-  consultationId,
+export function ImagingOrdersSection({
+  from,
   patientId,
   patientName,
   canOrder,
 }: {
-  consultationId: string;
+  from: Exclude<ImagingOrderTarget, { kind: "patient" }>;
   patientId: string;
   patientName: string;
-  /** The appointment's doctor, the consultation's author, with imaging:order. */
+  /** See above, with the permission to order; on a stay, only while it is open. */
   canOrder: boolean;
 }) {
   const orders = usePatientImagingOrders(patientId);
   const [ordering, setOrdering] = useState(false);
   const [lost, setLost] = useState(false);
-  const mine = orders.data?.filter((o) => o.consultation_id === consultationId) ?? [];
+  const mine = orders.data?.filter((o) => (from.kind === "consultation" ? o.consultation_id === from.consultationId : o.admission_id === from.admissionId)) ?? [];
 
   return (
     <Section
@@ -52,14 +53,14 @@ export function ConsultationImagingOrders({
         <LoadingBlock label="Loading imaging" sx={{ py: 3 }} />
       ) : mine.length === 0 ? (
         <Box component="p" sx={{ m: 0, fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.muted" }}>
-          No imaging ordered from this consultation.
+          No imaging ordered {from.kind === "consultation" ? "from this consultation" : "during this stay"}.
         </Box>
       ) : (
         <ImagingOrders orders={mine} patientId={patientId} />
       )}
       {ordering && (
         <OrderExamsDialog
-          target={{ kind: "consultation", consultationId }}
+          target={from}
           patientId={patientId}
           patientName={patientName}
           onClose={() => setOrdering(false)}

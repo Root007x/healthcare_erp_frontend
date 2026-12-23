@@ -2075,6 +2075,34 @@ export interface WardOrder {
   supplied: number;
 }
 
+export interface DischargeSummaryContent {
+  diagnosis: string;
+  hospital_course: string;
+  procedures: string | null;
+  condition_at_discharge: string | null;
+  /** One medicine per line, printed as written. Not a prescription. */
+  home_medicines: string | null;
+  advice: string | null;
+  follow_up_date: Day | null;
+}
+
+export interface DischargeSummaryVersion extends DischargeSummaryContent {
+  version: number;
+  /** Why a signed summary was amended. */
+  change_reason: string | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  signature: { doctor: StaffSummary; signed_by: PersonRef; signed_at: Instant } | null;
+}
+
+/** One per stay. Only a signed version prints. */
+export interface DischargeSummary {
+  id: Uuid;
+  admission_id: Uuid;
+  /** Oldest first. */
+  versions: DischargeSummaryVersion[];
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

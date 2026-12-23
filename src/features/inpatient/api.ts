@@ -3,9 +3,9 @@
 import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { invalidateAdmissions } from "@/api/admissions";
 import { invalidateCashShifts } from "@/api/cashShifts";
-import { api } from "@/api/client";
+import { api, isApiError } from "@/api/client";
 import { invalidateOverview } from "@/api/patientChart";
-import type { AdmissionAccount, FluidChart, MedicationChart, Page, WardNote, WardNoteKind } from "@/api/types";
+import type { AdmissionAccount, DischargeSummary, FluidChart, MedicationChart, Page, WardNote, WardNoteKind } from "@/api/types";
 
 /** Under the shared "admissions" key, so whatever changes the stay refreshes these too. */
 export const stayKeys = {
@@ -13,6 +13,7 @@ export const stayKeys = {
   // Clinical reads are audited, so they sit outside "admissions": moving a bed doesn't reread them.
   notes: (id: string, kind: WardNoteKind | "", offset: number) => ["ward-care", id, "notes", kind, offset] as const,
   notesOf: (id: string) => ["ward-care", id, "notes"] as const,
+  summary: (id: string) => ["ward-care", id, "summary"] as const,
   medicines: (id: string) => ["ward-care", id, "medicines"] as const,
   fluids: (id: string, withdrawn: boolean) => ["ward-care", id, "fluids", withdrawn] as const,
   fluidsOf: (id: string) => ["ward-care", id, "fluids"] as const,
@@ -59,6 +60,24 @@ export function useMedicationChart(admissionId: string) {
     queryFn: ({ signal }) => api.get<MedicationChart>(`/admissions/${admissionId}/medications`, undefined, signal),
     refetchOnWindowFocus: false,
   });
+}
+
+/** The discharge summary with every version, or null when nobody has written one (audited). */
+export function useDischargeSummary(admissionId: string) {
+  return useQuery({
+    queryKey: stayKeys.summary(admissionId),
+    queryFn: ({ signal }) => fetchDischargeSummary(admissionId, signal),
+    refetchOnWindowFocus: false,
+  });
+}
+
+export async function fetchDischargeSummary(admissionId: string, signal?: AbortSignal): Promise<DischargeSummary | null> {
+  try {
+    return await api.get<DischargeSummary>(`/admissions/${admissionId}/discharge-summary`, undefined, signal);
+  } catch (err) {
+    if (isApiError(err) && err.status === 404) return null;
+    throw err;
+  }
 }
 
 /** After an order, a stop or a dose: the chart and the patient's overview. */

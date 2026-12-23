@@ -98,7 +98,15 @@ export function PatientOverviewTab({ patientId }: { patientId: string }) {
 
   if (has("inpatient_care")) {
     panels.push(
-      <Section key="ward" title="Medicines on the current stay">
+      <Section
+        key="ward"
+        title="Medicines on the current stay"
+        actions={
+          data.ward_medicines?.length ? (
+            <TextLink href={`/admissions/${data.ward_medicines[0].admission_id}?tab=medicines`}>Medicine chart</TextLink>
+          ) : undefined
+        }
+      >
         {data.ward_medicines?.length ? (
           <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
             {data.ward_medicines.map((m) => (

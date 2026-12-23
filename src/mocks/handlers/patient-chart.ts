@@ -390,7 +390,7 @@ export const patientChartHandlers = [
         lab_orders: has("lab_results") ? (recordParts.lab_orders?.(p) ?? []) : null,
         imaging_orders: has("imaging_reports") ? (recordParts.imaging_orders?.(p) ?? []) : null,
         admissions: has("admissions") ? (recordParts.admissions?.(p) ?? []) : null,
-        inpatient_care: has("inpatient_care") ? [] : null,
+        inpatient_care: has("inpatient_care") ? (recordParts.inpatient_care?.(p) ?? []) : null,
         immunizations: has("immunizations") ? (recordParts.immunizations?.(p) ?? []) : null,
         consents: has("consents") ? (recordParts.consents?.(p) ?? []) : null,
         births: has("vital_records") ? (recordParts.births?.(p) ?? []) : null,
