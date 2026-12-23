@@ -11,6 +11,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { bedName } from "@/components/inpatient";
 import { Button, ConfirmDialog, Dialog, Field, FormError, Notice, PatientIdentity, Select, TextLink, fieldAria } from "@/components/ui";
 import { dischargeOutcomeLabel, options } from "@/lib/labels";
+import { invalidateStayMoney } from "./api";
 import { BedPicker } from "./BedPicker";
 import Box from "@mui/material/Box";
 
@@ -118,11 +119,7 @@ export function DischargeDialog({ admission, onClose, onLost }: Props) {
     }
   };
   // The bed days became an invoice: what the patient owes changed too.
-  const reload = () => {
-    void invalidateAdmissions(qc, admission.patient.id);
-    void qc.invalidateQueries({ queryKey: ["invoices"] });
-    void qc.invalidateQueries({ queryKey: ["billing", "balance"] });
-  };
+  const reload = () => void invalidateStayMoney(qc, admission.patient.id);
 
   return (
     <Dialog

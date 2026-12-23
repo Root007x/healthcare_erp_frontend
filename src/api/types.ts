@@ -1941,6 +1941,53 @@ export interface Admission {
   stays: BedStay[];
 }
 
+/** Money taken in advance for a stay (`DEP-000001`). */
+export interface Deposit {
+  id: Uuid;
+  number: string;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string | null;
+  cash_shift_id: Uuid | null;
+  received_by: PersonRef;
+  received_at: Instant;
+}
+
+/** What was left of a deposit, given back after discharge (`DR-000001`). */
+export interface DepositRefund {
+  id: Uuid;
+  number: string;
+  amount: Money;
+  method: PaymentMethod;
+  reason: string;
+  cash_shift_id: Uuid | null;
+  refunded_by: PersonRef;
+  refunded_at: Instant;
+}
+
+/** `GET /admissions/{id}/account`: the stay's money as it stands now. */
+export interface AdmissionAccount {
+  admission: Admission;
+  /** Oldest first, void ones included (they count for nothing). */
+  invoices: { id: Uuid; number: string; issued_at: Instant; total: Money; balance: Money; is_void: boolean }[];
+  deposits: Deposit[];
+  deposit_refunds: DepositRefund[];
+  billed: Money;
+  covered: Money;
+  credited: Money;
+  /** Still owed on the stay's invoices. */
+  due: Money;
+  deposited: Money;
+  deposit_used: Money;
+  deposit_refunded: Money;
+  /** The deposit still held. */
+  deposit_balance: Money;
+  /** The bed days so far at today's charges; null once the stay has ended. */
+  bed_charges_so_far: Money | null;
+  /** Deposit held, less what is due and the bed days so far. Negative: ask for a top-up. */
+  position: Money;
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

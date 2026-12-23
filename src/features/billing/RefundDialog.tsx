@@ -308,16 +308,22 @@ export function RefundDialog({
               {...register("amount")}
             />
           </Field>
-          <Field label="Method" htmlFor="refund-method" error={errors.method?.message} required>
-            <Select {...fieldAria("refund-method", errors.method?.message)} {...register("method")}>
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {/* A payment from a stay's deposit goes back to the deposit: no cash moves. */}
+          {/* A payment from a stay's deposit goes back to the deposit: no method to choose, no cash moves. */}
+          {payment.method === "deposit" ? (
+            <Box sx={{ alignSelf: "end", pb: 1, typography: "body2" }}>
+              Goes back to the stay&apos;s deposit, not to the patient.
+            </Box>
+          ) : (
+            <Field label="Method" htmlFor="refund-method" error={errors.method?.message} required>
+              <Select {...fieldAria("refund-method", errors.method?.message)} {...register("method")}>
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           {method === "cash" && payment.method !== "deposit" && (
             <Box sx={{ gridColumn: { sm: "span 2 / span 2" } }}>
               <CashShiftNotice direction="out" />
@@ -342,14 +348,16 @@ export function RefundDialog({
           {amount && toCents(amount) <= toCents(payment.refundable) ? (
             <>
               <MoneyText amount={amount} currency={currency} strong /> goes back to{" "}
-              {patient ? (
+              {payment.method === "deposit" ? (
+                "the stay's deposit"
+              ) : patient ? (
                 <>
                   {patient.full_name} (<Ident>{patient.patient_number}</Ident>)
                 </>
               ) : (
                 "the patient"
-              )}{" "}
-              by {paymentMethodLabel[method]?.toLowerCase() ?? "the chosen method"}.
+              )}
+              {payment.method !== "deposit" && ` by ${paymentMethodLabel[method]?.toLowerCase() ?? "the chosen method"}`}.
               {invoiceNumber ? (
                 <>
                   {" "}

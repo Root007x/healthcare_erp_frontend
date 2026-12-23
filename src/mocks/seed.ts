@@ -2752,6 +2752,8 @@ export function seed() {
         cancelled_at: null,
         cancelled_by: null,
         stays: [{ bed_id: b.id, started_at: iso(atMs), ended_at: null, started_by: FRONT }],
+        deposits: [],
+        deposit_refunds: [],
       };
       db.admissions.push(a);
       log(atMs, FRONT, "admission.admitted", "admission", a.id, p.id, { number: a.number });
@@ -2767,7 +2769,17 @@ export function seed() {
     const birth = db.births.find((b) => !b.cancellation);
     if (birth) busyToday.add(birth.patient_id);
 
-    // Discharged last week, the bed days billed on leaving and paid by card.
+    // Card and mobile deposits need no drawer; cash goes into today's open shift, if there is one.
+    const deposit = (a: AdmissionRow, amount: string, method: "cash" | "card" | "mobile_banking", reference: string | null, atMs: number) => {
+      const shift = db.cashShifts.find((x) => x.cashier.id === FRONT.id && !x.closing && Date.parse(x.opened_at) <= atMs);
+      if (method === "cash" && !shift) return;
+      const d = { id: wrng.uuid(), number: nextNumber("deposit"), amount, method, reference, cash_shift_id: method === "cash" ? shift!.id : null, received_by: FRONT, received_at: iso(atMs) };
+      a.deposits.push(d);
+      log(atMs, FRONT, "deposit.received", "admission_deposit", d.id, a.patient_id, { number: d.number, admission: a.number, amount });
+    };
+
+    // Discharged five days ago with the bed days billed and more deposit than they cost:
+    // the billing desk has yet to settle it and give the rest back.
     const home = admit(adult("male"), demo.row.id, M[0], at(addDays(T, -9), "11:20"));
     {
       const leftAt = at(addDays(T, -5), "12:10");
@@ -2777,8 +2789,8 @@ export function seed() {
         const svc = byId(db.services, b.service_id)!;
         return { service_id: svc.id, medicine_id: null, description: `${svc.name}, bed ${b.label}`, quantity: days, unit_price: svc.price, category: svc.category };
       });
-      const inv = createInvoice({ patient_id: home.patient_id, appointment_id: null, admission_id: home.id, lines, issued_by: FRONT, at: leftAt });
-      recordPayment(inv, cents(inv.total), "card", null, FRONT, leftAt + 6 * MIN);
+      deposit(home, "6000.00", "card", "SLIP-20931", at(addDays(T, -9), "11:35"));
+      createInvoice({ patient_id: home.patient_id, appointment_id: null, admission_id: home.id, lines, issued_by: FRONT, at: leftAt });
       Object.assign(home, { status: "discharged", discharged_at: iso(leftAt), discharged_by: FRONT, outcome: "recovered" });
       log(leftAt, FRONT, "admission.discharged", "admission", home.id, home.patient_id, { outcome: "recovered" });
     }
@@ -2789,9 +2801,17 @@ export function seed() {
       for (const b of db.births) if (b.patient_id === birth.patient_id) b.admission_id = a.id;
     }
     // In for pneumonia under Dr Rahman, moved to a cabin after two days.
-    move(admit(adult("male"), demo.row.id, M[1], at(addDays(T, -3), "10:15")), C[0], at(addDays(T, -1), "16:30"));
+    const pneumonia = admit(adult("male"), demo.row.id, M[1], at(addDays(T, -3), "10:15"));
+    deposit(pneumonia, "5000.00", "mobile_banking", "BKH7Q2M4", at(addDays(T, -3), "10:30"));
+    {
+      const svc = serviceByCode("PROC-NEB");
+      const line: NewLine = { service_id: svc.id, medicine_id: null, description: svc.name, quantity: 4, unit_price: svc.price, category: svc.category };
+      createInvoice({ patient_id: pneumonia.patient_id, appointment_id: null, admission_id: pneumonia.id, lines: [line], issued_by: FRONT, at: at(addDays(T, -2), "12:20") });
+    }
+    move(pneumonia, C[0], at(addDays(T, -1), "16:30"));
     admit(adult("female"), demo.row.id, F[2], at(addDays(T, -1), "18:05"));
-    admit(adult("male"), colleague, M[2], past(NOW - 3 * HOUR, 180));
+    const today3h = admit(adult("male"), colleague, M[2], past(NOW - 3 * HOUR, 180));
+    deposit(today3h, "3000.00", "cash", null, past(NOW - 170 * MIN, 170));
 
     // Admitted by mistake two days ago, cancelled minutes later.
     const wrong = admit(adult("female"), colleague, F[1], at(addDays(T, -2), "13:00"));

@@ -147,6 +147,10 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `IMG-${n}`;
     case "admission":
       return `ADM-${n}`;
+    case "deposit":
+      return `DEP-${n}`;
+    case "depositRefund":
+      return `DR-${n}`;
   }
 }
 
@@ -176,6 +180,37 @@ export function bedDays(a: AdmissionRow, untilIso: string): { bed_id: Uuid; days
   }
   if (a.stays.length && [...days.values()].every((n) => n === 0)) days.set(a.stays.at(-1)!.bed_id, 1);
   return [...days].filter(([, n]) => n > 0).map(([bed_id, n]) => ({ bed_id, days: n }));
+}
+
+/**
+ * A stay's money in cents (backend `AdmissionRepository`): `deposit` payments on its
+ * invoices use the deposit, and their refunds go back to it.
+ */
+export function stayMoney(a: AdmissionRow) {
+  const invoices = db.invoices
+    .filter((i) => i.admission_id === a.id)
+    .sort((x, y) => x.issued_at.localeCompare(y.issued_at) || x.id.localeCompare(y.id));
+  const live = invoices.filter((i) => !i.void).map((i) => ({ i, f: invoiceFigures(i) }));
+  const ids = new Set(invoices.map((i) => i.id));
+  const sum = (rows: { amount: Money }[]) => rows.reduce((s, r) => s + cents(r.amount), 0);
+  const deposited = sum(a.deposits);
+  const used = db.payments
+    .filter((p) => p.method === "deposit" && ids.has(p.invoice_id))
+    .reduce((s, p) => s + cents(p.amount) - paymentRefunded(p), 0);
+  const refunded = sum(a.deposit_refunds);
+  return {
+    invoices,
+    /** Not void and still owed, oldest first. */
+    open: live.filter(({ f }) => f.balance > 0),
+    billed: live.reduce((s, { i }) => s + cents(i.total), 0),
+    covered: live.reduce((s, { f }) => s + f.covered, 0),
+    credited: live.reduce((s, { f }) => s + f.credited, 0),
+    due: live.reduce((s, { f }) => s + Math.max(0, f.balance), 0),
+    deposited,
+    used,
+    refunded,
+    balance: deposited - used - refunded,
+  };
 }
 
 /** No new visits, walk-ins, check-ins or moved bookings once a death is recorded (400). */
@@ -491,10 +526,12 @@ export function shiftTotals(shiftId: Uuid) {
   const sum = <T>(rows: T[], amount: (r: T) => string) => rows.reduce((s, r) => s + cents(amount(r)), 0);
   const cashIn =
     sum(db.payments.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount) +
+    sum(db.admissions.flatMap((a) => a.deposits).filter((d) => d.cash_shift_id === shiftId), (d) => d.amount) +
     // A reversed cash payment to a supplier comes back into the reverser's drawer.
     sum(db.supplierPayments.filter((p) => p.reversal?.cash_shift_id === shiftId), (p) => p.amount);
   const cashOut =
     sum(db.refunds.filter((r) => r.cash_shift_id === shiftId), (r) => r.amount) +
+    sum(db.admissions.flatMap((a) => a.deposit_refunds).filter((d) => d.cash_shift_id === shiftId), (d) => d.amount) +
     sum(db.supplierPayments.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount);
   return { cashIn, cashOut };
 }

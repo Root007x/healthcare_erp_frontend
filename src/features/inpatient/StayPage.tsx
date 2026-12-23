@@ -20,14 +20,20 @@ import {
   PatientIdentity,
   Person,
   Section,
+  Tab,
   Table,
+  TabList,
+  TabPanel,
+  Tabs,
   TBody,
   TD,
   TH,
   THead,
   TR,
 } from "@/components/ui";
+import { useSearchParamState } from "@/lib/hooks";
 import { dischargeOutcomeLabel } from "@/lib/labels";
+import { AccountTab } from "./AccountTab";
 import { CancelStayDialog, DischargeDialog, MoveDialog } from "./StayDialogs";
 import Box from "@mui/material/Box";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
@@ -47,10 +53,17 @@ function Stay() {
   const { data: stay, error, refetch } = useAdmission(admissionId);
   const [dialog, setDialog] = useState<"move" | "discharge" | "cancel" | null>(null);
   const [lost, setLost] = useState<string | null>(null);
+  const [tab, setTab] = useSearchParamState("tab", "stay");
 
   if (error && !stay) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!stay) return <LoadingBlock label="Opening the stay" />;
 
+  // Each tab appears only for people who may read it.
+  const tabs = [
+    { key: "stay", label: "Stay", show: true },
+    { key: "account", label: "Account", show: can("billing:read") },
+  ].filter((t) => t.show);
+  const current = tabs.some((t) => t.key === tab) ? tab : "stay";
   const manages = can("admissions:manage") && stay.status === "admitted";
   const close = () => setDialog(null);
   return (
@@ -100,7 +113,19 @@ function Stay() {
         href={can("patients:read") ? `/patients/${stay.patient.id}` : undefined}
         sx={{ mb: 2.5 }}
       />
-      <StayDetails stay={stay} />
+      <Tabs value={current} onValueChange={(v) => setTab(v)}>
+        <TabList label="Hospital stay">
+          {tabs.map((t) => (
+            <Tab key={t.key} value={t.key}>
+              {t.label}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel value="stay">
+          <StayDetails stay={stay} />
+        </TabPanel>
+        <TabPanel value="account">{current === "account" && <AccountTab admissionId={stay.id} />}</TabPanel>
+      </Tabs>
 
       {dialog === "move" && <MoveDialog admission={stay} onClose={close} onLost={setLost} />}
       {dialog === "discharge" && <DischargeDialog admission={stay} onClose={close} onLost={setLost} />}

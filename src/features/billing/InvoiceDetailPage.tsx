@@ -134,6 +134,9 @@ function InvoiceDetail() {
                   <span>From the pharmacy</span>
                 ))}
               {inv.appointment_id && <TextLink href={`/appointments/${inv.appointment_id}`}>Open the visit</TextLink>}
+              {inv.admission_id && can("admissions:read") && (
+                <TextLink href={`/admissions/${inv.admission_id}?tab=account`}>Open the hospital stay</TextLink>
+              )}
             </>
           }
           actions={

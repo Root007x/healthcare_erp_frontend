@@ -7,6 +7,8 @@
  * response shapes.
  */
 import type {
+  Deposit,
+  DepositRefund,
   Admission,
   Bed,
   BedStay,
@@ -473,6 +475,9 @@ export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "be
   patient_id: Uuid;
   doctor_id: Uuid;
   stays: (Omit<BedStay, "bed"> & { bed_id: Uuid })[];
+  /** Oldest first, like the refunds. */
+  deposits: Deposit[];
+  deposit_refunds: DepositRefund[];
 }
 
 /* ------------------------------------------------------------------ auth */
@@ -575,6 +580,8 @@ export interface Store {
     labOrder: number;
     imagingOrder: number;
     admission: number;
+    deposit: number;
+    depositRefund: number;
   };
 }
 
@@ -633,7 +640,7 @@ export function emptyStore(): Store {
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0, deposit: 0, depositRefund: 0 },
   };
 }
 

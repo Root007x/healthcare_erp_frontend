@@ -39,7 +39,7 @@ function bedRef(bedId: string): BedRef {
 const currentStay = (a: AdmissionRow) => a.stays.find((s) => !s.ended_at);
 
 export function admissionView(a: AdmissionRow): Admission {
-  const { patient_id, doctor_id, stays, ...rest } = a;
+  const { patient_id, doctor_id, stays, deposits: _deposits, deposit_refunds: _refunds, ...rest } = a;
   const now = currentStay(a);
   return {
     ...rest,
@@ -137,6 +137,8 @@ export const admissionHandlers = [
         cancelled_at: null,
         cancelled_by: null,
         stays: [{ bed_id: bed.id, started_at: now, ended_at: null, started_by: ctx.actor }],
+        deposits: [],
+        deposit_refunds: [],
       };
       db.admissions.push(a);
       auditCtx(ctx, {
@@ -185,7 +187,7 @@ export const admissionHandlers = [
     (ctx: Ctx) => {
       const a = getAdmission(ctx);
       const now = requireAdmitted(a);
-      if (db.invoices.some((i) => i.admission_id === a.id)) {
+      if (a.deposits.length || db.invoices.some((i) => i.admission_id === a.id)) {
         throw badRequest("Only an admission with nothing billed or deposited can be cancelled");
       }
       const at = nowIso();

@@ -454,8 +454,12 @@ export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
         return { number: r.number, invoice_number: p ? invoiceNumber(p.invoice_id) : "", amount: r.amount, at: r.refunded_at };
       })
       .sort(byAt),
-    deposits: [],
-    deposit_refunds: [],
+    deposits: db.admissions
+      .flatMap((a) => a.deposits.filter((d) => d.cash_shift_id === s.id).map((d) => ({ number: d.number, admission_number: a.number, amount: d.amount, at: d.received_at })))
+      .sort(byAt),
+    deposit_refunds: db.admissions
+      .flatMap((a) => a.deposit_refunds.filter((d) => d.cash_shift_id === s.id).map((d) => ({ number: d.number, admission_number: a.number, amount: d.amount, at: d.refunded_at })))
+      .sort(byAt),
     doctor_payouts: [],
     supplier_payments: db.supplierPayments
       .filter((p) => p.cash_shift_id === s.id)

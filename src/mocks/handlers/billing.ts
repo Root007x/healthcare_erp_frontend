@@ -77,7 +77,7 @@ export function planGiveBack(
     if (left <= 0) break;
     const portion = Math.min(left, cents(p.amount) - paymentRefunded(p));
     if (portion <= 0) continue;
-    parts.push({ p, portion, by: method === "cash" && p.method !== "cash" ? p.method : method });
+    parts.push({ p, portion, by: p.method === "deposit" || (method === "cash" && p.method !== "cash") ? p.method : method });
     left -= portion;
   }
   const cash = parts.filter((x) => x.by === "cash").reduce((s, x) => s + x.portion, 0);
@@ -467,16 +467,19 @@ export const billingHandlers = [
       const p = getPayment(ctx.params.paymentId);
       const v = new Validator(ctx.body);
       const amount = v.money("amount", { required: true, positive: true });
-      const method = v.oneOf("method", METHODS, { required: true });
+      const wanted = v.oneOf("method", [...METHODS, "deposit"] as const, { required: true });
       const reason = v.str("reason", { required: true, min: 3, max: 500 });
       v.done();
+      // Money that came out of a stay's deposit always goes back to it (guide 3.15).
+      const method: PaymentMethod = p.method === "deposit" ? "deposit" : wanted!;
       const inv = getInvoice(p.invoice_id);
       const refundable = cents(p.amount) - paymentRefunded(p);
       if (refundable <= 0) throw badRequest("This payment has already been refunded in full");
       if (cents(amount!) > refundable) throw badRequest(`That's more than the ${money(refundable)} that can still be refunded on this payment`);
+      if (method === "deposit" && p.method !== "deposit") throw badRequest("A refund to the deposit is only for a payment made from it");
       // Cash comes out of the refunder's own open shift, whoever took the payment.
       const drawer = method === "cash" ? drawerForCashOut(ctx.user.id, cents(amount!)) : null;
-      const r = recordRefund(p, cents(amount!), method!, reason!, ctx.actor, Date.now(), drawer?.id ?? null);
+      const r = recordRefund(p, cents(amount!), method, reason!, ctx.actor, Date.now(), drawer?.id ?? null);
       auditCtx(ctx, { action: "refund.created", resource_type: "refund", resource_id: r.id, patient_id: inv.patient_id, details: { number: r.number, amount: r.amount } });
       const receipt: RefundReceipt = {
         ...receiptFigures(inv),
