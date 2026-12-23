@@ -1988,6 +1988,50 @@ export interface AdmissionAccount {
   position: Money;
 }
 
+/** `round` by a doctor, `nursing` by a nurse. Never edited: corrected by a new note. */
+export type WardNoteKind = "round" | "nursing";
+
+export interface WardNote {
+  id: Uuid;
+  kind: WardNoteKind;
+  text: string;
+  corrects_note_id: Uuid | null;
+  /** A later note corrects this one: strike it through. */
+  corrected: boolean;
+  author: PersonRef;
+  written_at: Instant;
+}
+
+export type FluidIntakeKind = "oral" | "intravenous" | "tube_feed" | "other_intake";
+export type FluidOutputKind = "urine" | "vomit" | "drain" | "stool" | "other_output";
+export type FluidKind = FluidIntakeKind | FluidOutputKind;
+
+export interface FluidEntry {
+  id: Uuid;
+  kind: FluidKind;
+  intake: boolean;
+  volume_ml: number;
+  measured_at: Instant;
+  note: string | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  withdrawal: Withdrawal | null;
+}
+
+/** One hospital day's totals, withdrawn entries left out. */
+export interface FluidDay {
+  day: Day;
+  intake_ml: number;
+  output_ml: number;
+  balance_ml: number;
+}
+
+/** Both oldest first. */
+export interface FluidChart {
+  days: FluidDay[];
+  entries: FluidEntry[];
+}
+
 /* ---------- Supplier accounts (guide 3.10) ---------- */
 
 /** A delivery a supplier invoice covers; `value` at each arrival's cost, null if any is unknown. */

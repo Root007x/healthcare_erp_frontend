@@ -34,6 +34,8 @@ import {
 import { useSearchParamState } from "@/lib/hooks";
 import { dischargeOutcomeLabel } from "@/lib/labels";
 import { AccountTab } from "./AccountTab";
+import { FluidsTab } from "./FluidsTab";
+import { NotesTab } from "./NotesTab";
 import { CancelStayDialog, DischargeDialog, MoveDialog } from "./StayDialogs";
 import Box from "@mui/material/Box";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
@@ -61,6 +63,8 @@ function Stay() {
   // Each tab appears only for people who may read it.
   const tabs = [
     { key: "stay", label: "Stay", show: true },
+    { key: "notes", label: "Notes", show: can("inpatient_care:read") },
+    { key: "fluids", label: "Fluids", show: can("inpatient_care:read") },
     { key: "account", label: "Account", show: can("billing:read") },
   ].filter((t) => t.show);
   const current = tabs.some((t) => t.key === tab) ? tab : "stay";
@@ -124,6 +128,8 @@ function Stay() {
         <TabPanel value="stay">
           <StayDetails stay={stay} />
         </TabPanel>
+        <TabPanel value="notes">{current === "notes" && <NotesTab admission={stay} />}</TabPanel>
+        <TabPanel value="fluids">{current === "fluids" && <FluidsTab admission={stay} />}</TabPanel>
         <TabPanel value="account">{current === "account" && <AccountTab admissionId={stay.id} />}</TabPanel>
       </Tabs>
 

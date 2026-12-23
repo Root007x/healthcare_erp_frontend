@@ -1,4 +1,7 @@
 import type {
+  FluidIntakeKind,
+  FluidOutputKind,
+  WardNoteKind,
   AdmissionStatus,
   DischargeOutcome,
   AppointmentEventType,
@@ -602,6 +605,23 @@ export const dischargeOutcomeLabel: Record<DischargeOutcome, string> = {
   left_against_advice: "Left against advice",
   died: "Died",
 };
+
+export const wardNoteKindLabel: Record<WardNoteKind, string> = { round: "Ward round", nursing: "Nursing" };
+
+export const fluidIntakeLabel: Record<FluidIntakeKind, string> = {
+  oral: "Oral",
+  intravenous: "IV",
+  tube_feed: "Tube feed",
+  other_intake: "Other intake",
+};
+export const fluidOutputLabel: Record<FluidOutputKind, string> = {
+  urine: "Urine",
+  vomit: "Vomit",
+  drain: "Drain",
+  stool: "Stool",
+  other_output: "Other output",
+};
+export const fluidKindLabel = { ...fluidIntakeLabel, ...fluidOutputLabel };
 
 export const imagingItemStatusLabel: Record<ImagingItemStatus, string> = {
   ordered: "Waiting for the exam",

@@ -35,8 +35,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v20: births and deaths.
 // v21: attachments (rows only: the files stay in memory).
 // v22 to v24: the laboratory and imaging.
-// v25 and v26: wards, beds, admissions and their deposits.
-const DB_KEY = `${DB_PREFIX}v26`;
+// v25 to v27: wards, beds, admissions, their deposits and ward care.
+const DB_KEY = `${DB_PREFIX}v27`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

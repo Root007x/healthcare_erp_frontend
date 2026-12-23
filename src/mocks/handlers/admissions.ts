@@ -39,10 +39,19 @@ function bedRef(bedId: string): BedRef {
 const currentStay = (a: AdmissionRow) => a.stays.find((s) => !s.ended_at);
 
 export function admissionView(a: AdmissionRow): Admission {
-  const { patient_id, doctor_id, stays, deposits: _deposits, deposit_refunds: _refunds, ...rest } = a;
+  const { id, number, status, patient_id, doctor_id, stays } = a;
   const now = currentStay(a);
   return {
-    ...rest,
+    id,
+    number,
+    status,
+    admitted_at: a.admitted_at,
+    admitted_by: a.admitted_by,
+    discharged_at: a.discharged_at,
+    discharged_by: a.discharged_by,
+    outcome: a.outcome,
+    cancelled_at: a.cancelled_at,
+    cancelled_by: a.cancelled_by,
     patient: patientRef(patient_id),
     doctor: staffSummary(doctor_id)!,
     bed: now ? bedRef(now.bed_id) : null,
@@ -139,6 +148,8 @@ export const admissionHandlers = [
         stays: [{ bed_id: bed.id, started_at: now, ended_at: null, started_by: ctx.actor }],
         deposits: [],
         deposit_refunds: [],
+        notes: [],
+        fluids: [],
       };
       db.admissions.push(a);
       auditCtx(ctx, {

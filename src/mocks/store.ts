@@ -7,6 +7,8 @@
  * response shapes.
  */
 import type {
+  FluidEntry,
+  WardNote,
   Deposit,
   DepositRefund,
   Admission,
@@ -478,6 +480,9 @@ export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "be
   /** Oldest first, like the refunds. */
   deposits: Deposit[];
   deposit_refunds: DepositRefund[];
+  /** Oldest first, both. */
+  notes: Omit<WardNote, "corrected">[];
+  fluids: Omit<FluidEntry, "intake">[];
 }
 
 /* ------------------------------------------------------------------ auth */

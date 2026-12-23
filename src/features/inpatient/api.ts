@@ -1,14 +1,19 @@
 "use client";
 
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { invalidateAdmissions } from "@/api/admissions";
 import { invalidateCashShifts } from "@/api/cashShifts";
 import { api } from "@/api/client";
-import type { AdmissionAccount } from "@/api/types";
+import type { AdmissionAccount, FluidChart, Page, WardNote, WardNoteKind } from "@/api/types";
 
 /** Under the shared "admissions" key, so whatever changes the stay refreshes these too. */
 export const stayKeys = {
   account: (id: string) => ["admissions", "account", id] as const,
+  // Clinical reads are audited, so they sit outside "admissions": moving a bed doesn't reread them.
+  notes: (id: string, kind: WardNoteKind | "", offset: number) => ["ward-care", id, "notes", kind, offset] as const,
+  notesOf: (id: string) => ["ward-care", id, "notes"] as const,
+  fluids: (id: string, withdrawn: boolean) => ["ward-care", id, "fluids", withdrawn] as const,
+  fluidsOf: (id: string) => ["ward-care", id, "fluids"] as const,
 };
 
 /** The stay's money (`billing:read`). Read again each time it's opened: bills change elsewhere. */
@@ -18,6 +23,30 @@ export function useStayAccount(admissionId: string, enabled = true) {
     queryFn: ({ signal }) => api.get<AdmissionAccount>(`/admissions/${admissionId}/account`, undefined, signal),
     enabled,
     staleTime: 0,
+  });
+}
+
+export const NOTES_PAGE = 20;
+
+/** The stay's ward notes, newest first (`inpatient_care:read`; every view is audited). */
+export function useWardNotes(admissionId: string, kind: WardNoteKind | "", offset: number) {
+  return useQuery({
+    queryKey: stayKeys.notes(admissionId, kind, offset),
+    queryFn: ({ signal }) =>
+      api.get<Page<WardNote>>(`/admissions/${admissionId}/notes`, { kind: kind || undefined, offset, limit: NOTES_PAGE }, signal),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Fluids in and out, with each hospital day's balance (`inpatient_care:read`; audited). */
+export function useFluidChart(admissionId: string, withdrawn: boolean) {
+  return useQuery({
+    queryKey: stayKeys.fluids(admissionId, withdrawn),
+    queryFn: ({ signal }) =>
+      api.get<FluidChart>(`/admissions/${admissionId}/fluids`, { include_entered_in_error: withdrawn || undefined }, signal),
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
   });
 }
 

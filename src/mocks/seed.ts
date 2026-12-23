@@ -15,6 +15,7 @@ import type {
   ConsultationContent,
   ConsultationVersion,
   CreditKind,
+  FluidKind,
   HistoryVersion,
   PaymentMethod,
   PurchaseOrderStatus,
@@ -2754,6 +2755,8 @@ export function seed() {
         stays: [{ bed_id: b.id, started_at: iso(atMs), ended_at: null, started_by: FRONT }],
         deposits: [],
         deposit_refunds: [],
+        notes: [],
+        fluids: [],
       };
       db.admissions.push(a);
       log(atMs, FRONT, "admission.admitted", "admission", a.id, p.id, { number: a.number });
@@ -2812,6 +2815,42 @@ export function seed() {
     admit(adult("female"), demo.row.id, F[2], at(addDays(T, -1), "18:05"));
     const today3h = admit(adult("male"), colleague, M[2], past(NOW - 3 * HOUR, 180));
     deposit(today3h, "3000.00", "cash", null, past(NOW - 170 * MIN, 170));
+
+    // Ward care on the pneumonia stay: rounds, nursing notes (one corrected) and fluids
+    // (one withdrawn), today's still running.
+    {
+      const note = (kind: "round" | "nursing", text: string, atMs: number, corrects: string | null = null) => {
+        const n = { id: wrng.uuid(), kind, text, corrects_note_id: corrects, author: kind === "round" ? DEMO_DOC : NURSE, written_at: iso(atMs) };
+        pneumonia.notes.push(n);
+        log(atMs, n.author, "ward_note.written", "ward_note", n.id, pneumonia.patient_id, { kind });
+        return n.id;
+      };
+      const fluid = (kind: FluidKind, volume: number, atMs: number, text: string | null = null) => {
+        const f = { id: wrng.uuid(), kind, volume_ml: volume, measured_at: iso(atMs), note: text, recorded_by: NURSE, recorded_at: iso(atMs + 3 * MIN), withdrawal: null as { reason: string; withdrawn_by: PersonRef; withdrawn_at: string } | null };
+        pneumonia.fluids.push(f);
+        return f;
+      };
+      const D3 = addDays(T, -3), D2 = addDays(T, -2), D1 = addDays(T, -1);
+      note("round", "Febrile, crackles at the right base, SpO2 91% on air.\nStart IV antibiotics and oxygen 2 L/min. Chest film today.", at(D3, "11:10"));
+      note("nursing", "Settled in bed M-02. Oxygen by nasal prongs, IV cannula in the left forearm.", at(D3, "11:45"));
+      note("round", "Fever coming down. Continue IV antibiotics; encourage fluids by mouth.", at(D2, "09:30"));
+      const wrongArm = note("nursing", "Cannula changed, now in the left hand.", at(D2, "18:20"));
+      note("nursing", "Cannula changed, now in the right hand.", at(D2, "18:40"), wrongArm);
+      note("round", "Afebrile for 24 hours, off oxygen. Switch to tablets tomorrow if well.", at(D1, "09:15"));
+      note("nursing", "Moved to Cabin 1, walking to the bathroom without help.", at(D1, "16:50"));
+      for (const day of [D3, D2, D1]) {
+        fluid("intravenous", 1000, at(day, "14:00"), "Normal saline");
+        fluid("oral", day === D3 ? 450 : 900, at(day, "18:00"));
+        fluid("urine", day === D3 ? 700 : 1100, at(day, "21:00"));
+      }
+      const mistake = fluid("urine", 3500, at(D1, "21:30"));
+      mistake.withdrawal = { reason: "Typed 3500 instead of 350", withdrawn_by: NURSE, withdrawn_at: iso(at(D1, "21:40")) };
+      fluid("urine", 350, at(D1, "21:32"));
+      if (NOW > at(T, "07:30")) {
+        fluid("oral", 300, at(T, "07:00"));
+        fluid("urine", 400, at(T, "07:15"));
+      }
+    }
 
     // Admitted by mistake two days ago, cancelled minutes later.
     const wrong = admit(adult("female"), colleague, F[1], at(addDays(T, -2), "13:00"));
