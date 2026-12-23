@@ -59,6 +59,8 @@ function AppToaster() {
       offset={{ bottom: 88, left: 24 }}
       mobileOffset={{ top: 8, left: 8, right: 8 }}
       closeButton
+      // The snackbar is dark in every theme: sonner's light one prints descriptions dark on it.
+      theme="dark"
       // A Material snackbar: inverse surface, 4px corners, the theme's font.
       style={
         {
