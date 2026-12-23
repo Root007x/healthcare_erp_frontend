@@ -4,7 +4,7 @@
  * is a withdrawal; a mistaken record is withdrawn as entered in error by its recorder.
  */
 import { config } from "@/config";
-import type { Consent, ConsentDecision, ConsentKind, ConsentSigner, StaffSummary } from "@/api/types";
+import type { Consent, ConsentDecision, ConsentKind, ConsentSigner } from "@/api/types";
 import { consentKindLabel } from "@/lib/labels";
 import { byId, mustFind } from "../domain";
 import { badRequest, forbidden } from "../lib/errors";
@@ -14,7 +14,7 @@ import { uuid } from "../lib/random";
 import { nowIso, parseInstant } from "../lib/time";
 import { queryBool, Validator } from "../lib/validate";
 import { db, type ConsentRow, type PatientRow } from "../store";
-import { patientRef } from "../views";
+import { patientRef, staffSummary } from "../views";
 import { auditCtx, requireAdmissionOf } from "./guards";
 import { mergeTables, overviewParts, recordParts, requireNotMerged } from "./patient-chart";
 import { getPatient } from "./patients";
@@ -22,11 +22,6 @@ import { getPatient } from "./patients";
 const KINDS: readonly ConsentKind[] = ["admission", "surgery", "anaesthesia", "blood_transfusion", "procedure", "other"];
 const DECISIONS: readonly ConsentDecision[] = ["granted", "refused"];
 const SIGNERS: readonly ConsentSigner[] = ["patient", "representative"];
-
-export function staffSummary(id: string | null): StaffSummary | null {
-  const s = id ? byId(db.staff, id) : undefined;
-  return s ? { id: s.id, employee_number: s.employee_number, full_name: s.full_name } : null;
-}
 
 export function consentView(c: ConsentRow): Consent {
   const { explained_by_id, ...rest } = c;

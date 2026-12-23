@@ -33,6 +33,7 @@ import {
   type DispensationRow,
   type InvoiceLineRow,
   type InvoiceRow,
+  type MedicationOrderRow,
   type MedicineRow,
   type MovementRow,
   type PatientRow,
@@ -679,7 +680,8 @@ function handOver(input: {
   patient_id: Uuid;
   appointment_id: Uuid | null;
   prescription_id: Uuid | null;
-  lines: { medicine_id: Uuid; quantity: number; prescription_item_id: Uuid | null }[];
+  admission_id?: Uuid;
+  lines: { medicine_id: Uuid; quantity: number; prescription_item_id: Uuid | null; medication_order_id?: Uuid }[];
   by: PersonRef;
   atMs: number;
   override_reason?: string | null;
@@ -702,7 +704,7 @@ function handOver(input: {
       if (left <= 0) break;
       const take = Math.min(left, b.quantity_on_hand);
       left -= take;
-      lines.push({ id: uuid(), prescription_item_id: want.prescription_item_id, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
+      lines.push({ id: uuid(), prescription_item_id: want.prescription_item_id, medication_order_id: want.medication_order_id ?? null, medicine_id: med.id, batch_id: b.id, quantity: take, unit_price: med.unit_price! });
       movements.push({ batch: b, qty: take });
     }
     invoiceLines.push({
@@ -719,6 +721,7 @@ function handOver(input: {
   const invoice = createInvoice({
     patient_id: input.patient_id,
     appointment_id: input.appointment_id,
+    admission_id: input.admission_id,
     lines: invoiceLines,
     issued_by: by,
     at: atMs,
@@ -730,7 +733,7 @@ function handOver(input: {
     id: dispensationId,
     prescription_id: input.prescription_id,
     patient_id: input.patient_id,
-    admission_id: null,
+    admission_id: input.admission_id ?? null,
     dispensed_by: by,
     dispensed_at: iso(atMs),
     override_reason: input.override_reason ?? null,
@@ -793,6 +796,45 @@ export function sellOverTheCounter(
   });
 }
 
+/**
+ * Units of a stay's running orders sent to the ward (backend `supply_ward`): one handover
+ * and an invoice on the stay, all or nothing. No cap: a ward is supplied as it uses.
+ */
+export function supplyWard(a: AdmissionRow, wanted: Map<Uuid, number>, by: PersonRef, atMs: number): DispensationRow {
+  const orders = [...wanted.keys()].map((id) => a.orders.find((o) => o.id === id));
+  if (orders.some((o) => !o)) throw badRequest("That medicine order isn't one of this stay's");
+  const found = orders.map((o) => o!);
+  const name = (o: MedicationOrderRow) => byId(db.medicines, o.medicine_id)!.name;
+  const stopped = found.filter((o) => o.stop).map(name).sort();
+  if (stopped.length) throw badRequest(`These medicine orders were stopped: ${stopped.join(", ")}`);
+  const perMedicine = new Map<Uuid, number>();
+  for (const o of found) perMedicine.set(o.medicine_id, (perMedicine.get(o.medicine_id) ?? 0) + wanted.get(o.id)!);
+  requireStock(perMedicine, dayOf(atMs), atMs);
+  for (const o of found) {
+    const m = byId(db.medicines, o.medicine_id)!;
+    if (m.unit_price === null) throw badRequest(`${medicineLabel(m)} has no selling price yet`);
+  }
+  return handOver({
+    patient_id: a.patient_id,
+    appointment_id: null,
+    prescription_id: null,
+    admission_id: a.id,
+    lines: found.map((o) => ({ medicine_id: o.medicine_id, quantity: wanted.get(o.id)!, prescription_item_id: null, medication_order_id: o.id })),
+    by,
+    atMs,
+  });
+}
+
+/** Units the pharmacy sent for a ward order, less what came back. */
+export function suppliedFor(orderId: Uuid): number {
+  return db.dispensations.reduce((s, d) => {
+    const lines = d.lines.filter((l) => l.medication_order_id === orderId);
+    if (lines.length === 0) return s;
+    const back = returnedSoFar(d.id);
+    return s + lines.reduce((n, l) => n + l.quantity - (back.get(l.id) ?? 0), 0);
+  }, 0);
+}
+
 /* ------------------------------------------------------- medicine returns */
 
 /** Units of each handover line already given back. */
@@ -843,9 +885,9 @@ function safetyWords(...texts: (string | null | undefined)[]): string[] {
 /**
  * Warnings before medicines go to a patient (prescribing, counter sales, ward orders):
  * active allergies the medicines match, and the same drug twice. `medicineIds` in order,
- * one per item. `alsoRunning` counts as already given (a stay's running orders).
+ * one per item.
  */
-export function safetyWarnings(patientId: Uuid, medicineIds: Uuid[], alsoRunning: Uuid[] = []): SafetyWarning[] {
+export function safetyWarnings(patientId: Uuid, medicineIds: Uuid[]): SafetyWarning[] {
   const meds = medicineIds.map((id) => byId(db.medicines, id)).filter((m): m is MedicineRow => !!m);
   const label = (m: MedicineRow) => {
     const details = [m.generic_name, m.drug_class].filter(Boolean).join(", ");
@@ -872,8 +914,7 @@ export function safetyWarnings(patientId: Uuid, medicineIds: Uuid[], alsoRunning
     }
   }
   const groups = new Map<string, MedicineRow[]>();
-  const running = alsoRunning.map((id) => byId(db.medicines, id)).filter((m): m is MedicineRow => !!m);
-  for (const m of [...running, ...meds]) {
+  for (const m of meds) {
     const key = (m.generic_name ?? "").trim().toLowerCase() || `id:${m.id}`;
     groups.set(key, [...(groups.get(key) ?? []), m]);
   }

@@ -7,6 +7,7 @@
  * response shapes.
  */
 import type {
+  MedicationOrder,
   FluidEntry,
   WardNote,
   Deposit,
@@ -250,6 +251,8 @@ export interface DispensationRow {
     /** The line id a return names. */
     id: Uuid;
     prescription_item_id: Uuid | null;
+    /** For ward supplies: the stay's order it was sent for. */
+    medication_order_id: Uuid | null;
     medicine_id: Uuid;
     batch_id: Uuid;
     quantity: number;
@@ -472,6 +475,12 @@ export interface BedRow extends Omit<Bed, "daily_charge"> {
   service_id: Uuid;
 }
 
+/** A ward medicine order; `active` and `supplied` are worked out. */
+export type MedicationOrderRow = Omit<MedicationOrder, "admission_id" | "medicine" | "doctor" | "active" | "supplied"> & {
+  medicine_id: Uuid;
+  doctor_id: Uuid;
+};
+
 /** The patient is in a bed while its last stay has no `ended_at`. */
 export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "bed" | "stays"> {
   patient_id: Uuid;
@@ -483,6 +492,7 @@ export interface AdmissionRow extends Omit<Admission, "patient" | "doctor" | "be
   /** Oldest first, both. */
   notes: Omit<WardNote, "corrected">[];
   fluids: Omit<FluidEntry, "intake">[];
+  orders: MedicationOrderRow[];
 }
 
 /* ------------------------------------------------------------------ auth */

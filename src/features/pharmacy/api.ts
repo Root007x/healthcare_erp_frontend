@@ -15,6 +15,7 @@ import type {
   PaymentMethod,
   StockMovement,
   StockRow,
+  WardOrder,
 } from "@/api/types";
 
 /**
@@ -32,6 +33,7 @@ export const pharmacyKeys = {
   batches: (medicineId: string, includeEmpty: boolean) => ["pharmacy", "batches", medicineId, { includeEmpty }] as const,
   batch: (batchId: string) => ["pharmacy", "batch", batchId] as const,
   movements: (batchId: string) => ["pharmacy", "movements", batchId] as const,
+  wardOrders: ["pharmacy", "ward-orders"] as const,
   handover: (dispensationId: string) => ["pharmacy", "handover", dispensationId] as const,
 };
 
@@ -44,8 +46,9 @@ export const medicineKeys = {
 
 /* ------------------------------------------------------------------ stock */
 
-export function useStock() {
+export function useStock(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: pharmacyKeys.stock(),
     queryFn: ({ signal }) => api.get<StockRow[]>("/pharmacy/stock", undefined, signal),
   });
@@ -181,6 +184,20 @@ export function sell(body: { patient_id: string; items: SaleLine[]; override_rea
   return api.post<Dispensation>("/pharmacy/sales", body);
 }
 
+/** The running orders of patients in hospital, by stay (audited once per patient). */
+export function useWardOrders() {
+  return useQuery({
+    queryKey: pharmacyKeys.wardOrders,
+    queryFn: ({ signal }) => fetchAllPages<WardOrder>("/pharmacy/ward-orders", {}, signal),
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Units of a stay's running orders sent to the ward: stock and an invoice in one step. */
+export function supplyWard(admissionId: string, items: { medication_order_id: string; quantity: number }[]) {
+  return api.post<Dispensation>("/pharmacy/ward-supplies", { admission_id: admissionId, items });
+}
+
 export interface ReturnLine {
   dispensation_item_id: string;
   quantity: number;
@@ -213,6 +230,9 @@ export function invalidateAfterHandover(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["billing"] });
   void qc.invalidateQueries({ queryKey: ["payments"] });
   void qc.invalidateQueries({ queryKey: ["cash-shifts"] });
+  // A ward supply and its returns also change the stay's account and medicine chart.
+  void qc.invalidateQueries({ queryKey: ["admissions"] });
+  void qc.invalidateQueries({ queryKey: ["ward-care"] });
   void qc.invalidateQueries({
     predicate: (q) => q.queryKey.some((k) => typeof k === "string" && k.includes("balance")),
   });

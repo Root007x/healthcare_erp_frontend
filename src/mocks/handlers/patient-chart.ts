@@ -61,6 +61,7 @@ export const overviewParts: {
   vaccinationsDue: (p: PatientRow) => PatientOverview["vaccinations_due"];
   consentsOnFile: (p: PatientRow) => PatientOverview["consents_on_file"];
   death: (p: PatientRow) => PatientOverview["death"];
+  wardMedicines: (p: PatientRow) => NonNullable<PatientOverview["ward_medicines"]>;
   recentLabResults: (p: PatientRow, perms: Set<string>) => NonNullable<PatientOverview["recent_lab_results"]>;
   recentImagingReports: (p: PatientRow, perms: Set<string>) => NonNullable<PatientOverview["recent_imaging_reports"]>;
 } = {
@@ -69,6 +70,7 @@ export const overviewParts: {
   vaccinationsDue: () => [],
   consentsOnFile: () => [],
   death: () => null,
+  wardMedicines: () => [],
 };
 
 /** Record-export sections later parts of the chart fill in, keyed by section. */
@@ -195,7 +197,7 @@ export const patientChartHandlers = [
         vaccinations_due: has("immunizations") ? overviewParts.vaccinationsDue(p) : null,
         consents_on_file: has("consents") ? overviewParts.consentsOnFile(p) : null,
         death: has("vital_records") ? overviewParts.death(p) : null,
-        ward_medicines: has("inpatient_care") ? [] : null,
+        ward_medicines: has("inpatient_care") ? overviewParts.wardMedicines(p) : null,
         outstanding: has("balance") ? money(owed) : null,
         currency: CURRENCY,
       };

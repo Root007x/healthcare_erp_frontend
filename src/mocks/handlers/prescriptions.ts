@@ -12,7 +12,7 @@ import { getConsultation, requireAuthor } from "./clinical";
 import { auditCtx, requireTheDoctor } from "./guards";
 import { getPatient } from "./patients";
 
-const ROUTES: readonly DrugRoute[] = [
+export const ROUTES: readonly DrugRoute[] = [
   "oral", "sublingual", "intravenous", "intramuscular", "subcutaneous", "topical", "inhaled", "nasal", "ophthalmic", "otic", "rectal", "other",
 ];
 

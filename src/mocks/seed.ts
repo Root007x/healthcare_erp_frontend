@@ -15,6 +15,8 @@ import type {
   ConsultationContent,
   ConsultationVersion,
   CreditKind,
+  Route,
+  WardDoseStatus,
   FluidKind,
   HistoryVersion,
   PaymentMethod,
@@ -32,6 +34,7 @@ import {
   diagnosisLine,
   dispense,
   sellOverTheCounter,
+  supplyWard,
   invoiceFigures,
   labValueOf,
   leaveOn,
@@ -101,6 +104,8 @@ import {
   type ConsultationRow,
   type CreditNoteRow,
   type InvoiceRow,
+  type MedicationOrderRow,
+  type MedicineRow,
   type ImagingExamRow,
   type ImagingOrderRow,
   type LabOrderRow,
@@ -2757,6 +2762,7 @@ export function seed() {
         deposit_refunds: [],
         notes: [],
         fluids: [],
+        orders: [],
       };
       db.admissions.push(a);
       log(atMs, FRONT, "admission.admitted", "admission", a.id, p.id, { number: a.number });
@@ -2850,6 +2856,36 @@ export function seed() {
         fluid("oral", 300, at(T, "07:00"));
         fluid("urine", 400, at(T, "07:15"));
       }
+    }
+
+    // The medicine chart: IV antibiotic running, a painkiller as needed, one order stopped,
+    // and the pharmacy's supplies for them.
+    {
+      const med = (name: string, form: string) => db.medicines.find((m) => m.name === name && m.form === form)!;
+      const order = (a: AdmissionRow, m: MedicineRow, dose: string, route: Route, frequency: string, atMs: number, more: { as_needed?: boolean; instructions?: string } = {}) => {
+        const o: MedicationOrderRow = {
+          id: wrng.uuid(), medicine_id: m.id, dose, route, frequency, as_needed: more.as_needed ?? false, instructions: more.instructions ?? null,
+          doctor_id: demo.row.id, ordered_by: DEMO_DOC, ordered_at: iso(atMs), override_reason: null, overridden_warnings: null, stop: null, doses: [],
+        };
+        a.orders.push(o);
+        log(atMs, DEMO_DOC, "medication_order.placed", "medication_order", o.id, a.patient_id, { route });
+        return o;
+      };
+      const dose = (o: MedicationOrderRow, status: WardDoseStatus, atMs: number, note: string | null = null) => {
+        if (atMs <= NOW) o.doses.push({ id: wrng.uuid(), status, at: iso(atMs), note, recorded_by: NURSE, recorded_at: iso(atMs + 2 * MIN), withdrawal: null });
+      };
+      const D3 = addDays(T, -3), D2 = addDays(T, -2), D1 = addDays(T, -1);
+      const antibiotic = order(pneumonia, med("Ceftriaxone", "injection"), "1 g", "intravenous", "every 12 hours", at(D3, "11:15"), { instructions: "Over 30 minutes" });
+      const painkiller = order(pneumonia, med("Paracetamol", "tablet"), "2 tablets", "oral", "up to every 6 hours", at(D3, "11:15"), { as_needed: true, instructions: "For fever above 38.5 °C or pain" });
+      const stomach = order(pneumonia, med("Omeprazole", "capsule"), "1 capsule", "oral", "1+0+0", at(D3, "11:20"), { instructions: "Before breakfast" });
+      for (const [day, time] of [[D3, "12:10"], [D3, "23:50"], [D2, "12:05"], [D2, "23:55"], [D1, "12:00"], [D1, "23:50"]] as const) dose(antibiotic, "given", at(day, time));
+      dose(painkiller, "given", at(D3, "12:15"));
+      dose(painkiller, "given", at(D2, "02:30"), "38.9 °C");
+      dose(stomach, "given", at(D2, "07:30"));
+      dose(stomach, "refused", at(D1, "07:30"), "Says it gives a headache");
+      stomach.stop = { reason: "Not tolerated, no longer needed", stopped_by: DEMO_DOC, stopped_at: iso(at(D1, "09:20")) };
+      supplyWard(pneumonia, new Map([[antibiotic.id, 7], [painkiller.id, 10]]), PHARM, at(D3, "11:50"));
+      order(db.admissions.find((a) => a.number === "ADM-000004")!, med("Normal saline", "infusion"), "500 ml", "intravenous", "every 8 hours", past(NOW - 2 * HOUR, 120));
     }
 
     // Admitted by mistake two days ago, cancelled minutes later.

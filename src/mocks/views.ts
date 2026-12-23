@@ -3,6 +3,8 @@
  * so the compiler checks the mock against what the frontend expects.
  */
 import type {
+  MedicationOrder,
+  StaffSummary,
   Appointment,
   AppointmentDetail,
   Batch,
@@ -64,7 +66,7 @@ import {
   dispensedSoFar,
   invoiceFigures,
   isExpired,
-  returnedSoFar,
+  returnedSoFar, suppliedFor,
   paymentRefunded,
   permissionsOf,
   shiftTotals,
@@ -111,6 +113,8 @@ import {
   type StaffRow,
   type UserRow,
   type VitalSignsRow,
+  type AdmissionRow,
+  type MedicationOrderRow,
 } from "./store";
 
 /* ---------------------------------------------------------- accounts */
@@ -317,6 +321,11 @@ export function noteView(n: NoteRow): ClinicalNote {
 
 /* ------------------------------------------------------ prescriptions */
 
+export function staffSummary(id: string | null): StaffSummary | null {
+  const s = id ? byId(db.staff, id) : undefined;
+  return s ? { id: s.id, employee_number: s.employee_number, full_name: s.full_name } : null;
+}
+
 export function medicineRef(id: Uuid): MedicineRef {
   const m = byId(db.medicines, id);
   return m
@@ -504,6 +513,20 @@ export function stockRowView(m: MedicineRow): StockRow {
   };
 }
 
+/** A stay's medicine order with what the pharmacy sent for it (guide 3.15). */
+export function medicationOrderView(a: AdmissionRow, o: MedicationOrderRow): MedicationOrder {
+  const { medicine_id, doctor_id, ...rest } = o;
+  return {
+    ...rest,
+    admission_id: a.id,
+    medicine: medicineRef(medicine_id),
+    doctor: staffSummary(doctor_id)!,
+    active: a.status === "admitted" && !o.stop,
+    supplied: suppliedFor(o.id),
+    doses: [...o.doses].sort((x, y) => x.at.localeCompare(y.at)),
+  };
+}
+
 export function dispensationView(d: DispensationRow): Dispensation {
   const inv = byId(db.invoices, d.invoice_id);
   const returned = returnedSoFar(d.id);
@@ -518,7 +541,7 @@ export function dispensationView(d: DispensationRow): Dispensation {
       return {
         id: l.id,
         prescription_item_id: l.prescription_item_id,
-        medication_order_id: null,
+        medication_order_id: l.medication_order_id,
         medicine: medicineRef(l.medicine_id),
         batch_number: b?.batch_number ?? "",
         expiry_date: b?.expiry_date ?? "",

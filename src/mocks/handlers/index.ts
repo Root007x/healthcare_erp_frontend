@@ -24,6 +24,7 @@ import { labHandlers } from "./lab";
 import { imagingHandlers } from "./imaging";
 import { admissionHandlers } from "./admissions";
 import { depositHandlers } from "./deposits";
+import { medicationChartHandlers } from "./medication-chart";
 import { wardCareHandlers } from "./ward-care";
 import { wardHandlers } from "./wards";
 import { clinicalHandlers } from "./clinical";
@@ -66,6 +67,7 @@ export const handlers = [
   ...admissionHandlers,
   ...depositHandlers,
   ...wardCareHandlers,
+  ...medicationChartHandlers,
   ...pharmacyHandlers,
   ...reportHandlers,
   ...auditHandlers,

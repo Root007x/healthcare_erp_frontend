@@ -69,13 +69,13 @@ function HandoverView({ d }: { d: Dispensation }) {
     source = (
       <TextLink href={`/pharmacy/dispense/${d.prescription_id}`}>Open the prescription&apos;s dispensing</TextLink>
     );
-  } else if (d.admission_id) source = <span>Supplied to the ward</span>;
+  } else if (d.admission_id) source = can("admissions:read") ? <TextLink href={`/admissions/${d.admission_id}`}>Open the hospital stay</TextLink> : null;
 
   return (
     <>
       <PageHeader
-        back={{ href: "/pharmacy/dispense", label: "Dispensing" }}
-        title={sale ? "Counter sale" : "Medicines handed over"}
+        back={d.admission_id ? { href: "/pharmacy/ward", label: "Ward supply" } : { href: "/pharmacy/dispense", label: "Dispensing" }}
+        title={sale ? "Counter sale" : d.admission_id ? "Ward supply" : "Medicines handed over"}
         meta={
           <>
             <span>

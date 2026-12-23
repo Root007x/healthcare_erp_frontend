@@ -1,6 +1,7 @@
 import type {
   FluidIntakeKind,
   FluidOutputKind,
+  WardDoseStatus,
   WardNoteKind,
   AdmissionStatus,
   DischargeOutcome,
@@ -607,6 +608,8 @@ export const dischargeOutcomeLabel: Record<DischargeOutcome, string> = {
 };
 
 export const wardNoteKindLabel: Record<WardNoteKind, string> = { round: "Ward round", nursing: "Nursing" };
+
+export const wardDoseStatusLabel: Record<WardDoseStatus, string> = { given: "Given", held: "Held", refused: "Refused" };
 
 export const fluidIntakeLabel: Record<FluidIntakeKind, string> = {
   oral: "Oral",

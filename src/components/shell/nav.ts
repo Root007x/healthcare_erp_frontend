@@ -4,6 +4,7 @@ import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRou
 import ApartmentRounded from "@mui/icons-material/ApartmentRounded";
 import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
 import BedRounded from "@mui/icons-material/BedRounded";
+import OutboxRounded from "@mui/icons-material/OutboxRounded";
 import PersonalInjuryRounded from "@mui/icons-material/PersonalInjuryRounded";
 import HotelRounded from "@mui/icons-material/HotelRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
@@ -117,6 +118,7 @@ export const NAV: NavGroup[] = [
     label: "Pharmacy",
     items: [
       { href: "/pharmacy/dispense", label: "Dispensing", icon: MedicationRounded, all: ["pharmacy:dispense"] },
+      { href: "/pharmacy/ward", label: "Ward supply", icon: OutboxRounded, all: ["pharmacy:dispense", "prescriptions:read"] },
       { href: "/pharmacy/sale", label: "Counter sale", icon: ShoppingBagRounded, all: ["pharmacy:dispense"] },
       { href: "/pharmacy", label: "Stock", icon: InventoryRounded, all: ["pharmacy:read"] },
       { href: "/pharmacy/medicines", label: "Medicines", icon: LocalPharmacyRounded, all: ["medicines:read"] },

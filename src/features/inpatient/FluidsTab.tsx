@@ -10,7 +10,6 @@ import { LostWriteNotice } from "@/components/orders/LostWriteNotice";
 import {
   Button,
   Checkbox,
-  DateInput,
   DateTimeText,
   DayText,
   Dialog,
@@ -36,9 +35,9 @@ import {
 } from "@/components/ui";
 import { useHospitalToday } from "@/lib/hooks";
 import { fluidIntakeLabel, fluidKindLabel, fluidOutputLabel, options } from "@/lib/labels";
-import { hospitalDayOf, hospitalInstant, hospitalTimeOf, hospitalToday } from "@/lib/time";
 import { visuallyHidden } from "@/theme/visuallyHidden";
 import { stayKeys, useFluidChart } from "./api";
+import { EarlierField, useEarlier } from "./EarlierField";
 import Box from "@mui/material/Box";
 import AddRounded from "@mui/icons-material/AddRounded";
 
@@ -217,28 +216,16 @@ function RecordFluidDialog({ admission, onClose, onLost }: { admission: Admissio
   const [kind, setKind] = useState<FluidKind | "">("");
   const [volume, setVolume] = useState("");
   const [note, setNote] = useState("");
-  const [earlier, setEarlier] = useState(false);
-  const [day, setDay] = useState(hospitalToday);
-  const [time, setTime] = useState(() => hospitalTimeOf());
+  const when = useEarlier(admission.admitted_at, "The patient wasn't admitted yet.");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const today = hospitalToday();
-  const firstDay = hospitalDayOf(admission.admitted_at);
   const n = /^\d+$/.test(volume.trim()) ? Number(volume) : 0;
   const problems: Record<string, string | undefined> = {
     kind: kind ? undefined : "Choose what it was.",
     volume_ml: n >= 1 && n <= 10_000 ? undefined : "In whole ml, from 1 to 10,000.",
-    measured_at: !earlier
-      ? undefined
-      : !day || !time
-        ? "Choose the day and time."
-        : day > today || (day === today && time > hospitalTimeOf())
-          ? "Can't be in the future."
-          : day < firstDay || (day === firstDay && time < hospitalTimeOf(admission.admitted_at))
-            ? "The patient wasn't admitted yet."
-            : undefined,
+    measured_at: when.problem,
     note: note.trim().length > 300 ? "At most 300 characters." : undefined,
   };
   const server: Record<string, string> = isApiError(error)
@@ -255,7 +242,7 @@ function RecordFluidDialog({ admission, onClose, onLost }: { admission: Admissio
       await api.post<FluidEntry>(`/admissions/${admission.id}/fluids`, {
         kind,
         volume_ml: n,
-        ...(earlier ? { measured_at: hospitalInstant(day, time) } : {}),
+        ...(when.at ? { measured_at: when.at } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       });
       void qc.invalidateQueries({ queryKey: stayKeys.fluidsOf(admission.id) });
@@ -318,17 +305,7 @@ function RecordFluidDialog({ admission, onClose, onLost }: { admission: Admissio
         <Field label="Note" htmlFor="fluid-note" optional error={shown("note")} hint="E.g. “Normal saline”.">
           <Input {...fieldAria("fluid-note", shown("note"), true)} value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
         </Field>
-        <Checkbox checked={earlier} onChange={(e) => setEarlier(e.target.checked)} label="Measured earlier, not just now" />
-        {earlier && (
-          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "1fr 1fr", maxWidth: "420px" }}>
-            <Field label="Measured on" htmlFor="fluid-day" required error={shown("measured_at")}>
-              <DateInput id="fluid-day" value={day} min={firstDay} max={today} onChange={(e) => setDay(e.target.value)} />
-            </Field>
-            <Field label="At" htmlFor="fluid-time" required>
-              <Input id="fluid-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </Field>
-          </Box>
-        )}
+        <EarlierField id="fluid" label="Measured earlier, not just now" value={when.fields} error={shown("measured_at")} />
       </Box>
     </Dialog>
   );

@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-qu
 import { invalidateAdmissions } from "@/api/admissions";
 import { invalidateCashShifts } from "@/api/cashShifts";
 import { api } from "@/api/client";
-import type { AdmissionAccount, FluidChart, Page, WardNote, WardNoteKind } from "@/api/types";
+import { invalidateOverview } from "@/api/patientChart";
+import type { AdmissionAccount, FluidChart, MedicationChart, Page, WardNote, WardNoteKind } from "@/api/types";
 
 /** Under the shared "admissions" key, so whatever changes the stay refreshes these too. */
 export const stayKeys = {
@@ -12,6 +13,7 @@ export const stayKeys = {
   // Clinical reads are audited, so they sit outside "admissions": moving a bed doesn't reread them.
   notes: (id: string, kind: WardNoteKind | "", offset: number) => ["ward-care", id, "notes", kind, offset] as const,
   notesOf: (id: string) => ["ward-care", id, "notes"] as const,
+  medicines: (id: string) => ["ward-care", id, "medicines"] as const,
   fluids: (id: string, withdrawn: boolean) => ["ward-care", id, "fluids", withdrawn] as const,
   fluidsOf: (id: string) => ["ward-care", id, "fluids"] as const,
 };
@@ -48,6 +50,21 @@ export function useFluidChart(admissionId: string, withdrawn: boolean) {
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
+}
+
+/** Every medicine ordered for the stay, with its doses (`inpatient_care:read`; audited). */
+export function useMedicationChart(admissionId: string) {
+  return useQuery({
+    queryKey: stayKeys.medicines(admissionId),
+    queryFn: ({ signal }) => api.get<MedicationChart>(`/admissions/${admissionId}/medications`, undefined, signal),
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** After an order, a stop or a dose: the chart and the patient's overview. */
+export function invalidateMedicines(qc: QueryClient, admissionId: string, patientId: string) {
+  void invalidateOverview(qc, patientId);
+  return qc.invalidateQueries({ queryKey: stayKeys.medicines(admissionId) });
 }
 
 /** After a discharge, a deposit, settling or a refund: bills, balances and the drawer. */

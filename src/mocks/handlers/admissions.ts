@@ -11,8 +11,7 @@ import { uuid } from "../lib/random";
 import { nowIso } from "../lib/time";
 import { Validator } from "../lib/validate";
 import { db, type AdmissionRow, type BedRow, type PatientRow } from "../store";
-import { patientRef } from "../views";
-import { staffSummary } from "./consents";
+import { patientRef, staffSummary } from "../views";
 import { auditCtx } from "./guards";
 import { mergeChecks, mergeTables, recordParts, requireNotMerged } from "./patient-chart";
 
@@ -150,6 +149,7 @@ export const admissionHandlers = [
         deposit_refunds: [],
         notes: [],
         fluids: [],
+        orders: [],
       };
       db.admissions.push(a);
       auditCtx(ctx, {

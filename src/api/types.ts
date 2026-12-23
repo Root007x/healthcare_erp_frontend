@@ -1571,21 +1571,6 @@ export interface RecentImagingReport {
   order: { id: Uuid; number: string; priority: "routine" | "urgent"; ordered_at: Instant };
 }
 
-/** A medicine running on the current stay (the overview's `ward_medicines`). */
-export interface WardMedicine {
-  id: Uuid;
-  admission_id: Uuid;
-  medicine: MedicineRef;
-  dose: string;
-  route: Route;
-  frequency: string;
-  as_needed: boolean;
-  instructions: string | null;
-  doctor: StaffSummary;
-  ordered_at: Instant;
-  active?: boolean;
-}
-
 /**
  * `GET /patients/{id}/overview`, the chart's first screen. A section the reader may not
  * see is null and missing from `included`: hide its panel; an included empty list is
@@ -1604,7 +1589,8 @@ export interface PatientOverview {
   vaccinations_due: DueDose[] | null;
   consents_on_file: Consent[] | null;
   death: { id: Uuid; number: string; died_at: Instant } | null;
-  ward_medicines: WardMedicine[] | null;
+  /** Running on the current stay; empty when not admitted. */
+  ward_medicines: MedicationOrder[] | null;
   outstanding: Money | null;
   currency: string;
 }
@@ -2030,6 +2016,63 @@ export interface FluidDay {
 export interface FluidChart {
   days: FluidDay[];
   entries: FluidEntry[];
+}
+
+/** What happened with a ward dose; held and refused say why in the note. */
+export type WardDoseStatus = "given" | "held" | "refused";
+
+export interface MedicationDose {
+  id: Uuid;
+  status: WardDoseStatus;
+  at: Instant;
+  note: string | null;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  withdrawal: Withdrawal | null;
+}
+
+/** A medicine a doctor ordered for a stay. It runs until stopped or the stay ends. */
+export interface MedicationOrder {
+  id: Uuid;
+  admission_id: Uuid;
+  medicine: MedicineRef;
+  dose: string;
+  route: Route;
+  frequency: string;
+  as_needed: boolean;
+  instructions: string | null;
+  doctor: StaffSummary;
+  ordered_by: PersonRef;
+  ordered_at: Instant;
+  override_reason: string | null;
+  overridden_warnings: SafetyWarning[] | null;
+  stop: { reason: string; stopped_by: PersonRef; stopped_at: Instant } | null;
+  /** Not stopped, and the stay is still open. */
+  active: boolean;
+  /** Units the pharmacy sent for it, less what came back. */
+  supplied: number;
+  /** Oldest first, withdrawn ones included. */
+  doses: MedicationDose[];
+}
+
+/** Oldest order first. */
+export interface MedicationChart {
+  orders: MedicationOrder[];
+}
+
+/** A running order as the pharmacy sees it, to supply the ward. */
+export interface WardOrder {
+  id: Uuid;
+  admission_id: Uuid;
+  admission_number: string;
+  patient: PatientRef;
+  medicine: MedicineRef;
+  dose: string;
+  route: Route;
+  frequency: string;
+  as_needed: boolean;
+  ordered_at: Instant;
+  supplied: number;
 }
 
 /* ---------- Supplier accounts (guide 3.10) ---------- */
