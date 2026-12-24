@@ -5,19 +5,20 @@
  */
 import { config } from "@/config";
 import type { Invoice } from "@/api/types";
-import { creditKindLabel, paymentMethodLabel } from "@/lib/labels";
+import { creditKindLabel, paymentMethodLabel, routeLabel } from "@/lib/labels";
 import { byId, CURRENCY, invoiceFigures, mustFind } from "../domain";
 import { badRequest } from "../lib/errors";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
 import { dayOf, today } from "../lib/time";
-import { queryDay } from "../lib/validate";
+import { queryDay, ValidationFailed } from "../lib/validate";
 import { db } from "../store";
-import { certificateView, claimView, invoiceView, paymentView, payoutView, purchaseOrderView, referralLetterView } from "../views";
+import { certificateView, claimView, invoiceView, paymentView, payoutView, prescriptionView, purchaseOrderView, referralLetterView } from "../views";
 import { readablePayout } from "./doctor-payouts";
 import { auditCtx } from "./guards";
 import { getPayer } from "./payers";
+import { getPrescription } from "./prescriptions";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -236,6 +237,59 @@ export const printoutHandlers = [
       });
       return pdfResponse(pdfDocument(`Purchase order ${o.number}`, lines), `${o.number}.pdf`);
     },
+  ),
+
+  route(
+    "get",
+    "/prescriptions/:prescriptionId/pdf",
+    (ctx: Ctx) => {
+      const paper = ctx.query.get("paper");
+      if (paper && !["a4", "a5"].includes(paper.toLowerCase())) {
+        throw new ValidationFailed([
+          { type: "literal_error", loc: ["query", "paper"], msg: "Input should be 'a4', 'a5', 'A4' or 'A5'", input: paper, ctx: { expected: "'a4', 'a5', 'A4' or 'A5'" } },
+        ]);
+      }
+      const rx = prescriptionView(getPrescription(ctx.params.prescriptionId));
+      auditCtx(ctx, { action: "prescription.printed", resource_type: "prescription", resource_id: rx.id, patient_id: rx.patient.id });
+      const doctor = byId(db.staff, rx.doctor.id)?.doctor;
+      const credentials = [doctor?.qualifications, doctor && `Reg. ${doctor.medical_registration_number}`].filter(Boolean).join(", ");
+      // The complaint, diagnosis and follow-up are the doctor's; the pharmacy gets the medicines alone.
+      const visit = ctx.can("consultations:read") ? byId(db.consultations, rx.consultation_id)?.versions.at(-1) : undefined;
+      const para = (text: string, gap = 6): PdfLine[] => wrap(text).map((t, i) => ({ text: t, gap: i === 0 ? gap : 0 }));
+      const lines: PdfLine[] = [
+        { text: config.hospitalName, size: 16, bold: true },
+        { text: rx.doctor.full_name, bold: true, gap: 6 },
+        ...(credentials ? [{ text: credentials, size: 9 }] : []),
+        { text: "Prescription", size: 12, right: when(rx.issued_at), gap: 8, rule: true },
+      ];
+      if (rx.cancellation) lines.push({ text: `CANCELLED ${when(rx.cancellation.cancelled_at)}: not to be dispensed`, bold: true, size: 14, gap: 6 });
+      lines.push(
+        { text: `Patient: ${rx.patient.full_name} (${rx.patient.patient_number})`, gap: 8 },
+        { text: `Prescription ID: ${rx.id}`, size: 9 },
+      );
+      if (visit) {
+        lines.push(...para(`Complaint: ${visit.chief_complaint}`));
+        if (visit.diagnoses.length) {
+          lines.push(...para(`Diagnosis: ${visit.diagnoses.map((d) => `${d.description}${d.icd10_code ? ` (${d.icd10_code})` : ""}${d.kind === "provisional" ? " [provisional]" : ""}`).join("; ")}`));
+        }
+      }
+      lines.push({ text: "Rx", size: 14, bold: true, gap: 10 });
+      rx.items.forEach((m, i) => {
+        const days = m.duration_days ? `${m.duration_days} ${m.duration_days === 1 ? "day" : "days"}` : "until reviewed";
+        lines.push(
+          { text: `${i + 1}. ${m.medicine.name} ${m.medicine.strength ?? ""}`.trim(), bold: true, gap: 6 },
+          { text: `    ${m.dose}, ${m.frequency}, ${routeLabel[m.route].toLowerCase()}, ${days}. Total ${m.quantity}.` },
+        );
+        if (m.instructions) lines.push(...para(`    ${m.instructions}`, 0));
+      });
+      if (rx.notes) lines.push(...para(`Advice: ${rx.notes}`, 10));
+      if (visit?.follow_up_date || visit?.follow_up_instructions) {
+        lines.push(...para(`Follow-up: ${[visit.follow_up_date && day(visit.follow_up_date), visit.follow_up_instructions].filter(Boolean).join(". ")}`, 10));
+      }
+      lines.push({ text: rx.doctor.full_name, bold: true, gap: 28 }, { text: "Signature", size: 8 });
+      return pdfResponse(pdfDocument("Prescription", lines), `prescription_${rx.patient.patient_number}.pdf`);
+    },
+    { perms: ["prescriptions:read"] },
   ),
 
   route(

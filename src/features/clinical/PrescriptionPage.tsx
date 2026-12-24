@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthProvider";
+import { PdfButton } from "@/components/print/PdfButton";
 import { Guard } from "@/components/shell/Guard";
 import {
   OverriddenWarnings,
@@ -29,11 +30,10 @@ import { isForbidden } from "./api";
 import { CancelPrescriptionDialog, DispensingTable, PrescriptionItemsTable, PrescriptionStatusMark } from "./shared";
 import Box from "@mui/material/Box";
 import MedicationRounded from "@mui/icons-material/MedicationRounded";
-import PrintRounded from "@mui/icons-material/PrintRounded";
 
 /**
- * The shell's sidebar and top bar aren't marked for print, so hide them here while this
- * page is open. Everything of ours that shouldn't print carries `print:hidden`.
+ * The Print button opens the API's PDF; this is for someone printing the page itself. The
+ * shell's sidebar and top bar aren't marked for print, so hide them while this page is open. Everything of ours that shouldn't print carries `print:hidden`.
  */
 const PRINT_CSS = `
 @media print {
@@ -109,9 +109,9 @@ function PrescriptionView() {
               Dispense
             </ButtonLink>
           )}
-          <Button variant="primary" icon={<PrintRounded sx={{ fontSize: 16 }} />} onClick={() => window.print()}>
-            Print
-          </Button>
+          <PdfButton path={`/prescriptions/${rx.id}/pdf`} filename={`prescription-${rx.patient.patient_number}.pdf`} variant="primary">
+            Print prescription
+          </PdfButton>
         </Box>
       </Box>
 
