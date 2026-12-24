@@ -47,9 +47,13 @@ export function VitalSignsTab({ patientId, patientName }: { patientId: string; p
   const { data, error, refetch, isPlaceholderData } = useVitals(patientId, withdrawn, offset, LIMIT);
 
   const withdraw = async (reason: string) => {
-    await api.post(`/patients/${patientId}/vitals/${withdrawing!.id}/withdraw`, { reason });
-    void invalidateVitals(qc, patientId);
-    toast.success("Reading withdrawn");
+    try {
+      await api.post(`/patients/${patientId}/vitals/${withdrawing!.id}/withdraw`, { reason });
+      toast.success("Reading withdrawn");
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateVitals(qc, patientId);
+    }
   };
 
   return (

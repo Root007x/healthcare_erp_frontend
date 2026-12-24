@@ -202,9 +202,13 @@ export function FluidsTab({ admission }: { admission: Admission }) {
         }
         confirmLabel="Withdraw entry"
         onConfirm={async (reason) => {
-          await api.post(`/admissions/${admission.id}/fluids/${withdrawing!.id}/withdrawal`, { reason });
-          reload();
-          toast.success("Entry withdrawn");
+          try {
+            await api.post(`/admissions/${admission.id}/fluids/${withdrawing!.id}/withdrawal`, { reason });
+            toast.success("Entry withdrawn");
+          } finally {
+            // Also after an error: a lost answer may have saved it.
+            reload();
+          }
         }}
       />
     </Box>

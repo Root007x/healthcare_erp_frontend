@@ -61,9 +61,13 @@ export function ConsultationReferrals({
 
   const cancel = async (reason: string) => {
     if (!cancelling) return;
-    await api.post<Referral>(`/referrals/${cancelling.id}/cancel`, { reason });
-    void invalidateReferrals(qc);
-    toast.success("Referral cancelled");
+    try {
+      await api.post<Referral>(`/referrals/${cancelling.id}/cancel`, { reason });
+      toast.success("Referral cancelled");
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateReferrals(qc);
+    }
     setCancelling(null);
   };
 

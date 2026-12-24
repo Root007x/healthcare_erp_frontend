@@ -134,9 +134,13 @@ export function MedicinesTab({ admission }: { admission: Admission }) {
         consequence="No more doses can be charted and the pharmacy stops supplying it. To start again, order it again."
         confirmLabel="Stop medicine"
         onConfirm={async (reason) => {
-          await api.post(`/admissions/${admission.id}/medications/${stopping}/stop`, { reason });
-          void reload();
-          toast.success("Medicine stopped");
+          try {
+            await api.post(`/admissions/${admission.id}/medications/${stopping}/stop`, { reason });
+            toast.success("Medicine stopped");
+          } finally {
+            // Also after an error: a lost answer may have saved it.
+            void reload();
+          }
         }}
       />
       <ReasonDialog
@@ -146,9 +150,13 @@ export function MedicinesTab({ admission }: { admission: Admission }) {
         consequence="It stays on the chart, marked as withdrawn."
         confirmLabel="Withdraw dose"
         onConfirm={async (reason) => {
-          await api.post(`/admissions/${admission.id}/medications/${withdrawing!.order}/doses/${withdrawing!.dose}/withdrawal`, { reason });
-          void reload();
-          toast.success("Dose withdrawn");
+          try {
+            await api.post(`/admissions/${admission.id}/medications/${withdrawing!.order}/doses/${withdrawing!.dose}/withdrawal`, { reason });
+            toast.success("Dose withdrawn");
+          } finally {
+            // Also after an error: a lost answer may have saved it.
+            void reload();
+          }
         }}
       />
     </Box>

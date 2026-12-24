@@ -58,9 +58,13 @@ export function BirthsDeathsTab({ patient }: { patient: Patient }) {
 
   const cancel = async (reason: string) => {
     const c = cancelling!;
-    await api.post(`/${c.kind}-records/${c.record.id}/cancel`, { reason });
-    void invalidateVitalRecords(qc, patient.id);
-    toast.success(`${c.record.number} cancelled`);
+    try {
+      await api.post(`/${c.kind}-records/${c.record.id}/cancel`, { reason });
+      toast.success(`${c.record.number} cancelled`);
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateVitalRecords(qc, patient.id);
+    }
   };
 
   return (

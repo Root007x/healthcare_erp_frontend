@@ -42,11 +42,15 @@ export function ImagingOrders({
 
   const cancel = async (reason: string) => {
     if (!cancelling) return;
-    await api.post(`/imaging-orders/${cancelling.order.id}/items/${cancelling.item.id}/cancel`, { reason });
-    void invalidateImaging(qc, patientId);
-    toast.success(`${examLabel(cancelling.item.exam_name, cancelling.item.side)} cancelled`, {
-      description: cancelling.order.invoice ? "If it was paid for, refund it on the invoice." : undefined,
-    });
+    try {
+      await api.post(`/imaging-orders/${cancelling.order.id}/items/${cancelling.item.id}/cancel`, { reason });
+      toast.success(`${examLabel(cancelling.item.exam_name, cancelling.item.side)} cancelled`, {
+        description: cancelling.order.invoice ? "If it was paid for, refund it on the invoice." : undefined,
+      });
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateImaging(qc, patientId);
+    }
     setCancelling(null);
   };
 

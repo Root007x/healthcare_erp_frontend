@@ -50,9 +50,13 @@ function Templates() {
 
   const remove = async () => {
     if (!deleting) return;
-    await api.delete(`/prescription-templates/${deleting.id}`);
-    void invalidateTemplates(qc);
-    toast.success(`Template "${deleting.name}" deleted`);
+    try {
+      await api.delete(`/prescription-templates/${deleting.id}`);
+      toast.success(`Template "${deleting.name}" deleted`);
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateTemplates(qc);
+    }
     setDeleting(null);
   };
 

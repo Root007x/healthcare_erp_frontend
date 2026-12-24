@@ -21,9 +21,13 @@ export function useCancelDocument() {
   const confirm = async (reason: string) => {
     if (!target) return;
     const path = target.kind === "certificate" ? `/certificates/${target.doc.id}/cancel` : `/referral-letters/${target.doc.id}/cancel`;
-    await api.post(path, { reason });
-    void invalidateDocuments(qc);
-    toast.success(`${target.doc.number} cancelled`);
+    try {
+      await api.post(path, { reason });
+      toast.success(`${target.doc.number} cancelled`);
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateDocuments(qc);
+    }
     setTarget(null);
   };
   const dialog = (

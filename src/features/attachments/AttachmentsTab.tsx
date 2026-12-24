@@ -55,9 +55,13 @@ export function AttachmentsTab({ patientId, patientName }: { patientId: string; 
   if (!data) return <LoadingBlock label="Loading files" />;
 
   const withdraw = async (reason: string) => {
-    await api.post(`/attachments/${withdrawing!.id}/withdraw`, { reason });
-    void invalidateAttachments(qc, patientId);
-    toast.success("File withdrawn");
+    try {
+      await api.post(`/attachments/${withdrawing!.id}/withdraw`, { reason });
+      toast.success("File withdrawn");
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateAttachments(qc, patientId);
+    }
   };
 
   return (

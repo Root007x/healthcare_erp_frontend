@@ -68,9 +68,13 @@ export function ConsentsTab({ patientId, patientName }: { patientId: string; pat
 
   const withdraw = async (reason: string) => {
     const { consent, mistake } = withdrawing!;
-    await api.post(`/consents/${consent.id}/withdraw`, { reason, ...(mistake ? { entered_in_error: true } : {}) });
-    void invalidateConsents(qc, patientId);
-    toast.success(mistake ? "Marked as recorded by mistake" : "Consent withdrawn");
+    try {
+      await api.post(`/consents/${consent.id}/withdraw`, { reason, ...(mistake ? { entered_in_error: true } : {}) });
+      toast.success(mistake ? "Marked as recorded by mistake" : "Consent withdrawn");
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateConsents(qc, patientId);
+    }
   };
 
   const label = (c: Consent) => `${consentKindLabel[c.kind]}: ${c.procedure}`;

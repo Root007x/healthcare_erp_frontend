@@ -41,11 +41,15 @@ export function LabOrders({
 
   const cancel = async (reason: string) => {
     if (!cancelling) return;
-    await api.post(`/lab-orders/${cancelling.order.id}/items/${cancelling.item.id}/cancel`, { reason });
-    void invalidateLab(qc, patientId);
-    toast.success(`${cancelling.item.lab_test.name} cancelled`, {
-      description: cancelling.order.invoice ? "If it was paid for, refund it on the invoice." : undefined,
-    });
+    try {
+      await api.post(`/lab-orders/${cancelling.order.id}/items/${cancelling.item.id}/cancel`, { reason });
+      toast.success(`${cancelling.item.lab_test.name} cancelled`, {
+        description: cancelling.order.invoice ? "If it was paid for, refund it on the invoice." : undefined,
+      });
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateLab(qc, patientId);
+    }
     setCancelling(null);
   };
 

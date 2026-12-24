@@ -63,9 +63,13 @@ export function VaccinationsTab({ patientId, patientName }: { patientId: string;
   const noBirthDate = data.schedules.some((s) => s.doses.some((d) => d.status === "no_birth_date"));
 
   const withdraw = async (reason: string) => {
-    await api.post(`/patients/${patientId}/immunizations/${withdrawing!.id}/withdraw`, { reason });
-    void invalidateVaccinations(qc, patientId);
-    toast.success("Vaccination withdrawn");
+    try {
+      await api.post(`/patients/${patientId}/immunizations/${withdrawing!.id}/withdraw`, { reason });
+      toast.success("Vaccination withdrawn");
+    } finally {
+      // Also after an error: a lost answer may have saved it.
+      void invalidateVaccinations(qc, patientId);
+    }
   };
 
   return (
