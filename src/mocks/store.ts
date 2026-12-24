@@ -60,8 +60,10 @@ import type {
   Medicine,
   Money,
   Patient,
+  Payer,
   Payment,
   Permission,
+  Policy,
   PersonRef,
   Prescription,
   PrescriptionItem,
@@ -474,6 +476,9 @@ export interface ImagingOrderRow
   items: ImagingItemRow[];
 }
 
+export type PayerRow = Payer;
+export type PolicyRow = Omit<Policy, "payer"> & { payer_id: Uuid };
+
 /** What a doctor was paid: every share earned until then (guide 3.9). */
 export interface DoctorPayoutRow extends Omit<DoctorPayout, "doctor" | "lines"> {
   doctor_id: Uuid;
@@ -582,6 +587,8 @@ export interface Store {
   admissions: AdmissionRow[];
   cashShifts: CashShiftRow[];
   doctorPayouts: DoctorPayoutRow[];
+  payers: PayerRow[];
+  policies: PolicyRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
   movements: MovementRow[];
@@ -665,6 +672,8 @@ export function emptyStore(): Store {
     admissions: [],
     cashShifts: [],
     doctorPayouts: [],
+    payers: [],
+    policies: [],
     medicines: [],
     batches: [],
     movements: [],

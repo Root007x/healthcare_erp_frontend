@@ -663,7 +663,7 @@ export type AdjustmentKind = "back_to_patient" | "written_off";
 export interface InvoiceClaim {
   id: Uuid;
   number: string;
-  payer: { id: Uuid; name: string; kind?: string };
+  payer: PayerSummary;
   member_number: string;
   cover_percent: string | null;
   approval_reference: string | null;
@@ -801,6 +801,44 @@ export interface CashShiftDetail extends CashShift {
   doctor_payouts: ShiftPayoutLine[];
   supplier_payments: ShiftSupplierLine[];
   supplier_reversals: ShiftSupplierLine[];
+}
+
+/* ---------- Insurers, companies and patients' policies (guide 3.9) ---------- */
+
+export type PayerKind = "insurance" | "corporate";
+
+export interface PayerSummary {
+  id: Uuid;
+  name: string;
+  kind: PayerKind;
+}
+
+/** An insurer, or an employer that pays its people's bills. Deactivated, never deleted. */
+export interface Payer extends PayerSummary {
+  contact_person: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  is_active: boolean;
+  created_at: Instant;
+  updated_at: Instant;
+}
+
+/** Which payer covers a patient, and how much of each bill (backend `PolicyPublic`). */
+export interface Policy {
+  id: Uuid;
+  patient_id: Uuid;
+  payer: PayerSummary;
+  member_number: string;
+  /** "80.00". */
+  cover_percent: string;
+  valid_from: Day | null;
+  valid_until: Day | null;
+  is_active: boolean;
+  /** Who recorded or last changed it: they can't settle claims made on it. */
+  set_by: PersonRef | null;
+  created_at: Instant;
+  updated_at: Instant;
 }
 
 /* ---------- Doctors' fee shares and payouts (guide 3.9) ---------- */

@@ -30,6 +30,7 @@ import type {
   MedicineForm,
   MovementKind,
   NoteKind,
+  PayerKind,
   PaymentMethod,
   PrescriptionStatus,
   Route,
@@ -189,6 +190,11 @@ export const creditKindHint: Record<CreditKind, string> = {
   correction: "Billed wrongly, or not done.",
   discount: "Given after the bill was issued.",
   written_off: "A debt the patient won't pay; at most what is still owed.",
+};
+
+export const payerKindLabel: Record<PayerKind, string> = {
+  insurance: "Insurance",
+  corporate: "Company",
 };
 
 export const serviceCategoryLabel: Record<ServiceCategory, string> = {

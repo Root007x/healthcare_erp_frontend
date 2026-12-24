@@ -27,6 +27,8 @@ import type {
   DoctorPayoutSummary,
   DoctorRef,
   EarningsDoctor,
+  PayerSummary,
+  Policy,
   ExpiringBatch,
   HistoryEntry,
   HistoryEntryDetail,
@@ -121,6 +123,7 @@ import {
   type AdmissionRow,
   type MedicationOrderRow,
   type DoctorPayoutRow,
+  type PolicyRow,
 } from "./store";
 
 /* ---------------------------------------------------------- accounts */
@@ -488,6 +491,18 @@ export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
       .map((p) => ({ number: p.number, supplier_name: byId(db.suppliers, p.supplier_id)?.name ?? "", amount: p.amount, at: p.reversal!.reversed_at }))
       .sort(byAt),
   };
+}
+
+/* ------------------------------------------ insurers and companies */
+
+export function payerSummary(id: string): PayerSummary {
+  const p = byId(db.payers, id);
+  return { id, name: p?.name ?? "Unknown payer", kind: p?.kind ?? "insurance" };
+}
+
+export function policyView(p: PolicyRow): Policy {
+  const { payer_id, ...rest } = p;
+  return { ...rest, payer: payerSummary(payer_id) };
 }
 
 /* ---------------------------------------- doctors' fee shares, payouts */

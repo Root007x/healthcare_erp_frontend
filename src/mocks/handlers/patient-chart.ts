@@ -88,6 +88,7 @@ export const mergeTables: Record<string, () => { patient_id: string }[]> = {
   referral_letters: () => db.referralLetters,
   vital_signs: () => db.vitalSigns,
   sms_messages: () => db.sms,
+  patient_policies: () => db.policies,
 };
 
 /** Extra merge refusals later parts add (two deaths, the same baby twice). */

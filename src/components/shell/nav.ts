@@ -6,6 +6,7 @@ import VaccinesRounded from "@mui/icons-material/VaccinesRounded";
 import BedRounded from "@mui/icons-material/BedRounded";
 import OutboxRounded from "@mui/icons-material/OutboxRounded";
 import PersonalInjuryRounded from "@mui/icons-material/PersonalInjuryRounded";
+import HandshakeRounded from "@mui/icons-material/HandshakeRounded";
 import HotelRounded from "@mui/icons-material/HotelRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
 import BarChartRounded from "@mui/icons-material/BarChartRounded";
@@ -104,6 +105,7 @@ export const NAV: NavGroup[] = [
       { href: "/billing/credit-notes", label: "Credit notes", icon: RequestQuoteRounded, all: ["billing:read"] },
       { href: "/billing/dues", label: "Dues", icon: PendingActionsRounded, any: ["billing:read", "reports:financial"] },
       { href: "/billing/payables", label: "Payables", icon: PaymentsRounded, any: ["purchasing:bill", "purchasing:pay", "reports:financial"] },
+      { href: "/billing/payers", label: "Insurers and companies", icon: HandshakeRounded, all: ["payers:read"] },
       { href: "/billing/payouts", label: "Doctor payouts", icon: SavingsRounded, all: ["payouts:read"] },
       { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Can } from "@/auth/AuthProvider";
 import { ButtonLink, Checkbox, EmptyState, ErrorNotice, LoadingBlock, Pagination, Section } from "@/components/ui";
+import { PoliciesSection } from "@/features/payers/PoliciesSection";
 import { useInvoices } from "./api";
 import { BalanceSummary } from "./BalanceSummary";
 import Box from "@mui/material/Box";
@@ -40,6 +41,10 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
       >
         <BalanceSummary patientId={patientId} />
       </Section>
+
+      <Can perm="payers:read">
+        <PoliciesSection patientId={patientId} />
+      </Can>
 
       <Section
         title="Invoices"
