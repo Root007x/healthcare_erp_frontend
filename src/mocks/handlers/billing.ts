@@ -21,6 +21,7 @@ import {
   paymentRefunded,
   recordPayment,
   recordRefund,
+  sharePaidOut,
   type NewLine,
 } from "../domain";
 import { badRequest, conflict, forbidden } from "../lib/errors";
@@ -320,8 +321,11 @@ export const billingHandlers = [
       if (inv.void) throw badRequest("This invoice is already void");
       if (inv.items.some((l) => l.medicine_id)) {
         throw badRequest(
-          "This invoice bills medicines already dispensed and can't be voided; take the payment and refund what is owed instead",
+          "This invoice bills medicines already dispensed and can't be voided; lower it with a credit note instead",
         );
+      }
+      if (inv.items.some((l) => sharePaidOut(l.id))) {
+        throw badRequest("A doctor has been paid their share of this invoice, so it can't be voided; issue a credit note instead");
       }
       if (invoiceFigures(inv).net !== 0) throw badRequest("Refund the payments on this invoice before voiding it");
       inv.void = { reason: reason!, voided_by: ctx.actor, voided_at: nowIso() };

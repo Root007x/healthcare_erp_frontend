@@ -22,7 +22,11 @@ import type {
   Dispensation,
   DispensingStatus,
   Doctor,
+  DoctorEarnings,
+  DoctorPayout,
+  DoctorPayoutSummary,
   DoctorRef,
+  EarningsDoctor,
   ExpiringBatch,
   HistoryEntry,
   HistoryEntryDetail,
@@ -69,6 +73,7 @@ import {
   returnedSoFar, suppliedFor,
   paymentRefunded,
   permissionsOf,
+  doctorShares,
   shiftTotals,
   deliveryValueCents,
   returnCreditCents,
@@ -115,6 +120,7 @@ import {
   type VitalSignsRow,
   type AdmissionRow,
   type MedicationOrderRow,
+  type DoctorPayoutRow,
 } from "./store";
 
 /* ---------------------------------------------------------- accounts */
@@ -392,7 +398,7 @@ export function invoiceView(inv: InvoiceRow): Invoice {
   return {
     ...rest,
     patient: patientRef(patient_id),
-    items: items.map(({ category: _category, ...line }) => line),
+    items: items.map(({ category: _category, doctor_id: _doctor, doctor_share: _share, ...line }) => line),
     returned: money(f.returned),
     credited: money(f.credited),
     covered: money(f.covered),
@@ -469,7 +475,10 @@ export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
     deposit_refunds: db.admissions
       .flatMap((a) => a.deposit_refunds.filter((d) => d.cash_shift_id === s.id).map((d) => ({ number: d.number, admission_number: a.number, amount: d.amount, at: d.refunded_at })))
       .sort(byAt),
-    doctor_payouts: [],
+    doctor_payouts: db.doctorPayouts
+      .filter((p) => p.cash_shift_id === s.id)
+      .map((p) => ({ number: p.number, doctor_name: doctorRef(p.doctor_id).full_name, amount: p.amount, at: p.paid_at }))
+      .sort(byAt),
     supplier_payments: db.supplierPayments
       .filter((p) => p.cash_shift_id === s.id)
       .map((p) => ({ number: p.number, supplier_name: byId(db.suppliers, p.supplier_id)?.name ?? "", amount: p.amount, at: p.paid_at }))
@@ -478,6 +487,51 @@ export function cashShiftDetailView(s: CashShiftRow): CashShiftDetail {
       .filter((p) => p.reversal?.cash_shift_id === s.id)
       .map((p) => ({ number: p.number, supplier_name: byId(db.suppliers, p.supplier_id)?.name ?? "", amount: p.amount, at: p.reversal!.reversed_at }))
       .sort(byAt),
+  };
+}
+
+/* ---------------------------------------- doctors' fee shares, payouts */
+
+function earningsDoctor(id: string): EarningsDoctor {
+  return { id, employee_number: byId(db.staff, id)?.employee_number ?? "", full_name: doctorRef(id).full_name };
+}
+
+export function earningsView(doctorId: string): DoctorEarnings {
+  const s = doctorShares(doctorId);
+  return {
+    doctor: earningsDoctor(doctorId),
+    lines: s.earned.map(({ inv, line, share }) => ({
+      invoice_item_id: line.id,
+      invoice_number: inv.number,
+      issued_at: inv.issued_at,
+      patient_number: patientRef(inv.patient_id).patient_number,
+      description: line.description,
+      amount: line.amount,
+      share: money(share),
+    })),
+    total: money(s.total),
+    awaiting_payment: money(s.awaiting),
+  };
+}
+
+export function payoutSummaryView(p: DoctorPayoutRow): DoctorPayoutSummary {
+  return { id: p.id, number: p.number, amount: p.amount, method: p.method, reference: p.reference, paid_by: p.paid_by, paid_at: p.paid_at };
+}
+
+export function payoutView(p: DoctorPayoutRow): DoctorPayout {
+  return {
+    ...payoutSummaryView(p),
+    doctor: earningsDoctor(p.doctor_id),
+    note: p.note,
+    cash_shift_id: p.cash_shift_id,
+    lines: p.lines.map((l) => {
+      const inv = db.invoices.find((i) => i.items.some((x) => x.id === l.invoice_item_id));
+      return {
+        ...l,
+        invoice_number: inv?.number ?? "",
+        description: inv?.items.find((x) => x.id === l.invoice_item_id)?.description ?? "",
+      };
+    }),
   };
 }
 

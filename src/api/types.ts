@@ -803,6 +803,54 @@ export interface CashShiftDetail extends CashShift {
   supplier_reversals: ShiftSupplierLine[];
 }
 
+/* ---------- Doctors' fee shares and payouts (guide 3.9) ---------- */
+
+export interface EarningsDoctor {
+  id: Uuid;
+  employee_number: string;
+  full_name: string;
+}
+
+/** One paid invoice line whose share the hospital owes the doctor. */
+export interface EarningsLine {
+  invoice_item_id: Uuid;
+  invoice_number: string;
+  issued_at: Instant;
+  patient_number: string;
+  description: string;
+  amount: Money;
+  share: Money;
+}
+
+export interface DoctorEarnings {
+  doctor: EarningsDoctor;
+  /** Oldest first. */
+  lines: EarningsLine[];
+  /** What a payout now would pay. */
+  total: Money;
+  /** Shares on invoices that still owe something: not payable yet. */
+  awaiting_payment: Money;
+}
+
+/** A payout in `GET /doctors/{id}/payouts` (backend `DoctorPayoutSummary`). */
+export interface DoctorPayoutSummary {
+  id: Uuid;
+  /** `PAYOUT-000001`. */
+  number: string;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string | null;
+  paid_by: PersonRef;
+  paid_at: Instant;
+}
+
+export interface DoctorPayout extends DoctorPayoutSummary {
+  doctor: EarningsDoctor;
+  note: string | null;
+  cash_shift_id: Uuid | null;
+  lines: { invoice_item_id: Uuid; invoice_number: string; description: string; share: Money }[];
+}
+
 /* ---------- Dues (guide 3.11) ---------- */
 
 interface DuesAges {

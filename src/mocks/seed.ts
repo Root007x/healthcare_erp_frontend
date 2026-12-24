@@ -33,6 +33,7 @@ import {
   createInvoice,
   diagnosisLine,
   dispense,
+  doctorShares,
   sellOverTheCounter,
   supplyWard,
   invoiceFigures,
@@ -72,7 +73,7 @@ import {
 } from "./fixtures";
 import { config } from "@/config";
 import { cents, money } from "./lib/money";
-import { seededRandom } from "./lib/random";
+import { seededRandom, uuid } from "./lib/random";
 import { addDays, ageOn, at, dayOf, daysBetween, iso, today, weekdayOf } from "./lib/time";
 import {
   db,
@@ -86,6 +87,7 @@ import {
   type CashShiftRow,
   type MedicineReturnRow,
   type DeliveryRow,
+  type DoctorPayoutRow,
   type PurchaseOrderRow,
   type ReferralRow,
   type VitalSignsRow,
@@ -2921,6 +2923,37 @@ export function seed() {
     Object.assign(wrong, { status: "cancelled", cancelled_at: cancelledAt, cancelled_by: FRONT });
     log(at(addDays(T, -2), "13:12"), FRONT, "admission.cancelled", "admission", wrong.id, wrong.patient_id, {});
   }
+
+  /* --------------------------------------------- doctors' payouts */
+
+  // Guide 3.9: a payout pays every share earned until then. The accountant paid Dr Rahman
+  // twice and one colleague once, so newer visits are waiting to be paid out.
+  const payOut = (doctorId: Uuid, back: number, reference: string, noteText: string | null = null) => {
+    const paidMs = at(addDays(T, -back), "17:10");
+    const before = iso(paidMs);
+    const lines = doctorShares(doctorId).earned.filter(({ inv }) =>
+      db.payments.filter((p) => p.invoice_id === inv.id).every((p) => p.received_at < before) && inv.issued_at < before,
+    );
+    if (!lines.length) return;
+    const p: DoctorPayoutRow = {
+      id: uuid(),
+      number: nextNumber("payout"),
+      doctor_id: doctorId,
+      amount: money(lines.reduce((s, l) => s + l.share, 0)),
+      method: "bank_transfer",
+      reference,
+      note: noteText,
+      cash_shift_id: null,
+      paid_by: ACCOUNTS,
+      paid_at: before,
+      lines: lines.map((l) => ({ invoice_item_id: l.line.id, share: money(l.share) })),
+    };
+    db.doctorPayouts.push(p);
+    log(paidMs, ACCOUNTS, "doctor_payout.made", "doctor_payout", p.id, null, { number: p.number, amount: p.amount });
+  };
+  payOut(demo.row.id, 21, "TRX 90112");
+  payOut(doctors[1].row.id, 14, "TRX 90388");
+  payOut(demo.row.id, 7, "TRX 90571", "Fees up to last week");
 
   db.audit.sort((x, y) => x.at.localeCompare(y.at));
 }

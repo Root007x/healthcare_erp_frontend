@@ -36,6 +36,7 @@ import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
 import PointOfSaleRounded from "@mui/icons-material/PointOfSaleRounded";
 import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 import RequestQuoteRounded from "@mui/icons-material/RequestQuoteRounded";
+import SavingsRounded from "@mui/icons-material/SavingsRounded";
 import ScheduleRounded from "@mui/icons-material/ScheduleRounded";
 import SellRounded from "@mui/icons-material/SellRounded";
 import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
@@ -72,6 +73,7 @@ export const NAV: NavGroup[] = [
       { href: "/appointments/follow-ups", label: "Follow-ups", icon: EventRepeatRounded, all: ["appointments:read"] },
       { href: "/appointments/referrals", label: "Referrals", icon: MoveToInboxRounded, all: ["appointments:read"] },
       { href: "/my-schedule", label: "My schedule", icon: ScheduleRounded, doctor: true },
+      { href: "/my-earnings", label: "My earnings", icon: SavingsRounded, doctor: true },
       { href: "/lab/abnormal-results", label: "Abnormal results", icon: AssignmentLateRounded, doctor: true, all: ["lab:read"] },
       { href: "/prescriptions/templates", label: "My templates", icon: BookmarksRounded, all: ["prescriptions:write"] },
       // Last in Today, so it is the lab's home (homeFor) without moving anyone else's.
@@ -102,6 +104,7 @@ export const NAV: NavGroup[] = [
       { href: "/billing/credit-notes", label: "Credit notes", icon: RequestQuoteRounded, all: ["billing:read"] },
       { href: "/billing/dues", label: "Dues", icon: PendingActionsRounded, any: ["billing:read", "reports:financial"] },
       { href: "/billing/payables", label: "Payables", icon: PaymentsRounded, any: ["purchasing:bill", "purchasing:pay", "reports:financial"] },
+      { href: "/billing/payouts", label: "Doctor payouts", icon: SavingsRounded, all: ["payouts:read"] },
       { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },
     ],

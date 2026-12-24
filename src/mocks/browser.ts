@@ -84,6 +84,9 @@
  *   for a young woman (the pregnancy question), a knee X-ray done and waiting for its
  *   report, a CT head drafted by the radiographer for the radiologist to sign, and an
  *   ultrasound not billed yet. The front desk ordered an outside doctor's knee X-ray.
+ *   Doctors' fees: most consultation fees carry a share (70% or 60%; some doctors none).
+ *   The accountant has paid Dr Rahman twice and a colleague once; what came in since is
+ *   ready to pay out.
  *   Waiting-room screen: open /display and enter the display key `demo-display-key`.
  *   Changes persist in this tab (sessionStorage) until the hospital day changes. From the
  *   browser console: `__mockApi.reset()` starts over, `__mockApi.db` shows the data.

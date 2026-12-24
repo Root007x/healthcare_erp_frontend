@@ -11,7 +11,8 @@ import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
 import { db } from "../store";
-import { certificateView, invoiceView, paymentView, purchaseOrderView, referralLetterView } from "../views";
+import { certificateView, invoiceView, paymentView, payoutView, purchaseOrderView, referralLetterView } from "../views";
+import { readablePayout } from "./doctor-payouts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -138,6 +139,24 @@ export const printoutHandlers = [
     },
     { perms: ["billing:read"] },
   ),
+
+  route("get", "/doctor-payouts/:payoutId/pdf", (ctx: Ctx) => {
+    const p = payoutView(readablePayout(ctx, ctx.params.payoutId));
+    const lines: PdfLine[] = [
+      ...letterhead("Doctor's fee payout", p.number, p.paid_at),
+      { text: `Doctor: ${p.doctor.full_name} (${p.doctor.employee_number})`, gap: 8 },
+      { text: `Paid by ${paymentMethodLabel[p.method].toLowerCase()}${p.reference ? ` (${p.reference})` : ""}` },
+    ];
+    if (p.note) lines.push(...wrap(`Note: ${p.note}`).map((text) => ({ text })));
+    lines.push(
+      { text: "Invoice and service", bold: true, right: "Share", gap: 10, rule: true },
+      ...p.lines.map((l, i) => ({ text: `${i + 1}. ${l.invoice_number}  ${l.description}`, right: amount(l.share) })),
+      { text: "Paid", bold: true, size: 12, right: amount(p.amount), gap: 6, rule: true },
+      { text: `Paid by ${p.paid_by.full_name ?? "staff"}`, gap: 34 },
+      { text: `Received by ${p.doctor.full_name}`, gap: 28 },
+    );
+    return pdfResponse(pdfDocument(`Payout ${p.number}`, lines), `${p.number}.pdf`);
+  }),
 
   route(
     "get",

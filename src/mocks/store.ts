@@ -13,6 +13,7 @@ import type {
   WardNote,
   Deposit,
   DepositRefund,
+  DoctorPayout,
   Admission,
   Bed,
   BedStay,
@@ -171,6 +172,9 @@ export interface ServiceRow extends Omit<Service, "doctor" | "department"> {
 /** Revenue by category needs each line's category; "medicines" for pharmacy lines. */
 export interface InvoiceLineRow extends InvoiceLine {
   category: ServiceCategory | "medicines";
+  /** The doctor whose own service it bills, and their share in money, fixed at issue. */
+  doctor_id: Uuid | null;
+  doctor_share: Money | null;
 }
 
 /** Calculated from payments, refunds, returns, credit notes and claims (src/mocks/domain.ts). */
@@ -470,6 +474,12 @@ export interface ImagingOrderRow
   items: ImagingItemRow[];
 }
 
+/** What a doctor was paid: every share earned until then (guide 3.9). */
+export interface DoctorPayoutRow extends Omit<DoctorPayout, "doctor" | "lines"> {
+  doctor_id: Uuid;
+  lines: { invoice_item_id: Uuid; share: Money }[];
+}
+
 export type WardRow = Omit<Ward, "beds">;
 
 export interface BedRow extends Omit<Bed, "daily_charge"> {
@@ -571,6 +581,7 @@ export interface Store {
   beds: BedRow[];
   admissions: AdmissionRow[];
   cashShifts: CashShiftRow[];
+  doctorPayouts: DoctorPayoutRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
   movements: MovementRow[];
@@ -599,6 +610,7 @@ export interface Store {
     admission: number;
     deposit: number;
     depositRefund: number;
+    payout: number;
   };
 }
 
@@ -652,12 +664,13 @@ export function emptyStore(): Store {
     beds: [],
     admissions: [],
     cashShifts: [],
+    doctorPayouts: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0, deposit: 0, depositRefund: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0, deposit: 0, depositRefund: 0, payout: 0 },
   };
 }
 

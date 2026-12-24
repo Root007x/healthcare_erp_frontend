@@ -152,6 +152,8 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `DEP-${n}`;
     case "depositRefund":
       return `DR-${n}`;
+    case "payout":
+      return `PAYOUT-${n}`;
   }
 }
 
@@ -394,6 +396,15 @@ export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   return { ...base, balance, status };
 }
 
+/** The doctor's part of a line in cents, fixed when the invoice is issued: the service's percent, lowered in proportion to the discount. */
+function doctorShareOf(l: NewLine, subtotal: number, discount: number) {
+  const s = byId(db.services, l.service_id);
+  if (!s?.doctor_id || !s.doctor_share_percent || cents(s.doctor_share_percent) === 0) return { doctor_id: null, doctor_share: null };
+  const amount = BigInt(cents(l.unit_price) * l.quantity);
+  const share = subtotal > 0 ? (amount * BigInt(cents(s.doctor_share_percent)) * BigInt(subtotal - discount)) / (10_000n * BigInt(subtotal)) : 0n;
+  return { doctor_id: s.doctor_id, doctor_share: money(Number(share)) };
+}
+
 export interface NewLine {
   service_id: Uuid | null;
   medicine_id: Uuid | null;
@@ -414,6 +425,8 @@ export function createInvoice(input: {
   dispensation_id?: Uuid | null;
   admission_id?: Uuid | null;
 }): InvoiceRow {
+  const subtotal = input.lines.reduce((s, l) => s + cents(l.unit_price) * l.quantity, 0);
+  const discount = input.discount_cents ?? 0;
   const items: InvoiceLineRow[] = input.lines.map((l, position) => ({
     id: uuid(),
     position,
@@ -424,9 +437,8 @@ export function createInvoice(input: {
     unit_price: l.unit_price,
     amount: money(cents(l.unit_price) * l.quantity),
     category: l.category,
+    ...doctorShareOf(l, subtotal, discount),
   }));
-  const subtotal = items.reduce((s, l) => s + cents(l.amount), 0);
-  const discount = input.discount_cents ?? 0;
   const inv: InvoiceRow = {
     id: uuid(),
     number: nextNumber("invoice"),
@@ -517,6 +529,50 @@ export function creditedOnLine(lineId: Uuid): number {
     .reduce((s, n) => s + cents(n.amount), 0);
 }
 
+/* ------------------------------------------------- doctors' fee shares */
+
+/**
+ * What a line's doctor is owed of it now, in cents (backend `doctor_payout.py`): the
+ * share fixed at issue, lowered by credit notes on the line and, in proportion, by what
+ * was taken off the bill as a whole.
+ */
+export function payableShare(inv: InvoiceRow, line: InvoiceLineRow): number {
+  if (!line.doctor_share) return 0;
+  const notes = db.creditNotes.filter((n) => n.invoice_id === inv.id && !n.cancellation);
+  const onLines = notes.filter((n) => n.invoice_item_id).reduce((s, n) => s + cents(n.amount), 0);
+  const total = cents(inv.total);
+  const full = BigInt(cents(line.amount)) * BigInt(total);
+  const left = full - BigInt(creditedOnLine(line.id)) * BigInt(cents(inv.subtotal));
+  const linesLeft = total - onLines;
+  const collected = total - creditedOn(inv.id);
+  if (full <= 0n || left <= 0n || linesLeft <= 0 || collected <= 0) return 0;
+  return Number((BigInt(cents(line.doctor_share)) * left * BigInt(collected)) / (full * BigInt(linesLeft)));
+}
+
+export const sharePaidOut = (lineId: Uuid) => db.doctorPayouts.some((p) => p.lines.some((l) => l.invoice_item_id === lineId));
+
+/** A doctor's shares not paid out yet: earned (the invoice owes nothing) and still waiting. */
+export function doctorShares(doctorId: Uuid) {
+  const earned: { inv: InvoiceRow; line: InvoiceLineRow; share: number }[] = [];
+  let awaiting = 0;
+  const paidOut = new Set(db.doctorPayouts.flatMap((p) => p.lines.map((l) => l.invoice_item_id)));
+  for (const inv of db.invoices) {
+    if (inv.void) continue;
+    const mine = inv.items.filter((l) => l.doctor_id === doctorId && !paidOut.has(l.id));
+    if (!mine.length) continue;
+    const f = invoiceFigures(inv);
+    const settled = f.balance <= 0 && f.payer_due <= 0;
+    for (const line of mine) {
+      const share = payableShare(inv, line);
+      if (share <= 0) continue;
+      if (settled) earned.push({ inv, line, share });
+      else awaiting += share;
+    }
+  }
+  earned.sort((a, b) => a.inv.issued_at.localeCompare(b.inv.issued_at) || a.inv.number.localeCompare(b.inv.number) || a.line.position - b.line.position);
+  return { earned, total: earned.reduce((s, e) => s + e.share, 0), awaiting };
+}
+
 /* ----------------------------------------------------------- cash shifts */
 
 export const NO_SHIFT_FOR_CASH = "Open a cash shift before taking or giving back cash";
@@ -533,6 +589,7 @@ export function shiftTotals(shiftId: Uuid) {
   const cashOut =
     sum(db.refunds.filter((r) => r.cash_shift_id === shiftId), (r) => r.amount) +
     sum(db.admissions.flatMap((a) => a.deposit_refunds).filter((d) => d.cash_shift_id === shiftId), (d) => d.amount) +
+    sum(db.doctorPayouts.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount) +
     sum(db.supplierPayments.filter((p) => p.cash_shift_id === shiftId), (p) => p.amount);
   return { cashIn, cashOut };
 }
