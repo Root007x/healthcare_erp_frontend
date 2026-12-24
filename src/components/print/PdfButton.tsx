@@ -16,6 +16,7 @@ export function PdfButton({
   children,
   variant,
   disabledReason,
+  query,
 }: {
   /** API path, e.g. `/invoices/{id}/pdf`. */
   path: string;
@@ -24,6 +25,8 @@ export function PdfButton({
   children: ReactNode;
   variant?: "primary" | "secondary";
   disabledReason?: string | null;
+  /** E.g. a statement's period. */
+  query?: Record<string, string | undefined>;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -35,7 +38,7 @@ export function PdfButton({
       onClick={async () => {
         setBusy(true);
         try {
-          await openPdf(path, filename);
+          await openPdf(path, filename, query);
         } catch (e) {
           apiErrorToast(e, "The printout couldn't be opened.");
         } finally {

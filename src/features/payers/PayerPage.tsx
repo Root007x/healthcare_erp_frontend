@@ -7,7 +7,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import { Button, ErrorNotice, KeyValues, LoadingBlock, PageHeader, Section, StatusMark } from "@/components/ui";
 import { payerKindLabel } from "@/lib/labels";
-import { OpenClaimsSection, PayerPaymentsSection, RecordPaymentDialog } from "./payerPayments";
+import { OpenClaimsSection, PayerPaymentsSection, RecordPaymentDialog, StatementSection } from "./payerPayments";
 import { PayerDialog } from "./PayersPage";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -74,6 +74,7 @@ function PayerDetail() {
           />
         </Section>
         <OpenClaimsSection payer={payer} />
+        {can("claims:settle") && <StatementSection payer={payer} />}
         <PayerPaymentsSection payer={payer} />
       </Stack>
       {paying && <RecordPaymentDialog payer={payer} onClose={() => setPaying(false)} />}

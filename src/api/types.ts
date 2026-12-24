@@ -2368,6 +2368,32 @@ export interface PayablesReport {
   totals: PayablesFigures & { suppliers: number; open_invoices: number };
 }
 
+export interface PayerDuesFigures {
+  outstanding: Money;
+  /** By the claims' age: 0 to 30 days, then older. */
+  current: Money;
+  days_31_60: Money;
+  days_61_90: Money;
+  over_90: Money;
+}
+
+export interface PayerDuesRow extends PayerDuesFigures {
+  payer_id: Uuid;
+  name: string;
+  kind: PayerKind;
+  oldest_claim_date: Day;
+  open_claims: number;
+}
+
+/** `GET /reports/payer-dues`: every insurer or company owing money, largest first. Not paged. */
+export interface PayerDuesReport {
+  as_of: Day;
+  timezone: string;
+  currency: string;
+  rows: PayerDuesRow[];
+  totals: PayerDuesFigures & { payers: number; open_claims: number };
+}
+
 /* ---------- Reports, dashboard, audit ---------- */
 
 export interface Dashboard {

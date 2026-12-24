@@ -9,6 +9,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import {
   Button,
   Checkbox,
+  DateInput,
   DateTimeText,
   Dialog,
   ErrorNotice,
@@ -33,9 +34,11 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { PdfButton } from "@/components/print/PdfButton";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, fromCents, toCents } from "@/lib/money";
 import { positiveAmount, type FormPaymentMethod } from "@/lib/moneyFields";
+import { isValidDay } from "@/lib/time";
 import { CheckFirst, isOwnClaim, PAYER_METHODS, ReversalNote, useRefreshMoney, wasLost } from "./claimBits";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -118,6 +121,35 @@ function Muted({ children }: { children: string }) {
     <Box component="p" sx={{ m: 0, typography: "body2", color: "text.secondary" }}>
       {children}
     </Box>
+  );
+}
+
+/** The bill to send the payer: its open claims made in a period, or all of them (guide 3.14). */
+export function StatementSection({ payer }: { payer: Payer }) {
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const wrong = isValidDay(from) && isValidDay(to) && from > to ? "The start day is after the end day." : undefined;
+  return (
+    <Section title="Statement to send" description="A PDF of its open claims, naming each patient, for the payer to pay from. Leave the days empty for all of them.">
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 1.5 }}>
+        <Field label="Claims made from" htmlFor="st-from">
+          <DateInput {...fieldAria("st-from")} value={from} min="1900-01-01" max="2999-12-31" onChange={(e) => setFrom(e.target.value)} sx={{ width: "176px" }} />
+        </Field>
+        <Field label="To" htmlFor="st-to" error={wrong}>
+          <DateInput {...fieldAria("st-to", wrong)} value={to} min={from || "1900-01-01"} max="2999-12-31" onChange={(e) => setTo(e.target.value)} sx={{ width: "176px" }} />
+        </Field>
+        <Box sx={{ pb: 2.5 }}>
+          <PdfButton
+            path={`/payers/${payer.id}/statement/pdf`}
+            filename="statement-of-claims.pdf"
+            query={{ claimed_from: isValidDay(from) ? from : undefined, claimed_to: isValidDay(to) ? to : undefined }}
+            disabledReason={wrong ?? null}
+          >
+            Print statement
+          </PdfButton>
+        </Box>
+      </Box>
+    </Section>
   );
 }
 

@@ -7,12 +7,17 @@ import { config } from "@/config";
 import type { Invoice } from "@/api/types";
 import { creditKindLabel, paymentMethodLabel } from "@/lib/labels";
 import { byId, CURRENCY, invoiceFigures, mustFind } from "../domain";
+import { badRequest } from "../lib/errors";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { pdfDocument, pdfResponse, type PdfLine } from "../lib/pdf";
+import { dayOf, today } from "../lib/time";
+import { queryDay } from "../lib/validate";
 import { db } from "../store";
-import { certificateView, invoiceView, paymentView, payoutView, purchaseOrderView, referralLetterView } from "../views";
+import { certificateView, claimView, invoiceView, paymentView, payoutView, purchaseOrderView, referralLetterView } from "../views";
 import { readablePayout } from "./doctor-payouts";
+import { auditCtx } from "./guards";
+import { getPayer } from "./payers";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -157,6 +162,49 @@ export const printoutHandlers = [
     );
     return pdfResponse(pdfDocument(`Payout ${p.number}`, lines), `${p.number}.pdf`);
   }),
+
+  route(
+    "get",
+    "/payers/:payerId/statement/pdf",
+    (ctx: Ctx) => {
+      const payer = getPayer(ctx.params.payerId);
+      const from = queryDay(ctx.query, "claimed_from");
+      const to = queryDay(ctx.query, "claimed_to");
+      const claims = db.claims
+        .filter((c) => c.payer_id === payer.id)
+        .filter((c) => (!from || dayOf(c.claimed_at) >= from) && (!to || dayOf(c.claimed_at) <= to))
+        .map(claimView)
+        .filter((c) => cents(c.outstanding) > 0)
+        .sort((a, b) => a.claimed_at.localeCompare(b.claimed_at));
+      if (claims.length > 500) throw badRequest("A statement holds at most 500 claims; choose a shorter period");
+      // Audited per patient: it names them to someone outside the hospital.
+      for (const patientId of new Set(claims.map((c) => c.patient.id))) {
+        auditCtx(ctx, { action: "payer.statement_printed", resource_type: "payer", resource_id: payer.id, patient_id: patientId });
+      }
+      const period = from || to ? [from && `from ${day(from)}`, to && `to ${day(to)}`].filter(Boolean).join(" ") : "all open";
+      const lines: PdfLine[] = [
+        { text: config.hospitalName, size: 16, bold: true },
+        { text: "Statement of claims", size: 12, right: day(today()), gap: 6, rule: true },
+        { text: `To: ${payer.name}`, bold: true, gap: 8 },
+        ...[payer.contact_person, payer.address].filter((x): x is string => !!x).map((text) => ({ text, size: 9 })),
+        { text: `Claims made: ${period}`, gap: 6 },
+        { text: "Claim, patient and invoice", bold: true, right: "Outstanding", gap: 10, rule: true },
+        ...claims.flatMap((c): PdfLine[] => [
+          { text: `${c.number}  ${when(c.claimed_at)}  ${c.patient.full_name} (${c.patient.patient_number})`, right: amount(c.outstanding), gap: 4 },
+          {
+            text: `Member ${c.member_number}${c.approval_reference ? `, approval ${c.approval_reference}` : ""}, invoice ${c.invoice.number}, claimed ${amount(c.amount)}`,
+            size: 8,
+          },
+        ]),
+        ...(claims.length ? [] : [{ text: "Nothing outstanding." }]),
+        { text: "Total outstanding", bold: true, size: 12, right: amount(money(claims.reduce((s, c) => s + cents(c.outstanding), 0))), gap: 8, rule: true },
+        { text: "Outstanding: what is claimed, less payments received and amounts withdrawn.", size: 8, gap: 14 },
+        { text: "Please quote the claim numbers with your payment.", size: 8 },
+      ];
+      return pdfResponse(pdfDocument(`Statement ${payer.name}`, lines), "statement.pdf");
+    },
+    { perms: ["claims:settle"] },
+  ),
 
   route(
     "get",

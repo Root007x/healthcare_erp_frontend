@@ -4,7 +4,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { api } from "./client";
 import { fetchAllPages } from "./paging";
-import type { Claim, Page, Payer, PayerPayment, PayerPaymentSummary, Policy } from "./types";
+import type { Claim, Page, Payer, PayerDuesReport, PayerPayment, PayerPaymentSummary, Policy } from "./types";
 
 /**
  * Insurers, companies and patients' policies (guide 3.9): one cache for the register, the
@@ -145,5 +145,13 @@ export function usePayerPayment(id: string) {
   return useQuery({
     queryKey: payerKeys.payment(id),
     queryFn: ({ signal }) => api.get<PayerPayment>(`/payer-payments/${id}`, undefined, signal),
+  });
+}
+
+/** What insurers and companies owe as of today, largest first (guide 3.11). */
+export function usePayerDues() {
+  return useQuery({
+    queryKey: ["reports", "payer-dues"],
+    queryFn: ({ signal }) => api.get<PayerDuesReport>("/reports/payer-dues", undefined, signal),
   });
 }

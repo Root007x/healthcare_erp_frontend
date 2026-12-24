@@ -7,6 +7,7 @@ import BedRounded from "@mui/icons-material/BedRounded";
 import OutboxRounded from "@mui/icons-material/OutboxRounded";
 import PersonalInjuryRounded from "@mui/icons-material/PersonalInjuryRounded";
 import AssignmentTurnedInRounded from "@mui/icons-material/AssignmentTurnedInRounded";
+import HourglassBottomRounded from "@mui/icons-material/HourglassBottomRounded";
 import HandshakeRounded from "@mui/icons-material/HandshakeRounded";
 import HotelRounded from "@mui/icons-material/HotelRounded";
 import BadgeRounded from "@mui/icons-material/BadgeRounded";
@@ -108,6 +109,7 @@ export const NAV: NavGroup[] = [
       { href: "/billing/payables", label: "Payables", icon: PaymentsRounded, any: ["purchasing:bill", "purchasing:pay", "reports:financial"] },
       { href: "/billing/payers", label: "Insurers and companies", icon: HandshakeRounded, all: ["payers:read"] },
       { href: "/billing/claims", label: "Claims", icon: AssignmentTurnedInRounded, all: ["payers:read"] },
+      { href: "/billing/payer-dues", label: "Dues from insurers", icon: HourglassBottomRounded, any: ["claims:settle", "reports:financial"] },
       { href: "/billing/payouts", label: "Doctor payouts", icon: SavingsRounded, all: ["payouts:read"] },
       { href: "/billing/shifts", label: "Cash shifts", icon: AccountBalanceWalletRounded, all: ["cash_shifts:manage"] },
       { href: "/services", label: "Price list", icon: SellRounded, all: ["services:read"] },

@@ -2,6 +2,7 @@
 import { HttpResponse } from "msw";
 import type {
   PayablesReport,
+  PayerDuesReport,
   AppointmentStatus,
   AppointmentsReport,
   Dashboard,
@@ -16,7 +17,7 @@ import type {
   RevenueDay,
   RevenueReport,
 } from "@/api/types";
-import { byId, CURRENCY, payablesRows, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
+import { byId, CURRENCY, payablesRows, payerDuesRows, EXPIRY_WARNING_DAYS, invoiceFigures, isExpired, reportPeriod, stockOf } from "../domain";
 import { route, type Ctx } from "../lib/http";
 import { cents, money } from "../lib/money";
 import { addDays, dayOf, daysBetween, HOSPITAL_TZ, today } from "../lib/time";
@@ -102,18 +103,21 @@ const REVENUE_AMOUNTS = [
   "credited",
 ] as const;
 
-/**
- * Revenue figures the mock doesn't record yet (payers, write-offs): zero, so the shapes
- * match the backend's.
- */
-const NOT_YET_RECORDED = {
-  payer_payments: 0,
-  from_payers: "0.00",
-  payer_refunds: 0,
-  refunded_to_payers: "0.00",
-  write_offs: 0,
-  written_off: "0.00",
-};
+/** Insurers' and companies' money on one day; reversed payments, refunds and write-offs don't count. */
+function payerFigures(day: string) {
+  const sum = (rows: { amount: Money }[]) => money(rows.reduce((s, r) => s + cents(r.amount), 0));
+  const received = db.payerPayments.filter((p) => !p.reversal && dayOf(p.received_at) === day);
+  const refunded = db.claims.flatMap((c) => c.refunds).filter((r) => !r.reversal && dayOf(r.refunded_at) === day);
+  const writtenOff = db.claims.flatMap((c) => c.adjustments).filter((a) => a.kind === "written_off" && !a.reversal && dayOf(a.recorded_at) === day);
+  return {
+    payer_payments: received.length,
+    from_payers: sum(received),
+    payer_refunds: refunded.length,
+    refunded_to_payers: sum(refunded),
+    write_offs: writtenOff.length,
+    written_off: sum(writtenOff),
+  };
+}
 const APPOINTMENT_COUNTS = ["total", "walk_ins", "completed", "cancelled", "no_show", "open"] as const;
 
 export const reportHandlers = [
@@ -153,7 +157,7 @@ export const reportHandlers = [
           refunds: ref.length,
           refunded: money(refunded),
           net_collected: money(collected - refunded),
-          ...NOT_YET_RECORDED,
+          ...payerFigures(day),
           returns: rt.length,
           returned: money(rt.reduce((s, r) => s + cents(r.amount), 0)),
           credit_notes: cn.length,
@@ -306,6 +310,27 @@ export const reportHandlers = [
       totals: {
         ...sumFigures(rows, ["open_invoices"], ["balance", "not_due", "overdue_1_30", "overdue_31_60", "overdue_61_90", "overdue_over_90"]),
         suppliers: rows.length,
+      },
+    };
+    return report;
+  }),
+
+  route("get", "/reports/payer-dues", (ctx: Ctx) => {
+    ctx.requireAny("claims:settle", "reports:financial");
+    const asOf = today();
+    const rows = payerDuesRows(asOf);
+    const columns = [
+      "payer_id", "name", "kind", "oldest_claim_date", "open_claims", "outstanding", "current", "days_31_60", "days_61_90", "over_90",
+    ] as const;
+    if (wantsCsv(ctx)) return csvResponse("payer_dues", asOf, asOf, rows, columns, ["name"], `payer_dues_${asOf}.csv`);
+    const report: PayerDuesReport = {
+      as_of: asOf,
+      timezone: HOSPITAL_TZ,
+      currency: CURRENCY,
+      rows,
+      totals: {
+        ...sumFigures(rows, ["open_claims"], ["outstanding", "current", "days_31_60", "days_61_90", "over_90"]),
+        payers: rows.length,
       },
     };
     return report;
@@ -472,7 +497,7 @@ export const reportHandlers = [
           refunds: refunds.length,
           refunded: money(refunded),
           net_collected: money(collected - refunded),
-          ...NOT_YET_RECORDED,
+          ...payerFigures(t),
           returns: returns.length,
           returned: money(returns.reduce((s, r) => s + cents(r.amount), 0)),
           credit_notes: credits.length,
