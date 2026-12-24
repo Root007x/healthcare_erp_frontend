@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { InvoiceStatus, Money } from "@/api/types";
+import type { InvoiceStatus, OpenInvoice } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   Button,
@@ -24,9 +24,17 @@ import { usePatientBalance } from "./api";
 import { TakePaymentDialog } from "./TakePaymentDialog";
 import Box from "@mui/material/Box";
 
-function openStatus(total: Money, balance: Money): InvoiceStatus {
-  return toCents(balance) < toCents(total) ? "partially_paid" : "unpaid";
+/** Partly paid only when money came in: returns, credit notes and insurers also lower the balance (guide 7.5). */
+function openStatus(inv: OpenInvoice): InvoiceStatus {
+  const billed = toCents(inv.total) - toCents(inv.returned) - toCents(inv.credited) - toCents(inv.covered);
+  return toCents(inv.balance) < billed ? "partially_paid" : "unpaid";
 }
+
+const LESS = [
+  ["returned", "returned"],
+  ["credited", "credited"],
+  ["covered", "billed to insurer"],
+] as const;
 
 /** What the patient owes, with each open invoice ready to be paid (guide 3.9). */
 export function BalanceSummary({ patientId }: { patientId: string }) {
@@ -100,12 +108,17 @@ export function BalanceSummary({ patientId }: { patientId: string }) {
                   </TD>
                   <TD align="right">
                     <MoneyText amount={inv.total} currency={data.currency} />
+                    {LESS.filter(([k]) => toCents(inv[k]) > 0n).map(([k, label]) => (
+                      <Box key={k} component="span" sx={{ display: "block", typography: "caption", color: "text.secondary" }}>
+                        less <MoneyText amount={inv[k]} currency={data.currency} /> {label}
+                      </Box>
+                    ))}
                   </TD>
                   <TD align="right">
                     <MoneyText amount={inv.balance} currency={data.currency} strong />
                   </TD>
                   <TD>
-                    <InvoiceStatusMark status={openStatus(inv.total, inv.balance)} />
+                    <InvoiceStatusMark status={openStatus(inv)} />
                   </TD>
                   {can("billing:collect") && (
                     <TD align="right" sx={{ py: 0.75 }}>

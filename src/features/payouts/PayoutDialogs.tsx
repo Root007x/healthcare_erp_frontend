@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "@/api/client";
 import { useHandlesCash } from "@/api/cashShifts";
+import { toCents } from "@/lib/money";
 import type { DoctorEarnings, DoctorPayout } from "@/api/types";
 import { PdfButton } from "@/components/print/PdfButton";
 import {
@@ -137,7 +138,12 @@ export function PayDoctorDialog({ earnings: e, onClose }: { earnings: DoctorEarn
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={pay} loading={busy}>
+          <Button
+            variant="primary"
+            onClick={pay}
+            loading={busy}
+            disabledReason={toCents(e.total) > 0n ? null : "Nothing is owed to this doctor now."}
+          >
             Record payout
           </Button>
         </>

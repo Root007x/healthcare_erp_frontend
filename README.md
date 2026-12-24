@@ -108,7 +108,7 @@ land on `/accept-invite` and `/reset-password`.
 | 3.11 Dues by age of debt, with CSV | `src/features/billing/DuesPage.tsx` |
 | 3.14 Every printout in the guide's table is the API's PDF, fetched with the token and opened in a new tab (downloaded if the tab is blocked); receipts also keep an 80 mm slip for thermal printers | `openPdf` in `src/api/client.ts`, `src/components/print/PdfButton.tsx` |
 | 4.2–4.3 Token storage, single-flight refresh across tabs (Web Locks), re-read under lock, store new token first, 401 on refresh signs out | `src/api/session.ts`, `src/api/client.ts` |
-| 4.6 401 refresh-once, 403 refetches `/users/me` on `Missing permission` | `src/api/client.ts`, `src/lib/queryClient.ts` |
+| 4.6 401 refresh-once, 403 refetches `/users/me` on `Missing permission` | `src/api/client.ts`, `src/auth/AuthProvider.tsx` |
 | 4.8 Token read from `location.hash`, then removed from the address bar | `src/features/auth/SetPasswordPage.tsx` |
 | 4.9 429 with `Retry-After` countdown | `useCooldown` in `src/lib/hooks.ts`, used by the auth pages and My account |
 | 5 Permission-built menus, routes and controls; never role names | `src/components/shell/nav.ts`, `Guard.tsx`, `useAuth().can` |

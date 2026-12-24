@@ -7,9 +7,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, isApiError } from "@/api/client";
 import { useDepartments, useSpecializations } from "@/api/lookups";
-import type { Staff, StaffType } from "@/api/types";
+import type { Page, Staff, StaffType } from "@/api/types";
+import { LostCreateNotice } from "@/components/LostCreateNotice";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
@@ -94,6 +95,8 @@ function NewStaff() {
   const departments = useDepartments();
   const specializations = useSpecializations();
   const [topError, setTopError] = useState<unknown>(null);
+  /** The name sent when no answer came: check the register before adding again. */
+  const [lost, setLost] = useState<string | null>(null);
 
   const {
     register,
@@ -143,7 +146,10 @@ function NewStaff() {
       toast.success(`Added ${created.full_name} as ${created.employee_number}`);
       router.push(`/admin/staff/${created.id}`);
     } catch (err) {
-      setTopError(serverFormError(err, setError, FIELDS));
+      if (isApiError(err) && err.networkError) {
+        invalidateStaff(qc);
+        setLost(v.full_name);
+      } else setTopError(serverFormError(err, setError, FIELDS));
     }
   };
 
@@ -164,6 +170,17 @@ function NewStaff() {
         sx={{ maxWidth: "768px", "& > :not(:last-child)": { mb: 2.5 } }}
       >
         <FormError error={topError} />
+        {lost && (
+          <LostCreateNotice
+            title="We couldn't confirm the staff member was added"
+            name={lost}
+            search={async (search, signal) => {
+              const page = await api.get<Page<Staff>>("/staff", { search, limit: 10, include_inactive: true }, signal);
+              return page.items.map((s) => ({ id: s.id, href: `/admin/staff/${s.id}`, label: `${s.full_name}, ${s.employee_number}` }));
+            }}
+            onNotThere={() => setLost(null)}
+          />
+        )}
 
         <Section title="Person">
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
@@ -346,7 +363,7 @@ function NewStaff() {
           <Button variant="ghost" onClick={() => router.push("/admin/staff")} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting}>
+          <Button type="submit" variant="primary" loading={isSubmitting} disabledReason={lost ? "Check the staff register first." : null}>
             Add staff member
           </Button>
         </FormActions>

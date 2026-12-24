@@ -69,7 +69,6 @@ export const billingKeys = {
   servicesAll: ["services"] as const,
   serviceList: (f: ServiceFilters) => ["services", "list", f] as const,
   patientSearch: (search: string) => ["patients", "billing-search", search] as const,
-  patientAppointments: (patientId: string) => ["appointments", "billing-picker", patientId] as const,
   appointment: (id: string) => ["appointments", "billing-check", id] as const,
 };
 
@@ -215,25 +214,6 @@ export function useBillingPatient(id: string | undefined) {
   });
 }
 
-/** Recent visits to attach an invoice to. Must be this patient's (guide 3.9). */
-export function usePatientAppointments(patientId: string | undefined) {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: billingKeys.patientAppointments(patientId ?? ""),
-    queryFn: async ({ signal }) => {
-      const page = await api.get<Page<Appointment>>(
-        "/appointments",
-        { patient_id: patientId, limit: 30, offset: 0 },
-        signal,
-      );
-      return [...page.items].sort((a, b) =>
-        (b.start_at ?? b.queue_date).localeCompare(a.start_at ?? a.queue_date),
-      );
-    },
-    enabled: !!patientId && can("appointments:read"),
-  });
-}
-
 export function useAppointmentCheck(id: string | undefined) {
   const { can } = useAuth();
   return useQuery({
@@ -247,8 +227,8 @@ export function useAppointmentCheck(id: string | undefined) {
 /* ---------------------------------------------------------------- helpers */
 
 /**
- * Invoices that bill dispensed medicines can't be voided; they're corrected with a
- * refund (guide 3.9).
+ * Invoices that bill dispensed medicines can't be voided; they're lowered with a credit
+ * note (guide 3.9). A refund alone leaves the patient owing the amount again.
  */
 export function isPharmacyInvoice(inv: { items?: Pick<InvoiceLine, "medicine_id">[] }) {
   return (inv.items ?? []).some((l) => l.medicine_id !== null);

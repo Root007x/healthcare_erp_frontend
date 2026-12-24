@@ -11,7 +11,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { bedName } from "@/components/inpatient";
 import { Button, ConfirmDialog, Dialog, Field, FormError, Notice, PatientIdentity, Select, TextLink, fieldAria } from "@/components/ui";
 import { dischargeOutcomeLabel, options } from "@/lib/labels";
-import { invalidateStayMoney } from "./api";
+import { hasSignedSummary, invalidateStayMoney, useDischargeSummary } from "./api";
 import { BedPicker } from "./BedPicker";
 import Box from "@mui/material/Box";
 
@@ -88,7 +88,9 @@ export function MoveDialog({ admission, onClose, onLost }: Props) {
  */
 export function DischargeDialog({ admission, onClose, onLost }: Props) {
   const qc = useQueryClient();
-  const { canAll } = useAuth();
+  const { can, canAll } = useAuth();
+  const summary = useDischargeSummary(admission.id, can("inpatient_care:read"));
+  const unsigned = summary.data !== undefined && !hasSignedSummary(summary.data);
   const knowsDeaths = canAll("patients:read", "vital_records:read");
   const overview = usePatientOverview(admission.patient.id, knowsDeaths);
   const death = overview.data?.death ?? null;
@@ -155,6 +157,11 @@ export function DischargeDialog({ admission, onClose, onLost }: Props) {
             ))}
           </Select>
         </Field>
+        {unsigned && (
+          <Notice tone="caution" title="No signed discharge summary yet">
+            The patient can still be discharged. Remind the doctor to write and sign it: without one, there is nothing to print for the patient.
+          </Notice>
+        )}
         {outcome === "died" && !death && (
           <Notice tone="caution" title="The death is recorded first">
             A doctor certifies it on the patient&apos;s chart, under{" "}

@@ -112,6 +112,9 @@ function PrescriptionView() {
           <PdfButton path={`/prescriptions/${rx.id}/pdf`} filename={`prescription-${rx.patient.patient_number}.pdf`} variant="primary">
             Print prescription
           </PdfButton>
+          <PdfButton path={`/prescriptions/${rx.id}/pdf`} filename={`prescription-${rx.patient.patient_number}-a5.pdf`} query={{ paper: "a5" }}>
+            Print on A5
+          </PdfButton>
         </Box>
       </Box>
 

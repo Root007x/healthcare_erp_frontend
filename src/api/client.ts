@@ -91,7 +91,23 @@ export function onTwoFactorRequired(listener: () => void) {
 export const isTwoFactorRequired = (e: unknown) =>
   isApiError(e) && e.status === 403 && e.detail.startsWith(TWO_FACTOR_REQUIRED);
 
+/* ------------------------------------------------- missing-permission hook */
+
+/** Guide 4.6: roles may have changed, so any read or write refused this way refetches the user. */
+const missingPermissionListeners = new Set<() => void>();
+export function onMissingPermission(listener: () => void) {
+  missingPermissionListeners.add(listener);
+  return () => missingPermissionListeners.delete(listener);
+}
+const isMissingPermission = (e: ApiError) => e.status === 403 && e.detail.startsWith("Missing permission");
+
 /* ------------------------------------------------------------- refreshing */
+
+/**
+ * Signing in, refreshing, signing out and the public forms never refresh (guide 4.3). These
+ * /auth paths belong to a signed-in user and take the access token like any other call.
+ */
+const SIGNED_IN_AUTH_PATH = /^\/auth\/(logout-all|2fa)(\/|$)/;
 
 let inTabRefresh: Promise<Session> | null = null;
 
@@ -219,7 +235,7 @@ function fallbackDetail(status: number) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
-  const isAuthPath = path.startsWith("/auth/");
+  const isAuthPath = path.startsWith("/auth/") && !SIGNED_IN_AUTH_PATH.test(path);
   const anonymous = opts.anonymous ?? false;
   let session = anonymous ? null : loadSession();
   let refreshed = false;
@@ -281,6 +297,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
         continue;
       }
       if (isTwoFactorRequired(err)) twoFactorListeners.forEach((l) => l());
+      if (isMissingPermission(err)) missingPermissionListeners.forEach((l) => l());
       throw err;
     }
 

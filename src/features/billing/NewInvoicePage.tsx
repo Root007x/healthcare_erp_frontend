@@ -8,7 +8,8 @@ import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, isApiError } from "@/api/client";
-import type { Appointment, Invoice, Service, ServiceCategory } from "@/api/types";
+import type { Invoice, Service, ServiceCategory } from "@/api/types";
+import { usePatientVisits, visitLabel } from "@/api/visits";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -40,16 +41,14 @@ import {
 import { config } from "@/config";
 import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
 import { useDebounced, useSearchParamState } from "@/lib/hooks";
-import { appointmentStatusLabel, options, serviceCategoryLabel } from "@/lib/labels";
+import { options, serviceCategoryLabel } from "@/lib/labels";
 import { fromCents, normaliseAmount, toCents } from "@/lib/money";
 import { formatMoney, fromCents as centsToAmount } from "@/lib/money";
-import { formatDay, formatTime } from "@/lib/time";
 import {
   invalidateAfterMoney,
   useAppointmentCheck,
   useBillingPatient,
   useInvoices,
-  usePatientAppointments,
   usePatientBalance,
   useServices,
 } from "./api";
@@ -677,11 +676,6 @@ function Preview({
 
 /* ---------------------------------------------------------- appointment */
 
-function appointmentLabel(a: Appointment) {
-  const when = a.start_at ? `${formatDay(a.queue_date)} ${formatTime(a.start_at)}` : formatDay(a.queue_date);
-  return `${when} · ${a.doctor.full_name} · ${a.department.name} · ${appointmentStatusLabel[a.status]}`;
-}
-
 function AppointmentPicker({
   patientId,
   appointmentParam,
@@ -696,7 +690,7 @@ function AppointmentPicker({
   setAppointment: (id: string) => void;
 }) {
   const { can } = useAuth();
-  const list = usePatientAppointments(patientId);
+  const list = usePatientVisits(patientId);
   const check = useAppointmentCheck(appointmentParam || undefined);
   const preset = check.data;
   const presetOk = !!preset && preset.patient.id === patientId;
@@ -739,7 +733,7 @@ function AppointmentPicker({
             <option value="">Not linked to a visit</option>
             {merged.map((a) => (
               <option key={a.id} value={a.id}>
-                {appointmentLabel(a)}
+                {visitLabel(a)}
               </option>
             ))}
           </Select>

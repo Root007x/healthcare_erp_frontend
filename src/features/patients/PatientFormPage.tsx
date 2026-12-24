@@ -9,7 +9,8 @@ import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, isApiError } from "@/api/client";
-import type { Patient, PatientMatch } from "@/api/types";
+import type { Page, Patient, PatientMatch } from "@/api/types";
+import { LostCreateNotice } from "@/components/LostCreateNotice";
 import { Guard } from "@/components/shell/Guard";
 import {
   Button,
@@ -33,6 +34,7 @@ import {
 import { applyServerErrors, changedFields, NATIONAL_ID, PHONE_PATIENT, stripPhone } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { bloodGroups, sexLabel } from "@/lib/labels";
+import { formatDay, hospitalDayOf } from "@/lib/time";
 import { patientKeys, usePatient } from "./api";
 import Box from "@mui/material/Box";
 
@@ -165,6 +167,8 @@ function PatientForm({ patient }: { patient?: Patient }) {
   const [matches, setMatches] = useState<PatientMatch[] | null>(null);
   const [pending, setPending] = useState<FormOutput | null>(null);
   const [nationalIdClash, setNationalIdClash] = useState<string | null>(null);
+  /** The name sent when no answer came: check the patients before registering again. */
+  const [lost, setLost] = useState<string | null>(null);
 
   const {
     register,
@@ -181,7 +185,17 @@ function PatientForm({ patient }: { patient?: Patient }) {
 
   const create = async (values: FormOutput, confirmNew = false) => {
     const body = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== ""));
-    const created = await api.post<Patient>("/patients", { ...body, confirm_new: confirmNew || undefined });
+    let created: Patient;
+    try {
+      created = await api.post<Patient>("/patients", { ...body, confirm_new: confirmNew || undefined });
+    } catch (err) {
+      if (!isApiError(err) || !err.networkError) throw err;
+      void qc.invalidateQueries({ queryKey: patientKeys.all });
+      setMatches(null);
+      setPending(null);
+      setLost(values.full_name);
+      return;
+    }
     void qc.invalidateQueries({ queryKey: patientKeys.all });
     toast.success(`Registered ${created.full_name} as ${created.patient_number}`);
     router.push(`/patients/${created.id}`);
@@ -244,6 +258,21 @@ function PatientForm({ patient }: { patient?: Patient }) {
         sx={{ maxWidth: "768px", "& > :not(:last-child)": { mb: 2.5 } }}
       >
         <FormError message={topError} />
+        {lost && (
+          <LostCreateNotice
+            title="We couldn't confirm the patient was registered"
+            name={lost}
+            search={async (search, signal) => {
+              const page = await api.get<Page<Patient>>("/patients", { search, limit: 10 }, signal);
+              return page.items.map((p) => ({
+                id: p.id,
+                href: `/patients/${p.id}`,
+                label: `${p.full_name}, ${p.patient_number}, registered ${formatDay(hospitalDayOf(p.created_at))}`,
+              }));
+            }}
+            onNotThere={() => setLost(null)}
+          />
+        )}
         <FormError message={nationalIdClash}>{clashNumber && <OpenByNumber number={clashNumber} />}</FormError>
 
         <Section title="Identity">
@@ -398,7 +427,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
           <Button variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={isSubmitting} disabled={!!patient && !isDirty}>
+          <Button type="submit" variant="primary" loading={isSubmitting} disabled={!!patient && !isDirty} disabledReason={lost ? "Check the patients first." : null}>
             {patient ? "Save changes" : "Register patient"}
           </Button>
         </FormActions>

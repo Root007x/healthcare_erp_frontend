@@ -7,6 +7,7 @@ import {
   api,
   isApiError,
   isTwoFactorRequired,
+  onMissingPermission,
   login as apiLogin,
   loginWithCode,
   logout as apiLogout,
@@ -95,7 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const offTwoFactor = onTwoFactorRequired(() => {
       if (pathRef.current !== "/account") router.replace("/account?setup=two-factor");
     });
+    // Guide 4.6: roles may have changed, so the menus and buttons follow.
+    const offMissing = onMissingPermission(() => void qc.invalidateQueries({ queryKey: ME_KEY }));
     return () => {
+      offMissing();
       offSignedOut();
       offSession();
       offTwoFactor();

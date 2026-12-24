@@ -1,22 +1,12 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { isApiError, SignedOutError } from "@/api/client";
-import { ME_KEY } from "@/auth/keys";
 
 /**
  * Reads retry only on 503/network trouble with backoff; 4xx never retries.
  * Writes never retry here: the client handles the one safe 409 (guide 6.6, 9.3).
  */
 export function makeQueryClient() {
-  const onForbidden = (error: unknown) => {
-    // Roles may have changed: refetch /users/me so menus follow (guide 4.6).
-    if (isApiError(error) && error.status === 403 && error.detail.startsWith("Missing permission")) {
-      void client.invalidateQueries({ queryKey: ME_KEY });
-    }
-  };
-
-  const client: QueryClient = new QueryClient({
-    queryCache: new QueryCache({ onError: onForbidden }),
-    mutationCache: new MutationCache({ onError: onForbidden }),
+  return new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 15_000,
@@ -37,5 +27,4 @@ export function makeQueryClient() {
       mutations: { retry: false },
     },
   });
-  return client;
 }

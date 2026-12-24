@@ -16,6 +16,7 @@ import {
   LoadingBlock,
   Menu,
   MenuItem,
+  Notice,
   PageHeader,
   PatientIdentity,
   Person,
@@ -34,6 +35,7 @@ import {
 import { useSearchParamState } from "@/lib/hooks";
 import { dischargeOutcomeLabel } from "@/lib/labels";
 import { AccountTab } from "./AccountTab";
+import { hasSignedSummary, useDischargeSummary } from "./api";
 import { FluidsTab } from "./FluidsTab";
 import { MedicinesTab } from "./MedicinesTab";
 import { NotesTab } from "./NotesTab";
@@ -54,11 +56,14 @@ export function StayPage() {
 
 function Stay() {
   const { admissionId } = useParams<{ admissionId: string }>();
-  const { can } = useAuth();
+  const { can, doctorId } = useAuth();
   const { data: stay, error, refetch } = useAdmission(admissionId);
   const [dialog, setDialog] = useState<"move" | "discharge" | "cancel" | null>(null);
   const [lost, setLost] = useState<string | null>(null);
   const [tab, setTab] = useSearchParamState("tab", "stay");
+  // Read only for a doctor who could write it: every read is audited.
+  const writes = !!doctorId && can("consultations:write") && can("inpatient_care:read");
+  const summary = useDischargeSummary(admissionId, writes && stay?.status === "discharged");
 
   if (error && !stay) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!stay) return <LoadingBlock label="Opening the stay" />;
@@ -76,6 +81,7 @@ function Stay() {
   const current = tabs.some((t) => t.key === tab) ? tab : "stay";
   const manages = can("admissions:manage") && stay.status === "admitted";
   const close = () => setDialog(null);
+  const unsigned = writes && stay.status === "discharged" && summary.data !== undefined && !hasSignedSummary(summary.data);
   return (
     <>
       <PageHeader
@@ -123,6 +129,20 @@ function Stay() {
         href={can("patients:read") ? `/patients/${stay.patient.id}` : undefined}
         sx={{ mb: 2.5 }}
       />
+      {unsigned && current !== "summary" && (
+        <Notice
+          tone="caution"
+          title="Discharged without a signed discharge summary"
+          sx={{ mb: 2.5 }}
+          action={
+            <Button size="sm" onClick={() => setTab("summary")}>
+              {summary.data ? "Open the summary" : "Write the summary"}
+            </Button>
+          }
+        >
+          It prints for the patient once a doctor signs it.
+        </Notice>
+      )}
       <Tabs value={current} onValueChange={(v) => setTab(v)}>
         <TabList label="Hospital stay">
           {tabs.map((t) => (

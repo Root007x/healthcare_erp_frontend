@@ -2,7 +2,6 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import type { DoctorEarnings } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Guard } from "@/components/shell/Guard";
 import {
@@ -51,7 +50,7 @@ export function MyEarningsPage() {
 function Earnings({ doctorId, mine }: { doctorId: string; mine?: boolean }) {
   const { can, staff } = useAuth();
   const { data, error, refetch } = useEarnings(doctorId);
-  const [paying, setPaying] = useState<DoctorEarnings | null>(null);
+  const [paying, setPaying] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   // Nobody pays themselves, whatever their permissions, so the button isn't there.
   const canPay = can("payouts:manage") && staff?.id !== doctorId;
@@ -77,7 +76,7 @@ function Earnings({ doctorId, mine }: { doctorId: string; mine?: boolean }) {
           canPay && (
             <Button
               variant="primary"
-              onClick={() => setPaying(data)}
+              onClick={() => setPaying(true)}
               disabledReason={toCents(data.total) > 0n ? null : "Nothing is owed to this doctor yet."}
             >
               Pay out
@@ -134,7 +133,8 @@ function Earnings({ doctorId, mine }: { doctorId: string; mine?: boolean }) {
         </Section>
         <History doctorId={doctorId} onOpen={setOpened} />
       </Stack>
-      {paying && <PayDoctorDialog earnings={paying} onClose={() => setPaying(null)} />}
+      {/* The live figures: a refused payout reloads them, and the dialog must show what it would pay. */}
+      {paying && <PayDoctorDialog earnings={data} onClose={() => setPaying(false)} />}
       {opened && <PayoutDialog payoutId={opened} onClose={() => setOpened(null)} />}
     </>
   );

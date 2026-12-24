@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError, type ApiError } from "@/api/client";
 import type { Immunization, VaccinationSite } from "@/api/types";
+import { VisitField, useVisitChoice, type VisitChoice } from "@/components/VisitField";
 import { Button, Checkbox, DateInput, Dialog, Field, FormError, Input, Select, Textarea } from "@/components/ui";
 import { options, vaccinationSiteLabel } from "@/lib/labels";
 import { hospitalToday } from "@/lib/time";
@@ -56,6 +57,9 @@ export function RecordDoseDialog({
 
   const chosen = vaccines.data?.find((v) => v.id === form.vaccineId);
   const today = hospitalToday();
+  // Today's visit is assumed only for a dose given here today.
+  const todaysVisit = useVisitChoice(patientId, form.visit, open);
+  const visitId = !form.givenHere ? "" : (form.visit ?? (form.givenOn === today ? todaysVisit : ""));
   const dose = Number(form.dose);
   const problems: Record<string, string | undefined> = {
     vaccine_id: !form.vaccineId
@@ -96,6 +100,7 @@ export function RecordDoseDialog({
         given_here: form.givenHere,
         ...(form.batch.trim() ? { batch_number: form.batch.trim() } : {}),
         ...(form.site ? { site: form.site } : {}),
+        ...(visitId ? { appointment_id: visitId } : {}),
         ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
       });
       void invalidateVaccinations(qc, patientId);
@@ -181,6 +186,9 @@ export function RecordDoseDialog({
             ))}
           </Select>
         </Field>
+        {form.givenHere && (
+          <VisitField id="dose-visit" patientId={patientId} value={visitId} onChange={(id) => set("visit", id)} />
+        )}
         <Field label="Notes" htmlFor="dose-notes" optional error={shown("notes")}>
           <Textarea id="dose-notes" rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>
@@ -197,6 +205,7 @@ interface Form {
   batch: string;
   site: VaccinationSite | "";
   notes: string;
+  visit: VisitChoice;
 }
 
 function initial(preset: DosePreset | null): Form {
@@ -208,5 +217,6 @@ function initial(preset: DosePreset | null): Form {
     batch: "",
     site: "",
     notes: "",
+    visit: undefined,
   };
 }

@@ -63,13 +63,17 @@ export function useMedicationChart(admissionId: string) {
 }
 
 /** The discharge summary with every version, or null when nobody has written one (audited). */
-export function useDischargeSummary(admissionId: string) {
+export function useDischargeSummary(admissionId: string, enabled = true) {
   return useQuery({
     queryKey: stayKeys.summary(admissionId),
     queryFn: ({ signal }) => fetchDischargeSummary(admissionId, signal),
+    enabled,
     refetchOnWindowFocus: false,
   });
 }
+
+/** Discharge doesn't wait for a signed summary (guide 11.11), so the doctor is reminded. */
+export const hasSignedSummary = (s: DischargeSummary | null) => !!s?.versions.some((v) => v.signature);
 
 export async function fetchDischargeSummary(admissionId: string, signal?: AbortSignal): Promise<DischargeSummary | null> {
   try {
