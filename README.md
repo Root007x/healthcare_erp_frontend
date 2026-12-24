@@ -117,9 +117,10 @@ land on `/accept-invite` and `/reset-password`.
 | 6.8 Money as strings, integer-cent previews | `src/lib/money.ts` |
 | 6.9 Hospital time zone and hospital "today" everywhere | `src/lib/time.ts`, `useHospitalToday` |
 | 6.11 CSV download with the Authorization header | `downloadFile` in `src/api/client.ts` |
-| 9.1 Polling pauses in hidden tabs, backs off on 503 | TanStack Query defaults + `src/lib/queryClient.ts` |
+| 9.1 Polling pauses in hidden tabs, backs off on 503 | TanStack Query defaults + `src/lib/polling.ts` |
 | 9.1 Dashboard figures polled every minute; its report charts refresh only on Refresh | `src/features/dashboard/api.ts`, `src/api/reports.ts` |
 | 9.3 Payments, refunds, invoices, dispensing and stock writes never blind-retried | each feature's mutation handlers |
+| 9.3 After a lost answer, "reloaded" is only said once the reload succeeded | `src/lib/lostWrite.ts`, `src/components/ReloadCheck.tsx` |
 | Security: per-request nonce CSP, no third-party scripts, `no-referrer` | `src/proxy.ts`, `next.config.ts` |
 
 ## Types

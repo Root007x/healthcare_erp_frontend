@@ -26,6 +26,7 @@ import {
   TR,
   type Tone,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { doseStatusLabel, vaccinationSiteLabel } from "@/lib/labels";
 import { invalidateVaccinations, useImmunizationChart } from "./api";
 import { RecordDoseDialog, type DosePreset } from "./RecordDoseDialog";
@@ -92,7 +93,8 @@ export function VaccinationsTab({ patientId, patientName }: { patientId: string;
             </Button>
           }
         >
-          The dose may have been saved. Check the chart below before recording it again.
+          The dose may have been saved.{" "}
+          <ReloadCheck>Check the chart below before recording it again.</ReloadCheck>
         </Notice>
       )}
       {noBirthDate && (

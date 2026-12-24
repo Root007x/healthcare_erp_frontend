@@ -81,7 +81,9 @@ function OrderForm({ order }: { order?: PurchaseOrder }) {
   const router = useRouter();
   const qc = useQueryClient();
   const suppliers = useActiveSuppliers();
-  const lowStock = useLowStock();
+  const { can } = useAuth();
+  const seesStock = can("pharmacy:read");
+  const lowStock = useLowStock(seesStock);
   const [supplierId, setSupplierId] = useState(order?.supplier.id ?? "");
   const [note, setNote] = useState(order?.note ?? "");
   const [lines, setLines] = useState<Line[]>(
@@ -276,52 +278,54 @@ function OrderForm({ order }: { order?: PurchaseOrder }) {
           </Box>
         </Stack>
 
-        <Section title="Low stock" description="Usable units at or below the reorder level.">
-          {lowStock.error ? (
-            <ErrorNotice error={lowStock.error} onRetry={() => lowStock.refetch()} compact />
-          ) : !lowStock.data ? (
-            <LoadingBlock label="Loading low stock" />
-          ) : low.length === 0 ? (
-            <Box component="p" sx={{ m: 0, typography: "body2", color: "text.muted" }}>
-              {lowStock.data.length ? "Everything low is on this order." : "Nothing is low."}
-            </Box>
-          ) : (
-            <Table label="Low stock">
-              <THead>
-                <tr>
-                  <TH>Medicine</TH>
-                  <TH align="right">Usable</TH>
-                  <TH>
-                    <Box component="span" sx={{ position: "absolute", left: -9999 }}>
-                      Add
-                    </Box>
-                  </TH>
-                </tr>
-              </THead>
-              <TBody>
-                {low.map((s) => (
-                  <TR key={s.medicine.id}>
-                    <TD>
-                      <MedicineName medicine={s.medicine} generic={false} />
-                      <Box sx={{ typography: "caption", color: "text.muted" }}>reorder at {qty(s.reorder_level)}</Box>
-                    </TD>
-                    <TD align="right">{qty(s.usable)}</TD>
-                    <TD>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Add ${s.medicine.name} to the order`}
-                        onClick={() => addMedicine(s.medicine, Math.max(s.reorder_level * 2 - s.usable, 1))}
-                      >
+        {seesStock && (
+          <Section title="Low stock" description="Usable units at or below the reorder level.">
+            {lowStock.error ? (
+              <ErrorNotice error={lowStock.error} onRetry={() => lowStock.refetch()} compact />
+            ) : !lowStock.data ? (
+              <LoadingBlock label="Loading low stock" />
+            ) : low.length === 0 ? (
+              <Box component="p" sx={{ m: 0, typography: "body2", color: "text.muted" }}>
+                {lowStock.data.length ? "Everything low is on this order." : "Nothing is low."}
+              </Box>
+            ) : (
+              <Table label="Low stock">
+                <THead>
+                  <tr>
+                    <TH>Medicine</TH>
+                    <TH align="right">Usable</TH>
+                    <TH>
+                      <Box component="span" sx={{ position: "absolute", left: -9999 }}>
                         Add
-                      </Button>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </Section>
+                      </Box>
+                    </TH>
+                  </tr>
+                </THead>
+                <TBody>
+                  {low.map((s) => (
+                    <TR key={s.medicine.id}>
+                      <TD>
+                        <MedicineName medicine={s.medicine} generic={false} />
+                        <Box sx={{ typography: "caption", color: "text.muted" }}>reorder at {qty(s.reorder_level)}</Box>
+                      </TD>
+                      <TD align="right">{qty(s.usable)}</TD>
+                      <TD>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Add ${s.medicine.name} to the order`}
+                          onClick={() => addMedicine(s.medicine, Math.max(s.reorder_level * 2 - s.usable, 1))}
+                        >
+                          Add
+                        </Button>
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
+          </Section>
+        )}
       </Box>
     </>
   );

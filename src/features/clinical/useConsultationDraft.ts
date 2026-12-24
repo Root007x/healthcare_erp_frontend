@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, isApiError } from "@/api/client";
 import type { Consultation, ConsultationContent, ConsultationDetail, ConsultationVersion } from "@/api/types";
-import { applyServerErrors } from "@/lib/forms";
+import { applyServerErrors, serverFormError } from "@/lib/forms";
 import {
   clinicalKeys,
   fetchConsultation,
@@ -52,7 +52,7 @@ export function useConsultationDraft({
   const [base, setBase] = useState<ConsultationVersion | null>(consultation?.current ?? null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
   const [amendDraft, setAmendDraft] = useState<ConsultationContent | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -195,7 +195,7 @@ export function useConsultationDraft({
           return;
         }
       }
-      setSaveError(applyServerErrors(err, form.setError, FORM_FIELDS));
+      setSaveError(serverFormError(err, form.setError, FORM_FIELDS));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -268,7 +268,7 @@ export function useConsultationDraft({
     try {
       await persist(content);
     } catch (err) {
-      setSaveError(applyServerErrors(err, form.setError, FORM_FIELDS));
+      setSaveError(serverFormError(err, form.setError, FORM_FIELDS));
     }
   };
 

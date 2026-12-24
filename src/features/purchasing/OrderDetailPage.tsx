@@ -181,6 +181,12 @@ function Detail() {
                               d.batch_number
                             )}
                             , expires <DayText day={d.expiry_date} />, on {d.delivery_number}
+                            {d.unit_cost && !l.unit_cost && (
+                              <>
+                                {" "}
+                                at <MoneyText amount={d.unit_cost} /> each
+                              </>
+                            )}
                             {d.unit_cost && l.unit_cost && d.unit_cost !== l.unit_cost && (
                               <Box component="span" sx={{ color: "warning.dark", fontWeight: 500 }}>
                                 {" "}

@@ -34,6 +34,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { lostWriteError } from "@/lib/lostWrite";
 import { visuallyHidden } from "@/theme/visuallyHidden";
 import Box from "@mui/material/Box";
 import AddRounded from "@mui/icons-material/AddRounded";
@@ -191,9 +192,6 @@ const fieldErrors = (error: unknown): Record<string, string> =>
     ? Object.fromEntries((error as ApiError).fields.filter((f) => f.loc.length === 2).map((f) => [String(f.loc[1]), f.msg]))
     : {};
 
-/** A second try after a lost connection would say the name is taken if the first got through. */
-const LOST = "The connection dropped. The list has been reloaded: check it before trying again.";
-
 function WardDialog({ ward, onClose }: { ward: Ward | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState(ward?.name ?? "");
@@ -223,7 +221,7 @@ function WardDialog({ ward, onClose }: { ward: Ward | null; onClose: () => void 
     } catch (err) {
       if (isApiError(err) && err.networkError) {
         void invalidateWards(qc);
-        setError(new Error(LOST));
+        setError(await lostWriteError(qc));
       } else setError(err);
     } finally {
       setBusy(false);
@@ -305,7 +303,7 @@ function BedDialog({ ward, bed, onClose }: { ward: Ward; bed: Bed | null; onClos
     } catch (err) {
       if (isApiError(err) && err.networkError) {
         void invalidateWards(qc);
-        setError(new Error(LOST));
+        setError(await lostWriteError(qc));
       } else setError(err);
     } finally {
       setBusy(false);

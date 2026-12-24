@@ -39,7 +39,7 @@ import {
   fieldAria,
 } from "@/components/ui";
 import { config } from "@/config";
-import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
+import { serverFormError, preventEnterSubmit } from "@/lib/forms";
 import { useDebounced, useSearchParamState } from "@/lib/hooks";
 import { options, serviceCategoryLabel } from "@/lib/labels";
 import { fromCents, normaliseAmount, toCents } from "@/lib/money";
@@ -180,7 +180,7 @@ function InvoiceBuilder({
   const identityPending = canReadPatients ? patient.isPending : fromInvoice.isPending;
   const balance = usePatientBalance(patientId);
   const currency = balance.data?.currency ?? config.currency;
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
 
   const {
@@ -237,7 +237,7 @@ function InvoiceBuilder({
         setUnconfirmed(true);
         return;
       }
-      setTopError(applyServerErrors(err, setError, FIELDS));
+      setTopError(serverFormError(err, setError, FIELDS));
     }
   };
 
@@ -513,7 +513,7 @@ function InvoiceBuilder({
           <Section title="Preview" description="Final figures come from the server.">
             <Preview control={control} currency={currency} showDiscount={canDiscount} />
           </Section>
-          <FormError message={topError} />
+          <FormError error={topError} />
           <Button
             type="submit"
             variant="primary"

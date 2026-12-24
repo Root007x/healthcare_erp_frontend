@@ -6,6 +6,7 @@ import { api } from "./client";
 import { fetchAllPages } from "./paging";
 import { invalidateOverview } from "./patientChart";
 import type { Admission, AdmissionStatus, BedBoard, Page, Ward } from "./types";
+import { pollEvery } from "@/lib/polling";
 
 /**
  * One cache for wards, beds and stays (guide 3.15): the bed board, the admission screens,
@@ -38,7 +39,7 @@ export function useBedBoard(enabled = true) {
     queryKey: admissionKeys.board,
     queryFn: ({ signal }) => api.get<BedBoard>("/wards/board", undefined, signal),
     enabled: enabled && can("admissions:read"),
-    refetchInterval: 30_000,
+    refetchInterval: pollEvery(30_000),
   });
 }
 

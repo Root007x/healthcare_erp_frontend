@@ -43,6 +43,7 @@ import {
   Toolbar,
   fieldAria,
 } from "@/components/ui";
+import { lostWriteError } from "@/lib/lostWrite";
 import { DEPT_CODE, PHONE_STAFF, serverFormError } from "@/lib/forms";
 import { useDebounced, useSearchParamState } from "@/lib/hooks";
 import Box from "@mui/material/Box";
@@ -369,6 +370,11 @@ function DepartmentDialog({
       void qc.invalidateQueries({ queryKey: adminKeys.departments });
       onOpenChange(false);
     } catch (err) {
+      if (isApiError(err) && err.networkError) {
+        void qc.invalidateQueries({ queryKey: adminKeys.departments });
+        setTopError(await lostWriteError(qc));
+        return;
+      }
       setTopError(serverFormError(err, setError, DEPT_FIELDS));
     }
   };
@@ -691,6 +697,11 @@ function SpecializationDialog({
       void qc.invalidateQueries({ queryKey: adminKeys.specializations });
       onOpenChange(false);
     } catch (err) {
+      if (isApiError(err) && err.networkError) {
+        void qc.invalidateQueries({ queryKey: adminKeys.specializations });
+        setTopError(await lostWriteError(qc));
+        return;
+      }
       setTopError(serverFormError(err, setError, ["name", "description"]));
     }
   };

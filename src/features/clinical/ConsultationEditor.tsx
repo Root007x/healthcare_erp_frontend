@@ -155,9 +155,9 @@ export function ConsultationEditor({
 
         <ContentFields form={form} dx={dx} visitDay={visitDay} dxRootError={dxRootError} />
 
-        {(saveError || (!consultationId && openBlockedReason)) && (
+        {(!!saveError || (!consultationId && openBlockedReason)) && (
           <Box ref={errorRef} sx={{ "& > :not(:last-child)": { mb: 1 } }}>
-            <FormError message={saveError} />
+            <FormError error={saveError} />
             {!consultationId && openBlockedReason && (
               <Box component="p" sx={{ fontSize: "0.875rem", lineHeight: "1.3rem", color: "text.secondary" }}>
                 {openBlockedReason}

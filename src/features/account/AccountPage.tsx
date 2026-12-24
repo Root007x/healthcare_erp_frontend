@@ -26,7 +26,7 @@ import {
   StatusMark,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors } from "@/lib/forms";
+import { serverFormError } from "@/lib/forms";
 import { useCooldown } from "@/lib/hooks";
 import { areaLabel, humanize, permissionMeaning, staffTypeLabel } from "@/lib/labels";
 import { useChangePassword, useLogoutEverywhere, useUpdateMyName } from "./api";
@@ -127,7 +127,7 @@ type NameOutput = z.output<typeof nameSchema>;
 function NameForm() {
   const { user, refreshMe } = useAuth();
   const update = useUpdateMyName();
-  const [top, setTop] = useState<string | null>(null);
+  const [top, setTop] = useState<unknown>(null);
   const form = useForm<NameInput, unknown, NameOutput>({
     resolver: zodResolver(nameSchema),
     defaultValues: { full_name: user?.full_name ?? "" },
@@ -149,7 +149,7 @@ function NameForm() {
       reset({ full_name: next ?? "" });
       toast(next ? "Name saved" : "Name cleared");
     } catch (e) {
-      setTop(applyServerErrors(e, setError, ["full_name"]));
+      setTop(serverFormError(e, setError, ["full_name"]));
     }
   });
 
@@ -159,7 +159,7 @@ function NameForm() {
       description="Shown to colleagues and in the audit log. Leave it empty to show your email instead."
     >
       <Box component="form" onSubmit={submit} noValidate sx={{ "& > :not(:last-child)": { mb: 1.5 } }}>
-        <FormError message={top} />
+        <FormError error={top} />
         <Field label="Full name" htmlFor="account-name" error={errors.full_name?.message} optional>
           <Input
             {...fieldAria("account-name", errors.full_name?.message)}
@@ -197,7 +197,7 @@ function PasswordForm() {
   const router = useRouter();
   const change = useChangePassword();
   const cooldown = useCooldown();
-  const [top, setTop] = useState<string | null>(null);
+  const [top, setTop] = useState<unknown>(null);
   const {
     register,
     handleSubmit,
@@ -224,7 +224,7 @@ function PasswordForm() {
         setError("current_password", { type: "server", message: e.detail });
         return;
       }
-      setTop(applyServerErrors(e, setError, ["current_password", "new_password"]));
+      setTop(serverFormError(e, setError, ["current_password", "new_password"]));
     }
   });
 
@@ -237,7 +237,7 @@ function PasswordForm() {
         {cooldown.left > 0 ? (
           <FormError message={`Too many attempts. Try again in ${cooldown.left} seconds.`} />
         ) : (
-          <FormError message={top} />
+          <FormError error={top} />
         )}
         <Field label="Current password" htmlFor="pw-current" error={errors.current_password?.message} required>
           <Input

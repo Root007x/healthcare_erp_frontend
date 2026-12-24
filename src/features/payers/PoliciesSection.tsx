@@ -33,6 +33,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { changedFields, serverFormError } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import Box from "@mui/material/Box";
@@ -236,8 +237,8 @@ function PolicyDialog({ patientId, policy, onClose }: { patientId: string; polic
         }
       >
         <Notice tone="caution" live="assertive" title="We couldn't confirm the policy">
-          The connection dropped before the server answered, so it may or may not have been added. Look at the patient&apos;s
-          policies, which have just been reloaded, before adding it again.
+          The connection dropped before the server answered, so it may or may not have been added.{" "}
+          <ReloadCheck>Look at the patient&apos;s policies, which have just been reloaded, before adding it again.</ReloadCheck>
         </Notice>
       </Dialog>
     );

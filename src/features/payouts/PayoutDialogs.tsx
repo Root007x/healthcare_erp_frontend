@@ -31,6 +31,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { CashShiftNotice } from "@/features/cash-shifts/MyShift";
 import { paymentMethodLabel } from "@/lib/labels";
 import { PAYMENT_METHODS, type FormPaymentMethod } from "@/lib/moneyFields";
@@ -93,8 +94,8 @@ export function PayDoctorDialog({ earnings: e, onClose }: { earnings: DoctorEarn
         }
       >
         <Notice tone="caution" live="assertive" title="We couldn't confirm the payout">
-          The connection dropped before the server answered, so it may or may not have been recorded. Look at the payouts, which
-          have just been reloaded, before paying again.
+          The connection dropped before the server answered, so it may or may not have been recorded.{" "}
+          <ReloadCheck>Look at the payouts, which have just been reloaded, before paying again.</ReloadCheck>
         </Notice>
       </Dialog>
     );

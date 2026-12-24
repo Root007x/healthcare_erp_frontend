@@ -32,6 +32,7 @@ import {
   apiErrorToast,
   fieldAria,
 } from "@/components/ui";
+import { reloaded } from "@/lib/lostWrite";
 import { useSearchParamState } from "@/lib/hooks";
 import { invalidateImaging, useUrgentFindings } from "./api";
 import { examLabel } from "./shared";
@@ -126,7 +127,10 @@ function UrgentTable({ rows, mine }: { rows: UrgentFinding[]; mine: boolean }) {
       toast.success(`${examLabel(f.exam_name, f.side)} for ${f.patient.full_name} marked as seen`);
     } catch (err) {
       if (isApiError(err) && err.networkError) {
-        toast.error("We couldn't confirm it was marked as seen", { description: "The list has been reloaded: check it." });
+        void invalidateImaging(qc, f.patient.id);
+        toast.error("We couldn't confirm it was marked as seen", {
+          description: (await reloaded(qc)) ? "The list has been reloaded: check it." : "The list couldn't be reloaded either. Reload the page and check it.",
+        });
       } else apiErrorToast(err);
     } finally {
       void invalidateImaging(qc, f.patient.id);

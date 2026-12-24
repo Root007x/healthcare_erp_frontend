@@ -7,6 +7,7 @@ import type { CashShift, CashShiftDetail, Page } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 
 export interface ShiftFilters {
+  cashier_id?: string;
   open?: boolean;
   date_from?: string;
   date_to?: string;
@@ -32,6 +33,7 @@ export function useCashShifts(filters: ShiftFilters, opts: { enabled?: boolean }
       api.get<Page<CashShift>>(
         "/cash-shifts",
         {
+          cashier_id: filters.cashier_id,
           open: filters.open,
           date_from: filters.date_from,
           date_to: filters.date_to,

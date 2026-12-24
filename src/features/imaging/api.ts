@@ -15,6 +15,7 @@ import type {
   Service,
   UrgentFinding,
 } from "@/api/types";
+import { pollEvery } from "@/lib/polling";
 
 /**
  * Imaging (guide 3.16). Every read of an order or report is audited, so orders aren't
@@ -102,7 +103,7 @@ export function useImagingWorklist(filters: ImagingWorklistFilters) {
         signal,
       ),
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
+    refetchInterval: pollEvery(60_000),
     refetchOnWindowFocus: false,
   });
 }
@@ -118,7 +119,7 @@ export function useUrgentFindings(doctorId: string | null, includeAcknowledged: 
         signal,
       ),
     enabled,
-    refetchInterval: 120_000,
+    refetchInterval: pollEvery(120_000),
     refetchOnWindowFocus: false,
   });
 }

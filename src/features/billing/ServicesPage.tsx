@@ -41,7 +41,7 @@ import {
   Toolbar,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, changedFields, SERVICE_CODE } from "@/lib/forms";
+import { serverFormError, changedFields, SERVICE_CODE } from "@/lib/forms";
 import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { options, serviceCategoryLabel } from "@/lib/labels";
 import { normaliseAmount } from "@/lib/money";
@@ -68,6 +68,10 @@ function PriceList() {
   const manage = can("services:manage");
   const [q, setQ] = useSearchParamState("q");
   const [categoryParam, setCategory] = useSearchParamState("category");
+  const [doctorId, setDoctorId] = useSearchParamState("doctor");
+  const [departmentId, setDepartmentId] = useSearchParamState("department");
+  const filterDoctors = useDoctors();
+  const filterDepartments = useDepartments();
   const [inactiveParam, setInactive] = useSearchParamState("inactive");
   const [offset, setOffset] = useOffset();
   const [draft, setDraft] = useState(q);
@@ -86,10 +90,14 @@ function PriceList() {
   const { data, error, isPending, isFetching, refetch } = useServices({
     search: q,
     category,
+    doctor_id: doctorId,
+    department_id: departmentId,
     include_inactive: includeInactive,
     offset,
     limit: LIMIT,
   });
+
+  const filtered = !!(q || category || doctorId || departmentId);
 
   const setActive = async (s: Service, active: boolean) => {
     // PATCH ends in the same state when repeated, so a lost response is safe to retry (guide 9.3).
@@ -152,6 +160,38 @@ function PriceList() {
             ))}
           </Select>
         </div>
+        {can("staff:read") && (
+          <Select
+            aria-label="Doctor"
+            value={doctorId}
+            onChange={(e) => setDoctorId(e.target.value || null, { offset: null })}
+            sx={{ width: "192px" }}
+          >
+            <option value="">Every doctor</option>
+            {doctorId && filterDoctors.data && !filterDoctors.data.some((x) => x.id === doctorId) && <option value={doctorId}>No longer active</option>}
+            {filterDoctors.data?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.full_name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {can("departments:read") && (
+          <Select
+            aria-label="Department"
+            value={departmentId}
+            onChange={(e) => setDepartmentId(e.target.value || null, { offset: null })}
+            sx={{ width: "192px" }}
+          >
+            <option value="">Every department</option>
+            {departmentId && filterDepartments.data && !filterDepartments.data.some((x) => x.id === departmentId) && <option value={departmentId}>No longer active</option>}
+            {filterDepartments.data?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        )}
         {manage && (
           <Box sx={{ pb: 1.25 }}>
             <Checkbox
@@ -169,16 +209,16 @@ function PriceList() {
         <LoadingBlock label="Loading the price list" />
       ) : data.items.length === 0 ? (
         <EmptyState
-          title={q || category ? "No service matches" : "The price list is empty"}
+          title={filtered ? "No service matches" : "The price list is empty"}
           action={
-            manage && !q && !category ? (
+            manage && !filtered ? (
               <Button variant="primary" onClick={() => setEditing("new")}>
                 Add the first service
               </Button>
             ) : undefined
           }
         >
-          {q || category ? "Try another name or code, or another category." : undefined}
+          {filtered ? "Try another name or code, or remove a filter." : undefined}
         </EmptyState>
       ) : (
         <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>
@@ -344,7 +384,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
   const { can } = useAuth();
   const doctors = useDoctors();
   const departments = useDepartments();
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
 
   const {
     register,
@@ -382,7 +422,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
         setError("code", { type: "server", message: err.detail });
         return;
       }
-      setTopError(applyServerErrors(err, setError, FIELDS));
+      setTopError(serverFormError(err, setError, FIELDS));
     }
   };
 
@@ -441,7 +481,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field
             label="Code"

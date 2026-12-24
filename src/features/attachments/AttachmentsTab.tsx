@@ -25,6 +25,7 @@ import {
   Toolbar,
   TR,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { fileSize } from "@/lib/format";
 import { attachmentKindLabel } from "@/lib/labels";
 import { visuallyHidden } from "@/theme/visuallyHidden";
@@ -85,7 +86,8 @@ export function AttachmentsTab({ patientId, patientName }: { patientId: string; 
             </Button>
           }
         >
-          The file may have arrived. Check the list below before uploading it again.
+          The file may have arrived.{" "}
+          <ReloadCheck>Check the list below before uploading it again.</ReloadCheck>
         </Notice>
       )}
 
@@ -116,7 +118,8 @@ export function AttachmentsTab({ patientId, patientName }: { patientId: string; 
                   </Box>
                   {a.withdrawal && (
                     <Box sx={{ mt: 0.5, fontSize: "0.8125rem", color: "text.muted" }}>
-                      <StatusMark tone="muted">Withdrawn</StatusMark> by <Person person={a.withdrawal.withdrawn_by} />:{" "}
+                      <StatusMark tone="muted">Withdrawn</StatusMark> by <Person person={a.withdrawal.withdrawn_by} />,{" "}
+                      <DateTimeText iso={a.withdrawal.withdrawn_at} />:{" "}
                       {a.withdrawal.reason}
                     </Box>
                   )}

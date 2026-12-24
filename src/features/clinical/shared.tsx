@@ -15,6 +15,8 @@ import type {
   PrescriptionStatus,
   Severity,
 } from "@/api/types";
+import { isApiError } from "@/api/client";
+import { fetchPrescription } from "@/api/prescriptions";
 import { useAuth } from "@/auth/AuthProvider";
 import {
   DateTimeText,
@@ -292,7 +294,7 @@ export function CancelPrescriptionDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const { canAll } = useAuth();
+  const { canAll, user } = useAuth();
   return (
     <ReasonDialog
       open={open}
@@ -304,6 +306,14 @@ export function CancelPrescriptionDialog({
         try {
           await cancelPrescription(prescription.id, reason);
           toast.success("Prescription cancelled");
+        } catch (err) {
+          // It may be cancelled already: by a first try whose answer was lost, or by someone else.
+          if (!isApiError(err) || !(err.networkError || err.status === 400 || err.status === 409)) throw err;
+          const now = await fetchPrescription(prescription.id).catch(() => null);
+          if (!now?.cancellation) throw err;
+          const { cancelled_by, reason: given } = now.cancellation;
+          if (cancelled_by.id === user?.id) toast.success("Prescription cancelled", { description: `Reason on record: ${given}` });
+          else toast(`Already cancelled by ${cancelled_by.full_name ?? "someone else"}`, { description: given });
         } finally {
           invalidatePrescriptions(qc, {
             consultationId: prescription.consultation_id,

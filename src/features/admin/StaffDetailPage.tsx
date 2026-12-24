@@ -377,7 +377,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
 
 /* -------------------------------------------------------- linked account */
 
-const DOCTOR_LINK_PERMS = ["schedules:read", "appointments:read", "appointments:manage"];
+const DOCTOR_LINK_PERMS = ["schedules:read", "appointments:read", "appointments:manage", "payouts:read"];
 const IN_CONSULTATION_REASON =
   "This doctor has a patient in consultation, so the link can't change. Complete that appointment first.";
 

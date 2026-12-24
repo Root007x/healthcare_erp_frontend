@@ -38,6 +38,9 @@ import { MedicineName, qty } from "./shared";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 
+/** The most one supply may hold. */
+const MAX_LINES = 30;
+
 /**
  * What the ward may need (guide 3.15, `pharmacy:dispense` + `prescriptions:read`): the
  * running medicine orders of patients in hospital, by stay. Sending units takes the stock
@@ -115,7 +118,8 @@ function StaySupply({
     const p: Record<string, string> = {};
     for (const { order: o, asked } of lines) {
       const left = usable?.get(o.medicine.id);
-      if (!Number.isInteger(asked) || asked < 1 || asked > 100_000) p[o.id] = "Whole units, 1 or more.";
+      if (!Number.isInteger(asked) || asked < 1) p[o.id] = "Whole units, 1 or more.";
+      else if (asked > 100_000) p[o.id] = "At most 100,000 units at a time.";
       else if (left !== undefined && asked > left) p[o.id] = `Only ${qty(left)} in stock.`;
     }
     setProblems(p);
@@ -237,7 +241,7 @@ function StaySupply({
         <Button
           variant="primary"
           onClick={review}
-          disabledReason={lost ? "Check the last supply first." : lines.length === 0 ? "Enter the units to send." : null}
+          disabledReason={lost ? "Check the last supply first." : lines.length === 0 ? "Enter the units to send." : lines.length > MAX_LINES ? `At most ${MAX_LINES} medicines at a time: send the rest after.` : null}
         >
           Send to the ward
         </Button>

@@ -17,6 +17,20 @@ const SHOWN = new Set(["application/pdf", "image/jpeg", "image/png"]);
 export function AttachmentPreview({ attachment, onClose }: { attachment: Attachment; onClose: () => void }) {
   const [state, setState] = useState<{ url: string; type: string } | { error: unknown } | null>(null);
 
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<unknown>(null);
+  const download = async () => {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await downloadFile(`/attachments/${attachment.id}/file`, {}, attachment.filename);
+    } catch (err) {
+      setDownloadError(err);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   useEffect(() => {
     const ctrl = new AbortController();
     let url: string | null = null;
@@ -52,13 +66,15 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
           <Button
             variant="secondary"
             icon={<DownloadRounded sx={{ fontSize: 18 }} />}
-            onClick={() => void downloadFile(`/attachments/${attachment.id}/file`, {}, attachment.filename)}
+            loading={downloading}
+            onClick={() => void download()}
           >
             Download
           </Button>
         </>
       }
     >
+      {downloadError ? <ErrorNotice error={downloadError} compact sx={{ mb: 2 }} /> : null}
       {!state ? (
         <LoadingBlock label="Opening the file" />
       ) : "error" in state ? (

@@ -24,7 +24,7 @@ import {
   safetyWarningsOf,
   type PatientIdentityFields,
 } from "@/components/ui";
-import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
+import { serverFormError, preventEnterSubmit } from "@/lib/forms";
 import { options, routeLabel } from "@/lib/labels";
 import { medicineLabel } from "@/lib/medicine";
 import { AllergyBanner } from "./AllergyBanner";
@@ -62,7 +62,7 @@ export function PrescribeDialog({
 }) {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   // Guide 3.8: a 409 with `warnings` (an allergy, or the same drug twice) saved nothing.
   // The doctor changes the medicines, or gives a reason and issues again.
   const [warned, setWarned] = useState<{ warnings: SafetyWarning[]; medicines: string } | null>(null);
@@ -146,7 +146,7 @@ export function PrescribeDialog({
         focusOverride();
         return;
       }
-      setTopError(applyServerErrors(err, setError, PRESCRIBE_FIELDS));
+      setTopError(serverFormError(err, setError, PRESCRIBE_FIELDS));
     } finally {
       invalidatePrescriptions(qc, { consultationId, patientId: patient.id });
     }
@@ -198,7 +198,7 @@ export function PrescribeDialog({
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
         <AllergyBanner patientId={patient.id} sx={{}} />
-        <FormError message={topError} />
+        <FormError error={topError} />
         <UseTemplate
           onApply={(list, notes) => {
             items.replace(list);

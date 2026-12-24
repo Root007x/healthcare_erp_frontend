@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/api/client";
 import type { ClaimStatus, InvoiceClaim, Reversal } from "@/api/types";
 import { Button, DateTimeText, Dialog, Notice, StatusMark, type Tone } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { invalidateAfterMoney } from "@/features/billing/api";
 import { claimStatusLabel } from "@/lib/labels";
 import { PAYMENT_METHODS } from "@/lib/moneyFields";
@@ -49,8 +50,8 @@ export function CheckFirst({ what, where, onClose }: { what: string; where: Reac
       }
     >
       <Notice tone="caution" live="assertive" title={`We couldn't confirm ${what}`}>
-        The connection dropped before the server answered, so it may or may not have been recorded. Close this and look at{" "}
-        {where}, just reloaded, before recording it again.
+        The connection dropped before the server answered, so it may or may not have been recorded.{" "}
+          <ReloadCheck>Close this and look at {where}, just reloaded, before recording it again.</ReloadCheck>
       </Notice>
     </Dialog>
   );

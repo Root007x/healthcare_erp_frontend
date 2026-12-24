@@ -26,7 +26,7 @@ import {
   TextLink,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
+import { serverFormError, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { invalidateAfterMoney, useInvoice } from "./api";
@@ -65,7 +65,7 @@ function TakePaymentFlow({ invoiceId, onClose }: { invoiceId: string; onClose: (
   const qc = useQueryClient();
   const { data: invoice, error: loadError, refetch, isFetching } = useInvoice(invoiceId);
   const [stage, setStage] = useState<Stage>({ kind: "form" });
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
 
   const reload = async () => {
     const r = await refetch();
@@ -203,11 +203,11 @@ function PaymentForm({
   onServerError,
 }: {
   invoice: Invoice;
-  topError: string | null;
+  topError: unknown;
   setBusy: (b: boolean) => void;
   onCancel: () => void;
   onSubmit: (v: PaymentOutput) => Promise<unknown>;
-  onServerError: (m: string | null) => void;
+  onServerError: (m: unknown) => void;
 }) {
   const balanceCents = toCents(invoice.balance);
   const {
@@ -255,7 +255,7 @@ function PaymentForm({
       return;
     }
     const err = await onSubmit(values);
-    if (err) onServerError(applyServerErrors(err, setError, ["amount", "method", "reference"]));
+    if (err) onServerError(serverFormError(err, setError, ["amount", "method", "reference"]));
   };
 
   return (
@@ -294,7 +294,7 @@ function PaymentForm({
           ? `The balance changed since you opened this; it's now ${formatMoney(invoice.balance, invoice.currency)}.`
           : null}
       </Notice>
-      <FormError message={topError} />
+      <FormError error={topError} />
       {blocked ? (
         <>
           <Notice tone="info" title={blocked}>

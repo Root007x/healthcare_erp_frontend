@@ -25,6 +25,8 @@ interface PendingCode {
   challenge: string;
   /** When the server stops accepting it (`expires_in` from now). */
   expiresAt: number;
+  /** A try whose answer was lost may have used the sign-in up. */
+  maybeUsed: boolean;
 }
 
 export function LoginPage() {
@@ -60,7 +62,8 @@ export function LoginPage() {
     try {
       const challenge = await signIn(email.trim(), password);
       if (challenge) {
-        setPending({ challenge: challenge.challenge, expiresAt: now() + challenge.expires_in * 1000 });
+        // A few seconds early: the server counts from before its answer arrived.
+        setPending({ challenge: challenge.challenge, expiresAt: now() + (challenge.expires_in - 5) * 1000, maybeUsed: false });
         setPassword("");
         setCode("");
         setRecovery(false);
@@ -98,11 +101,13 @@ export function LoginPage() {
       if (isApiError(err) && err.status === 429) {
         cooldown.start(err.retryAfter);
         setError(err.detail);
-      } else if (isApiError(err) && err.status === 401 && now() >= pending.expiresAt) {
-        // The sign-in ran out (5 minutes): start again from the password.
+      } else if (isApiError(err) && err.status === 401 && (now() >= pending.expiresAt || pending.maybeUsed)) {
+        // The sign-in ran out (5 minutes), or an earlier try whose answer was lost used it up:
+        // start again from the password.
         setPending(null);
         setError(err.detail);
       } else {
+        if (isApiError(err) && err.networkError) setPending({ ...pending, maybeUsed: true });
         setError(isApiError(err) ? err.detail : "Couldn't sign in. Try again.");
         setCode("");
       }

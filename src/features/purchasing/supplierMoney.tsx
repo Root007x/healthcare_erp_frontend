@@ -32,6 +32,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { CashShiftNotice } from "@/features/cash-shifts/MyShift";
 import { invalidateStock } from "@/features/pharmacy/api";
 import { qty } from "@/features/pharmacy/shared";
@@ -60,8 +61,8 @@ function Unconfirmed({ what, onClose }: { what: string; onClose: () => void }) {
     <Dialog open onOpenChange={() => onClose()} title="Check before trying again" size="sm">
       <Stack spacing={2}>
         <Notice tone="caution" live="assertive" title={`We couldn't confirm the ${what}`}>
-          The connection dropped before the server answered, so it may or may not have been recorded. Close this and look at
-          the supplier&apos;s account, which has just been reloaded, before recording it again.
+          The connection dropped before the server answered, so it may or may not have been recorded.{" "}
+          <ReloadCheck>Close this and look at the supplier&apos;s account, which has just been reloaded, before recording it again.</ReloadCheck>
         </Notice>
         <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
           <Button variant="primary" onClick={onClose} autoFocus>

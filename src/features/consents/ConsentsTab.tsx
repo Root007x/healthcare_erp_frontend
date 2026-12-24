@@ -28,6 +28,7 @@ import {
   TR,
   type Tone,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { consentKindLabel, consentStatusLabel } from "@/lib/labels";
 import { visuallyHidden } from "@/theme/visuallyHidden";
 import { invalidateConsents, useConsents } from "./api";
@@ -100,7 +101,8 @@ export function ConsentsTab({ patientId, patientName }: { patientId: string; pat
             </Button>
           }
         >
-          It may have been saved. Check the list below before recording it again.
+          It may have been saved.{" "}
+          <ReloadCheck>Check the list below before recording it again.</ReloadCheck>
         </Notice>
       )}
 

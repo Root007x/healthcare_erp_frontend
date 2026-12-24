@@ -37,7 +37,7 @@ import {
   Toolbar,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors } from "@/lib/forms";
+import { serverFormError } from "@/lib/forms";
 import { useDebounced, useOffset, useSearchParamState } from "@/lib/hooks";
 import { medicineFormLabel, medicineForms } from "@/lib/labels";
 import { medicineKeys, useMedicines } from "./api";
@@ -251,7 +251,7 @@ function AddMedicineDialog({
   const canPrice = can("medicines:price");
   const canOtc = can("pharmacy:manage");
   const [schema] = useState(() => makeMedicineSchema());
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
 
   const {
@@ -301,7 +301,7 @@ function AddMedicineDialog({
         setUnconfirmed(true);
         return;
       }
-      setTopError(applyServerErrors(err, setError, MEDICINE_FIELDS));
+      setTopError(serverFormError(err, setError, MEDICINE_FIELDS));
     }
   };
 
@@ -331,7 +331,7 @@ function AddMedicineDialog({
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         {unconfirmed && (
           <Notice tone="caution" title="We couldn't confirm the medicine was added">
             Close this and search the catalogue for it before adding it again.

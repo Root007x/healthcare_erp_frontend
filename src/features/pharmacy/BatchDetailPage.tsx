@@ -43,7 +43,7 @@ import {
   fieldAria,
   type Tone,
 } from "@/components/ui";
-import { applyServerErrors } from "@/lib/forms";
+import { serverFormError } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { movementKindLabel } from "@/lib/labels";
 import { invalidateStock, pharmacyKeys, useBatch, useMovements } from "./api";
@@ -432,12 +432,7 @@ function AdjustDialog({
         setTopError(err);
         return;
       }
-      if (!isApiError(err) || err.status !== 422) {
-        setTopError(err);
-        return;
-      }
-      const msg = applyServerErrors(err, setError, ["kind", "quantity", "reason"]);
-      setTopError(msg ? new Error(msg) : null);
+      setTopError(serverFormError(err, setError, ["kind", "quantity", "reason"]));
     }
   };
 

@@ -37,7 +37,8 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, changedFields } from "@/lib/forms";
+import { lostWriteError } from "@/lib/lostWrite";
+import { serverFormError, changedFields } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { historyCategoryLabel, historyStatusLabel, options, severityLabel } from "@/lib/labels";
 import {
@@ -381,7 +382,7 @@ function AddEntryDialog({
   const qc = useQueryClient();
   const today = useHospitalToday();
   const [schema] = useState(() => makeSchema(today, false));
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
     defaultValues: toForm(null, defaultCategory),
@@ -408,12 +409,11 @@ function AddEntryDialog({
     } catch (err) {
       if (isApiError(err) && err.networkError) {
         // Adding twice creates a duplicate (guide 9.3): reload and let them check.
-        setTopError(
-          "Couldn't confirm with the server whether the entry was saved. The list has been reloaded: check it before adding again.",
-        );
+        void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
+        setTopError(await lostWriteError(qc));
         return;
       }
-      setTopError(applyServerErrors(err, setError, FIELDS));
+      setTopError(serverFormError(err, setError, FIELDS));
     } finally {
       void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
     }
@@ -444,7 +444,7 @@ function AddEntryDialog({
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         <HistoryFields form={form} revising={false} today={today} />
       </Box>
     </Dialog>
@@ -482,11 +482,34 @@ function describeChange(prev: HistoryVersion | undefined, v: HistoryVersion): st
     .join("; ");
 }
 
+/** What the latest version of an entry says, after someone else's change. */
+function NowSays({ version }: { version: HistoryVersion }) {
+  return (
+    <>
+      <p>
+        Version {version.version} was recorded by <Person person={version.recorded_by} /> at{" "}
+        <DateTimeText iso={version.recorded_at} />. It now says:
+      </p>
+      <Box component="ul" sx={{ mt: 0.5, listStyle: "disc", pl: 2.5 }}>
+        {(["title", "severity", "status", "onset_date"] as const).map((f) => (
+          <li key={f}>
+            {FIELD_LABEL[f]}: {show(f, version)}
+          </li>
+        ))}
+        <li>Details: {version.details || "not recorded"}</li>
+      </Box>
+    </>
+  );
+}
+
 function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entryId: string; onClose: () => void }) {
   const { can } = useAuth();
   const { data: entry, error, refetch } = useHistoryEntry(patientId, entryId);
   const [mode, setMode] = useState<"view" | "revise">("view");
   const [withdrawing, setWithdrawing] = useState(false);
+  /** The version on screen when they chose to withdraw: a newer one is shown before it goes too. */
+  const [seen, setSeen] = useState<number | null>(null);
+  const [newer, setNewer] = useState<HistoryVersion | null>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
 
@@ -501,9 +524,22 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
       await reviseHistoryEntry(patientId, entry.id, {
         status: "entered_in_error",
         change_reason: reason,
-        based_on_version: entry.current.version,
+        based_on_version: seen ?? entry.current.version,
       });
       toast.success("Entry withdrawn as entered in error");
+    } catch (err) {
+      if (!isApiError(err) || !(err.status === 409 || err.networkError)) throw err;
+      const fresh = await fetchHistoryEntry(patientId, entry.id).catch(() => null);
+      if (!fresh) throw err;
+      if (fresh.current.status === "entered_in_error") {
+        toast.success("Entry withdrawn as entered in error", { description: `Reason on record: ${fresh.current.change_reason ?? "none"}` });
+        return;
+      }
+      if (fresh.current.version !== seen) {
+        setNewer(fresh.current);
+        setSeen(fresh.current.version);
+      }
+      throw err;
     } finally {
       void qc.invalidateQueries({ queryKey: clinicalKeys.historyAll(patientId) });
     }
@@ -521,7 +557,14 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
         mode === "view" ? (
           <>
             {canWrite && (
-              <Button variant="quiet-danger" onClick={() => setWithdrawing(true)}>
+              <Button
+                variant="quiet-danger"
+                onClick={() => {
+                  setSeen(cur?.version ?? null);
+                  setNewer(null);
+                  setWithdrawing(true);
+                }}
+              >
                 Withdraw as entered in error
               </Button>
             )}
@@ -615,7 +658,16 @@ function EntryDialog({ patientId, entryId, onClose }: { patientId: string; entry
           label="Why is it a mistake?"
           confirmLabel="Withdraw entry"
           onConfirm={withdraw}
-        />
+        >
+          {newer && (
+            <Notice tone="caution" title="Someone changed it meanwhile">
+              <NowSays version={newer} />
+              <Box component="p" sx={{ mt: 0.5 }}>
+                Withdraw it only if this version is a mistake too.
+              </Box>
+            </Notice>
+          )}
+        </ReasonDialog>
       )}
     </Dialog>
   );
@@ -639,7 +691,7 @@ function ReviseForm({
   const [schema] = useState(() => makeSchema(today, true));
   // The version the user is editing on top of; moves forward after a 409 reload.
   const [baseline, setBaseline] = useState<HistoryVersion>(entry.current);
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
@@ -703,11 +755,11 @@ function ReviseForm({
           setBaseline(fresh.current);
           setConflict(err.detail);
         } catch (reloadErr) {
-          setTopError(isApiError(reloadErr) ? reloadErr.detail : err.detail);
+          setTopError(isApiError(reloadErr) ? reloadErr : err);
         }
         return;
       }
-      setTopError(applyServerErrors(err, setError, FIELDS));
+      setTopError(serverFormError(err, setError, FIELDS));
     } finally {
       onBusy(false);
     }
@@ -721,21 +773,10 @@ function ReviseForm({
         Only the fields you change are saved, as version {baseline.version + 1}. The previous versions stay in the
         history.
       </Box>
-      <FormError message={topError} />
+      <FormError error={topError} />
       {conflict && (
         <Notice tone="caution" title={conflict}>
-          <p>
-            Version {baseline.version} was recorded by <Person person={baseline.recorded_by} /> at{" "}
-            <DateTimeText iso={baseline.recorded_at} />. It now says:
-          </p>
-          <Box component="ul" sx={{ mt: 0.5, listStyle: "disc", pl: 2.5 }}>
-            {(["title", "severity", "status", "onset_date"] as const).map((f) => (
-              <li key={f}>
-                {FIELD_LABEL[f]}: {show(f, baseline)}
-              </li>
-            ))}
-            <li>Details: {baseline.details || "not recorded"}</li>
-          </Box>
+          <NowSays version={baseline} />
           <Box component="p" sx={{ mt: 0.5 }}>
             {baselineFinal
               ? "It has been withdrawn as entered in error, so it can't be revised."

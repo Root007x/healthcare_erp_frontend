@@ -13,6 +13,8 @@ import type { Page, Patient, PatientMatch } from "@/api/types";
 import { LostCreateNotice } from "@/components/LostCreateNotice";
 import { Guard } from "@/components/shell/Guard";
 import {
+  ButtonLink,
+  Notice,
   Button,
   Checkbox,
   DateInput,
@@ -31,7 +33,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, changedFields, NATIONAL_ID, PHONE_PATIENT, stripPhone } from "@/lib/forms";
+import { serverFormError, changedFields, NATIONAL_ID, PHONE_PATIENT, stripPhone } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { bloodGroups, sexLabel } from "@/lib/labels";
 import { formatDay, hospitalDayOf } from "@/lib/time";
@@ -155,6 +157,23 @@ function EditPatient({ id }: { id: string }) {
   const { data, error, refetch } = usePatient(id);
   if (error) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   if (!data) return <LoadingBlock />;
+  if (data.merged_into)
+    return (
+      <>
+        <PageHeader title={`Edit ${data.full_name}`} back={{ href: `/patients/${data.id}`, label: "Back to the chart" }} />
+        <Notice
+          tone="caution"
+          title={`Merged into ${data.merged_into.patient_number}`}
+          action={
+            <ButtonLink href={`/patients/${data.merged_into.id}/edit`} size="sm">
+              Edit {data.merged_into.patient_number}
+            </ButtonLink>
+          }
+        >
+          This record can&apos;t be changed any more. Change the details on the record that was kept.
+        </Notice>
+      </>
+    );
   return <PatientForm patient={data} />;
 }
 
@@ -163,7 +182,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
   const qc = useQueryClient();
   const today = useHospitalToday();
   const [schema] = useState(() => makeSchema(today));
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const [matches, setMatches] = useState<PatientMatch[] | null>(null);
   const [pending, setPending] = useState<FormOutput | null>(null);
   const [nationalIdClash, setNationalIdClash] = useState<string | null>(null);
@@ -226,11 +245,17 @@ function PatientForm({ patient }: { patient?: Patient }) {
           setPending(values);
           return;
         }
+        // Only a number that was sent can be the one already registered.
+        const sent = patient ? changedFields(original(patient), values).national_id : values.national_id;
+        if (!sent) {
+          setTopError(err);
+          return;
+        }
         setNationalIdClash(err.detail);
         setError("national_id", { type: "server", message: "Already registered to another patient." });
         return;
       }
-      setTopError(applyServerErrors(err, setError, FIELDS));
+      setTopError(serverFormError(err, setError, FIELDS));
     }
   };
 
@@ -257,7 +282,7 @@ function PatientForm({ patient }: { patient?: Patient }) {
         noValidate
         sx={{ maxWidth: "768px", "& > :not(:last-child)": { mb: 2.5 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         {lost && (
           <LostCreateNotice
             title="We couldn't confirm the patient was registered"

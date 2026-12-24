@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { fetchAllPages } from "@/api/paging";
 import { invalidateOverview } from "@/api/patientChart";
 import type { AbnormalResult, LabItemStatus, LabOrder, LabPriority, LabResultVersion, LabTest, Page, Service } from "@/api/types";
+import { pollEvery } from "@/lib/polling";
 
 /**
  * The laboratory (guide 3.0, 3.17). Every read of an order or result is audited, so
@@ -85,7 +86,7 @@ export function useLabWorklist(filters: WorklistFilters) {
         signal,
       ),
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
+    refetchInterval: pollEvery(60_000),
     refetchOnWindowFocus: false,
   });
 }
@@ -101,7 +102,7 @@ export function useAbnormalResults(doctorId: string | null, includeAcknowledged:
         signal,
       ),
     enabled,
-    refetchInterval: 120_000,
+    refetchInterval: pollEvery(120_000),
     refetchOnWindowFocus: false,
   });
 }

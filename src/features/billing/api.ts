@@ -32,6 +32,7 @@ export interface InvoiceFilters {
 }
 
 export interface CreditNoteFilters {
+  patient_id?: string;
   kind?: CreditKind | "";
   issued_from?: string;
   issued_to?: string;
@@ -48,6 +49,8 @@ export interface DuesFilters {
 export interface ServiceFilters {
   search?: string;
   category?: ServiceCategory | "";
+  doctor_id?: string;
+  department_id?: string;
   include_inactive?: boolean;
   offset?: number;
   limit?: number;
@@ -148,6 +151,8 @@ export function useServices(filters: ServiceFilters, opts: { enabled?: boolean }
         {
           search: filters.search || undefined,
           category: filters.category || undefined,
+          doctor_id: filters.doctor_id || undefined,
+          department_id: filters.department_id || undefined,
           include_inactive: filters.include_inactive || undefined,
           offset: filters.offset ?? 0,
           limit: filters.limit ?? 50,
@@ -168,6 +173,7 @@ export function useCreditNotes(filters: CreditNoteFilters, opts: { enabled?: boo
       api.get<Page<CreditNoteListed>>(
         "/credit-notes",
         {
+          patient_id: filters.patient_id,
           kind: filters.kind || undefined,
           issued_from: filters.issued_from,
           issued_to: filters.issued_to,

@@ -42,7 +42,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, changedFields } from "@/lib/forms";
+import { serverFormError, changedFields } from "@/lib/forms";
 import { useHospitalToday } from "@/lib/hooks";
 import { medicineFormLabel, medicineForms } from "@/lib/labels";
 import { normaliseAmount } from "@/lib/money";
@@ -184,7 +184,7 @@ function EditMedicineDialog({
   const canPrice = can("medicines:price");
   const canOtc = can("pharmacy:manage");
   const [schema] = useState(() => makeMedicineSchema());
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
 
   const {
     register,
@@ -227,7 +227,7 @@ function EditMedicineDialog({
       // PATCH ends in the same state when repeated, so a network error is safe to resubmit.
       if (isApiError(err) && err.status === 409)
         void qc.invalidateQueries({ queryKey: medicineKeys.detail(medicine.id) });
-      setTopError(applyServerErrors(err, setError, MEDICINE_FIELDS));
+      setTopError(serverFormError(err, setError, MEDICINE_FIELDS));
     }
   };
 
@@ -257,7 +257,7 @@ function EditMedicineDialog({
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         {canManage && (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
             <Field label="Name" htmlFor="edit-name" error={errors.name?.message} required>
@@ -614,7 +614,7 @@ function ReceiveDeliveryDialog({
   const qc = useQueryClient();
   const today = useHospitalToday();
   const [schema] = useState(() => makeBatchSchema(today));
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
 
   const {
     register,
@@ -649,7 +649,7 @@ function ReceiveDeliveryDialog({
         setError("batch_number", { type: "server", message: err.detail });
         return;
       }
-      setTopError(applyServerErrors(err, setError, BATCH_FIELDS));
+      setTopError(serverFormError(err, setError, BATCH_FIELDS));
     }
   };
 
@@ -679,7 +679,7 @@ function ReceiveDeliveryDialog({
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field
             label="Batch number"

@@ -41,6 +41,7 @@ import type {
   PatientsReport,
   PaymentMethod,
   PharmacyReport,
+  RevenueFigures,
   RevenueReport,
   ServiceCategory,
   Sex,
@@ -400,6 +401,33 @@ const categoryLabel = (c: string) =>
 
 /* ----------------------------------------------------------------- revenue */
 
+/** Every figure of a day (guide 3.13). What was collected comes first, to be on screen without scrolling. */
+const REVENUE_COLUMNS: { key: keyof RevenueFigures; label: string }[] = [
+  { key: "invoices", label: "Invoices" },
+  { key: "invoiced", label: "Invoiced" },
+  { key: "discounts", label: "Discounts" },
+  { key: "payments", label: "Payments" },
+  { key: "collected", label: "Collected" },
+  { key: "refunds", label: "Refunds" },
+  { key: "refunded", label: "Refunded" },
+  { key: "net_collected", label: "Net collected" },
+  { key: "returns", label: "Returns" },
+  { key: "returned", label: "Returned" },
+  { key: "credit_notes", label: "Credit notes" },
+  { key: "credited", label: "Credited" },
+  { key: "payer_payments", label: "Payer payments" },
+  { key: "from_payers", label: "From payers" },
+  { key: "payer_refunds", label: "Payer refunds" },
+  { key: "refunded_to_payers", label: "Refunded to payers" },
+  { key: "write_offs", label: "Write-offs" },
+  { key: "written_off", label: "Written off" },
+];
+
+function revenueCell(f: RevenueFigures, key: keyof RevenueFigures, currency: string) {
+  const v = f[key];
+  return typeof v === "number" ? fmtInt(v) : <MoneyText amount={v} currency={currency} strong={key === "net_collected"} />;
+}
+
 function Revenue({ data }: { data: RevenueReport }) {
   const currency = data.currency || config.currency;
   const t = data.totals;
@@ -447,16 +475,11 @@ function Revenue({ data }: { data: RevenueReport }) {
           <THead>
             <tr>
               <TH>Day</TH>
-              <TH align="right">Invoices</TH>
-              <TH align="right">Invoiced</TH>
-              <TH align="right">Discounts</TH>
-              <TH align="right">Returned</TH>
-              <TH align="right">Credited</TH>
-              <TH align="right">Payments</TH>
-              <TH align="right">Collected</TH>
-              <TH align="right">Refunds</TH>
-              <TH align="right">Refunded</TH>
-              <TH align="right">Net collected</TH>
+              {REVENUE_COLUMNS.map((c) => (
+                <TH key={c.key} align="right">
+                  {c.label}
+                </TH>
+              ))}
             </tr>
           </THead>
           <TBody>
@@ -465,60 +488,22 @@ function Revenue({ data }: { data: RevenueReport }) {
                 <TD>
                   <DayText day={r.day} />
                 </TD>
-                <TD align="right">{fmtInt(r.invoices)}</TD>
-                <TD align="right">
-                  <MoneyText amount={r.invoiced} currency={currency} />
-                </TD>
-                <TD align="right">
-                  <MoneyText amount={r.discounts} currency={currency} />
-                </TD>
-                <TD align="right">
-                  <MoneyText amount={r.returned} currency={currency} />
-                </TD>
-                <TD align="right">
-                  <MoneyText amount={r.credited} currency={currency} />
-                </TD>
-                <TD align="right">{fmtInt(r.payments)}</TD>
-                <TD align="right">
-                  <MoneyText amount={r.collected} currency={currency} />
-                </TD>
-                <TD align="right">{fmtInt(r.refunds)}</TD>
-                <TD align="right">
-                  <MoneyText amount={r.refunded} currency={currency} />
-                </TD>
-                <TD align="right">
-                  <MoneyText amount={r.net_collected} currency={currency} strong />
-                </TD>
+                {REVENUE_COLUMNS.map((c) => (
+                  <TD key={c.key} align="right">
+                    {revenueCell(r, c.key, currency)}
+                  </TD>
+                ))}
               </TR>
             ))}
           </TBody>
           <Foot>
             <tr>
               <TD>Totals</TD>
-              <TD align="right">{fmtInt(t.invoices)}</TD>
-              <TD align="right">
-                <MoneyText amount={t.invoiced} currency={currency} />
-              </TD>
-              <TD align="right">
-                <MoneyText amount={t.discounts} currency={currency} />
-              </TD>
-              <TD align="right">
-                <MoneyText amount={t.returned} currency={currency} />
-              </TD>
-              <TD align="right">
-                <MoneyText amount={t.credited} currency={currency} />
-              </TD>
-              <TD align="right">{fmtInt(t.payments)}</TD>
-              <TD align="right">
-                <MoneyText amount={t.collected} currency={currency} />
-              </TD>
-              <TD align="right">{fmtInt(t.refunds)}</TD>
-              <TD align="right">
-                <MoneyText amount={t.refunded} currency={currency} />
-              </TD>
-              <TD align="right">
-                <MoneyText amount={t.net_collected} currency={currency} strong />
-              </TD>
+              {REVENUE_COLUMNS.map((c) => (
+                <TD key={c.key} align="right">
+                  {revenueCell(t, c.key, currency)}
+                </TD>
+              ))}
             </tr>
           </Foot>
         </Table>

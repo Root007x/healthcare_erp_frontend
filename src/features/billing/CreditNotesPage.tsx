@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CreditKind } from "@/api/types";
 import { Guard } from "@/components/shell/Guard";
@@ -31,6 +32,8 @@ import { useOffset, useSearchParamState } from "@/lib/hooks";
 import { creditKindLabel } from "@/lib/labels";
 import { isValidDay } from "@/lib/time";
 import { useCreditNotes } from "./api";
+import { BillingPatientPicker } from "./BillingPatientPicker";
+import { PatientFilter } from "./PatientFilter";
 import Box from "@mui/material/Box";
 
 const LIMIT = 50;
@@ -48,6 +51,8 @@ export function CreditNotesPage() {
 
 function CreditNotes() {
   const router = useRouter();
+  const [patientId, setPatientId] = useSearchParamState("patient");
+  const [picking, setPicking] = useState(false);
   const [kindParam, setKind] = useSearchParamState("kind");
   const [from, setFrom] = useSearchParamState("from");
   const [to, setTo] = useSearchParamState("to");
@@ -59,7 +64,7 @@ function CreditNotes() {
   const withCancelled = cancelledParam === "1";
   const rangeError = issuedFrom && issuedTo && issuedFrom > issuedTo ? "The start day is after the end day." : null;
   const { data, error, isPending, isFetching, refetch } = useCreditNotes(
-    { kind, issued_from: issuedFrom, issued_to: issuedTo, include_cancelled: withCancelled, offset, limit: LIMIT },
+    { patient_id: patientId || undefined, kind, issued_from: issuedFrom, issued_to: issuedTo, include_cancelled: withCancelled, offset, limit: LIMIT },
     { enabled: !rangeError },
   );
 
@@ -70,6 +75,7 @@ function CreditNotes() {
         description="Bills lowered after they were issued, newest first. Each was made by someone who didn't handle the bill."
       />
       <Toolbar>
+        <PatientFilter patientId={patientId} onClear={() => setPatientId(null, { offset: null })} picking={picking} onPicking={setPicking} />
         <Field label="Kind" htmlFor="cn-filter-kind">
           <Select
             {...fieldAria("cn-filter-kind")}
@@ -113,6 +119,19 @@ function CreditNotes() {
           />
         </Box>
       </Toolbar>
+
+      {picking && !patientId && (
+        <Box sx={{ mb: 2.5 }}>
+          <BillingPatientPicker
+            autoFocus
+            label="Find a patient to filter by"
+            onPick={(p) => {
+              setPicking(false);
+              setPatientId(p.id, { offset: null });
+            }}
+          />
+        </Box>
+      )}
 
       {rangeError ? null : error ? (
         <ErrorNotice error={error} onRetry={() => refetch()} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useAllUsers } from "@/api/lookups";
 import { Guard } from "@/components/shell/Guard";
 import {
   Checkbox,
@@ -15,6 +16,7 @@ import {
   PageHeader,
   Pagination,
   Person,
+  Select,
   StatusMark,
   Table,
   TBody,
@@ -45,6 +47,8 @@ export function CashShiftsPage() {
 
 function Shifts() {
   const router = useRouter();
+  const [cashierId, setCashierId] = useSearchParamState("cashier");
+  const users = useAllUsers();
   const [openParam, setOpen] = useSearchParamState("open");
   const [from, setFrom] = useSearchParamState("from");
   const [to, setTo] = useSearchParamState("to");
@@ -55,9 +59,15 @@ function Shifts() {
   const rangeError = dateFrom && dateTo && dateFrom > dateTo ? "The start day is after the end day." : null;
 
   const { data, error, isPending, isFetching, refetch } = useCashShifts(
-    { open: openOnly || undefined, date_from: dateFrom, date_to: dateTo, offset, limit: LIMIT },
+    { cashier_id: cashierId || undefined, open: openOnly || undefined, date_from: dateFrom, date_to: dateTo, offset, limit: LIMIT },
     { enabled: !rangeError },
   );
+
+  // Without `users:read` there is no list of accounts: offer the cashiers on this page.
+  const cashiers = new Map<string, string>();
+  for (const u of users.data ?? []) cashiers.set(u.id, u.full_name || u.email);
+  for (const s of data?.items ?? []) if (!cashiers.has(s.cashier.id)) cashiers.set(s.cashier.id, s.cashier.full_name ?? "Unnamed account");
+  if (cashierId && !cashiers.has(cashierId)) cashiers.set(cashierId, "One cashier");
 
   return (
     <>
@@ -66,6 +76,21 @@ function Shifts() {
         description="Every cashier's drawer, newest first, with how far each count was off. Open a shift to see its cash lines or close it for a cashier who left."
       />
       <Toolbar>
+        <Field label="Cashier" htmlFor="shifts-cashier">
+          <Select
+            {...fieldAria("shifts-cashier")}
+            value={cashierId}
+            onChange={(e) => setCashierId(e.target.value || null, { offset: null })}
+            sx={{ width: "208px" }}
+          >
+            <option value="">Every cashier</option>
+            {[...cashiers].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Opened from" htmlFor="shifts-from">
           <DateInput
             {...fieldAria("shifts-from")}
@@ -101,7 +126,7 @@ function Shifts() {
         <LoadingBlock label="Loading cash shifts" />
       ) : data.items.length === 0 ? (
         <EmptyState title={openOnly ? "No shift is open" : "No cash shifts match"}>
-          {openOnly ? "Every drawer has been counted." : "Widen the dates."}
+          {openOnly ? "Every drawer has been counted." : cashierId ? "Widen the dates or choose another cashier." : "Widen the dates."}
         </EmptyState>
       ) : (
         <Box sx={{ opacity: isFetching ? 0.7 : 1, transition: "opacity 150ms" }}>

@@ -39,6 +39,7 @@ import {
   fieldAria,
   type Tone,
 } from "@/components/ui";
+import { lostWriteError } from "@/lib/lostWrite";
 import { serverFormError } from "@/lib/forms";
 import { useSearchParamState } from "@/lib/hooks";
 import Box from "@mui/material/Box";
@@ -381,6 +382,11 @@ function InviteDialog({
     } catch (err) {
       if (isApiError(err) && err.status === 409) {
         setError("email", { type: "server", message: err.detail });
+        return;
+      }
+      if (isApiError(err) && err.networkError) {
+        void qc.invalidateQueries({ queryKey: adminKeys.users });
+        setTopError(await lostWriteError(qc, "The account list"));
         return;
       }
       setTopError(serverFormError(err, setError, ["email", "full_name", "role_ids"]));

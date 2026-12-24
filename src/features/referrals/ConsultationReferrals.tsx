@@ -25,6 +25,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { ReferredTo, UrgencyMark } from "./shared";
 import Box from "@mui/material/Box";
 import ForwardRounded from "@mui/icons-material/ForwardRounded";
@@ -85,8 +86,8 @@ export function ConsultationReferrals({
     >
       {unconfirmed && (
         <Notice tone="caution" title="We couldn't confirm the referral" sx={{ mb: 2 }}>
-          The connection dropped before the hospital&apos;s system answered. The list below has been reloaded: if the
-          referral is there, it was made. Refer again only if it isn&apos;t.
+          The connection dropped before the hospital&apos;s system answered.{" "}
+          <ReloadCheck>The list below has been reloaded: if the referral is there, it was made. Refer again only if it isn&apos;t.</ReloadCheck>
         </Notice>
       )}
       {error && !data ? (

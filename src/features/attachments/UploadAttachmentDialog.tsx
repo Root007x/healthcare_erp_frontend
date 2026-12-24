@@ -6,6 +6,7 @@ import { api, isApiError, type ApiError } from "@/api/client";
 import type { Attachment, AttachmentKind } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button, DateInput, Dialog, Field, FormError, Input, Notice, Select } from "@/components/ui";
+import { useCooldown } from "@/lib/hooks";
 import { fileSize } from "@/lib/format";
 import { attachmentKindLabel, options } from "@/lib/labels";
 import { hospitalToday } from "@/lib/time";
@@ -24,6 +25,9 @@ const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
  * show as they come. Someone who can't see the patient's files (the front desk) gets
  * "Uploaded" and nothing more. A lost connection may have saved it: no resend.
  */
+/** The upload limit is per hour, so the wait can be long. */
+const waitText = (s: number) => (s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`);
+
 export function UploadAttachmentDialog({
   open,
   onOpenChange,
@@ -62,6 +66,7 @@ export function UploadAttachmentDialog({
       setLost(false);
     }
   }
+  const cooldown = useCooldown();
   const mayRead = can("attachments:read");
   const today = hospitalToday();
 
@@ -107,7 +112,10 @@ export function UploadAttachmentDialog({
           onLost?.();
           onOpenChange(false);
         } else setLost(true);
-      } else setError(err);
+      } else {
+        if (isApiError(err) && err.status === 429) cooldown.start(err.retryAfter);
+        setError(err);
+      }
     }
   };
 
@@ -124,8 +132,8 @@ export function UploadAttachmentDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={() => void submit()} loading={busy} disabledReason={lost ? "Check first whether it arrived." : undefined}>
-            Upload
+          <Button variant="primary" onClick={() => void submit()} loading={busy} disabledReason={lost ? "Check first whether it arrived." : cooldown.left > 0 ? `Too many uploads. Try again in ${waitText(cooldown.left)}.` : undefined}>
+            {cooldown.left > 0 ? `Upload in ${waitText(cooldown.left)}` : "Upload"}
           </Button>
         </>
       }

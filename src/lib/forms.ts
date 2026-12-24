@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
-import { isApiError } from "@/api/client";
+import { ApiError, isApiError } from "@/api/client";
 
 /**
  * Maps a 422's `loc` paths onto form fields (guide 6.4). Drops the first element
@@ -31,7 +31,7 @@ export function applyServerErrors<T extends FieldValues>(
 /**
  * Maps a failed write onto a form: 422 field errors go to their fields; what's left
  * (a business rule, a 403 sentence, a cross-field rule) is returned for the top of the
- * form. API errors other than 422 are returned as-is so their request reference shows.
+ * form. The request reference is kept, so it shows.
  * Pass the result to `<FormError error={...} />`.
  */
 export function serverFormError<T extends FieldValues>(
@@ -41,7 +41,10 @@ export function serverFormError<T extends FieldValues>(
 ): unknown {
   const message = applyServerErrors(err, setError, fields);
   if (isApiError(err) && err.status !== 422) return err;
-  return message ? new Error(message) : null;
+  if (!message) return null;
+  return isApiError(err)
+    ? new ApiError({ status: err.status, detail: message, requestId: err.requestId, body: err.body })
+    : new Error(message);
 }
 
 /**

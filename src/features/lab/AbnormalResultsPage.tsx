@@ -33,6 +33,7 @@ import {
   apiErrorToast,
   fieldAria,
 } from "@/components/ui";
+import { reloaded } from "@/lib/lostWrite";
 import { useSearchParamState } from "@/lib/hooks";
 import { priorityLabel } from "@/lib/labels";
 import { invalidateLab, useAbnormalResults } from "./api";
@@ -128,7 +129,10 @@ export function AbnormalTable({ rows, mine, compact }: { rows: AbnormalResult[];
       toast.success(`${r.lab_test.name} for ${r.patient.full_name} marked as seen`);
     } catch (err) {
       if (isApiError(err) && err.networkError) {
-        toast.error("We couldn't confirm it was marked as seen", { description: "The list has been reloaded: check it." });
+        void invalidateLab(qc, r.patient.id);
+        toast.error("We couldn't confirm it was marked as seen", {
+          description: (await reloaded(qc)) ? "The list has been reloaded: check it." : "The list couldn't be reloaded either. Reload the page and check it.",
+        });
       } else apiErrorToast(err);
     } finally {
       void invalidateLab(qc, r.patient.id);

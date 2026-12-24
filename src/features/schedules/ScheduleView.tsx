@@ -41,6 +41,7 @@ import {
   TR,
   fieldAria,
 } from "@/components/ui";
+import { lostWriteError } from "@/lib/lostWrite";
 import { applyServerErrors, serverFormError, TIME_HHMM } from "@/lib/forms";
 import { useHospitalToday, useHospitalZone } from "@/lib/hooks";
 import { daysBetween, formatDay, WEEKDAYS, zoneShortName } from "@/lib/time";
@@ -1007,6 +1008,12 @@ function LeaveDialog({
         return;
       }
       setClashes(null);
+      if (isApiError(err) && err.networkError) {
+        void qc.invalidateQueries({ queryKey: scheduleKeys.leavesOf(doctorId) });
+        void qc.invalidateQueries({ queryKey: ["appointments", "availability"] });
+        setTopError(await lostWriteError(qc, "The leave list"));
+        return;
+      }
       setTopError(serverFormError(err, setError, ["start_date", "end_date", "reason"]));
     }
   };

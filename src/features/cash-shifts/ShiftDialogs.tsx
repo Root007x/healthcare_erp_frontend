@@ -23,6 +23,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
+import { lostWriteError } from "@/lib/lostWrite";
 import { config } from "@/config";
 import { preventEnterSubmit, serverFormError } from "@/lib/forms";
 import { fromCents, normaliseAmount, toCents } from "@/lib/money";
@@ -212,7 +213,7 @@ function CloseShiftForm({
       invalidateCashShifts(qc);
       void reload();
       if (isApiError(err) && err.networkError) {
-        setTop(new Error("The connection dropped. The shift was reloaded: if it shows as closed, it went through."));
+        setTop(await lostWriteError(qc, "The shift"));
         return;
       }
       setTop(serverFormError(err, setError, ["counted", "reason"]));

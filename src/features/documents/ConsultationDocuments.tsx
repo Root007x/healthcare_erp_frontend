@@ -8,6 +8,7 @@ import type { Certificate, ReferralLetter } from "@/api/types";
 import { invalidateDocuments, usePatientCertificates, usePatientReferralLetters } from "@/api/medicalDocuments";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button, ErrorNotice, LoadingBlock, Notice, ReasonDialog, Section } from "@/components/ui";
+import { ReloadCheck } from "@/components/ReloadCheck";
 import { CertificateDialog, ReferralLetterDialog, type IssueContext } from "./IssueDialogs";
 import { DocumentList, type Doc } from "./shared";
 import Box from "@mui/material/Box";
@@ -103,8 +104,8 @@ export function ConsultationDocuments({
     >
       {unconfirmed && (
         <Notice tone="caution" title="We couldn't confirm the document was issued" sx={{ mb: 2 }}>
-          The connection dropped before the hospital&apos;s system answered. The list below has been reloaded: if the document
-          is there, it was issued. Issue it again only if it isn&apos;t.
+          The connection dropped before the hospital&apos;s system answered.{" "}
+          <ReloadCheck>The list below has been reloaded: if the document is there, it was issued. Issue it again only if it isn&apos;t.</ReloadCheck>
         </Notice>
       )}
       {error && !(certificates.data && letters.data) ? (

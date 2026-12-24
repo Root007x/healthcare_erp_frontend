@@ -22,7 +22,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
+import { serverFormError, preventEnterSubmit } from "@/lib/forms";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatMoney, normaliseAmount, toCents } from "@/lib/money";
 import { billingKeys, invalidateAfterMoney, usePayment } from "./api";
@@ -71,7 +71,7 @@ export function RefundDialog({
   const live = usePayment(initial.id);
   const payment = live.data ?? initial;
   const [stage, setStage] = useState<Stage>({ kind: "form" });
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
 
   const reload = async () => {
     const r = await live.refetch();
@@ -124,7 +124,7 @@ export function RefundDialog({
         void live.refetch();
         invalidateAfterMoney(qc, payment.invoice_id);
       }
-      setTopError(applyServerErrors(err, setError, ["amount", "method", "reason"]));
+      setTopError(serverFormError(err, setError, ["amount", "method", "reason"]));
     }
   };
 
@@ -296,7 +296,7 @@ export function RefundDialog({
             sx={{ typography: "h2" }}
           />
         </Box>
-        <FormError message={topError} />
+        <FormError error={topError} />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" } }}>
           <Field label={`Amount (${currency})`} htmlFor="refund-amount" error={errors.amount?.message} required>
             <Input

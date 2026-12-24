@@ -25,7 +25,7 @@ import {
   Textarea,
   fieldAria,
 } from "@/components/ui";
-import { applyServerErrors, preventEnterSubmit } from "@/lib/forms";
+import { serverFormError, preventEnterSubmit } from "@/lib/forms";
 import { durationText, medicineLabel } from "@/lib/medicine";
 import { routeLabel } from "@/lib/labels";
 import { PrescribeItem } from "./PrescribeDialog";
@@ -149,7 +149,7 @@ function TemplateEditor({ template, onClose }: { template: PrescriptionTemplate 
   const qc = useQueryClient();
   const [name, setName] = useState(template?.name ?? "");
   const [nameTouched, setNameTouched] = useState(false);
-  const [topError, setTopError] = useState<string | null>(null);
+  const [topError, setTopError] = useState<unknown>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const form = useForm<PrescribeInput, unknown, PrescribeOutput>({
     resolver: zodResolver(prescribeSchema),
@@ -187,7 +187,7 @@ function TemplateEditor({ template, onClose }: { template: PrescriptionTemplate 
       onClose();
     } catch (err) {
       if (isApiError(err) && err.networkError) void invalidateTemplates(qc);
-      setTopError(applyServerErrors(err, setError, PRESCRIBE_FIELDS));
+      setTopError(serverFormError(err, setError, PRESCRIBE_FIELDS));
     }
   };
 
@@ -218,7 +218,7 @@ function TemplateEditor({ template, onClose }: { template: PrescriptionTemplate 
         noValidate
         sx={{ "& > :not(:last-child)": { mb: 2 } }}
       >
-        <FormError message={topError} />
+        <FormError error={topError} />
         {dropped.length > 0 && (
           <Box component="p" sx={{ m: 0, color: "warning.main" }} role="status">
             Left out because no longer in use: {dropped.map((i) => medicineLabel(i.medicine)).join(", ")}. Add a replacement

@@ -32,7 +32,13 @@ import { nullIfBlank } from "@/lib/forms";
 import { formatTime, formatWeekdayDay, addDays, isValidDay } from "@/lib/time";
 import { usePatient } from "@/features/patients/api";
 import { DoctorPicker, DoctorSummary } from "@/features/doctors/DoctorPicker";
-import { appointmentKeys, invalidateFrontDesk, useAppointment } from "./api";
+import {
+  appointmentKeys,
+  invalidateFrontDesk,
+  useAppointment,
+  SLOT_TAKEN,
+  slotStillFree,
+} from "./api";
 import { describeWhen } from "./actions";
 import { PatientPicker } from "./PatientPicker";
 import { DayPicker, SlotPicker } from "./SlotPicker";
@@ -263,6 +269,19 @@ function Book({
     if (!patient.value || !doctor.value || !slot || missing) return;
     setBusy(true);
     setError(null);
+    try {
+      if (!(await slotStillFree(qc, doctor.value.id, day, department || null, slot))) {
+        setSlot(null);
+        setError(new Error(SLOT_TAKEN));
+        setBusy(false);
+        return;
+      }
+    } catch (err) {
+      // Only the free times failed to load: nothing was booked and the choice stands.
+      setError(err);
+      setBusy(false);
+      return;
+    }
     try {
       const a = await api.post<Appointment>("/appointments", {
         patient_id: patient.value.id,
@@ -617,6 +636,19 @@ function RescheduleForm({ a }: { a: Appointment }) {
     if (!slot || missing) return;
     setBusy(true);
     setError(null);
+    try {
+      if (!(await slotStillFree(qc, a.doctor.id, day, department || null, slot))) {
+        setSlot(null);
+        setError(new Error(SLOT_TAKEN));
+        setBusy(false);
+        return;
+      }
+    } catch (err) {
+      // Only the free times failed to load: nothing was booked and the choice stands.
+      setError(err);
+      setBusy(false);
+      return;
+    }
     try {
       const moved = await api.post<Appointment>(`/appointments/${a.id}/reschedule`, {
         start_at: slot.start_at,
