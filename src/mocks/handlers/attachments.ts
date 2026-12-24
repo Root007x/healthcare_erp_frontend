@@ -6,7 +6,7 @@
  */
 import type { AttachmentKind } from "@/api/types";
 import { badRequest, notFound } from "../lib/errors";
-import { created, route, type Ctx } from "../lib/http";
+import { created, page, route, type Ctx } from "../lib/http";
 import { pdfDocument } from "../lib/pdf";
 import { uuid } from "../lib/random";
 import { nowIso, today } from "../lib/time";
@@ -71,7 +71,7 @@ export const attachmentHandlers = [
     (ctx: Ctx) => {
       const p = getPatient(ctx.params.patientId);
       auditCtx(ctx, { action: "attachment.listed", resource_type: "patient", resource_id: p.id, patient_id: p.id });
-      return listOf(p.id, queryBool(ctx.query, "include_withdrawn"));
+      return page(ctx, listOf(p.id, queryBool(ctx.query, "include_withdrawn")), (a) => a);
     },
     { perms: ["attachments:read"] },
   ),

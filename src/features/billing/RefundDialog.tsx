@@ -362,7 +362,8 @@ export function RefundDialog({
                 <>
                   {" "}
                   Invoice <Ident>{invoiceNumber}</Ident> will then have{" "}
-                  <MoneyText amount={amount} currency={currency} /> more owed.
+                  <MoneyText amount={amount} currency={currency} /> more owed. If they were charged too much, lower the bill
+                  with a credit note instead.
                 </>
               ) : null}{" "}
               This can&apos;t be undone.

@@ -41,9 +41,9 @@ export function FollowUpsPage() {
   );
 }
 
-/** The link that books a follow-up: patient, doctor, day and the consultation pre-filled. */
+/** The link that books a follow-up: patient, doctor, day and the consultation pre-filled. `on` finds it in the list. */
 export function bookFollowUpHref(f: FollowUp, today: string) {
-  const p = new URLSearchParams({ patient: f.patient.id, doctor: f.doctor.id, follow_up: f.consultation_id });
+  const p = new URLSearchParams({ patient: f.patient.id, doctor: f.doctor.id, follow_up: f.consultation_id, on: f.follow_up_date });
   if (f.follow_up_date > today) p.set("day", f.follow_up_date);
   return `/appointments/new?${p}`;
 }

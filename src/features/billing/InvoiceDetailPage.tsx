@@ -84,7 +84,7 @@ function InvoiceDetail() {
   const voidReason = isVoid
     ? "This invoice is already void."
     : pharmacy
-      ? "It bills dispensed medicines, so it can't be voided. Refund the payment below instead."
+      ? "It bills dispensed medicines, so it can't be voided. Someone who didn't handle this bill can lower it with a credit note instead."
       : toCents(inv.covered) > 0n
         ? "Part of it is billed to an insurer or company. Hand that claim back before voiding."
         : netPaid > 0n

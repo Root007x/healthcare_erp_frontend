@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { fetchAllPages } from "@/api/paging";
 import type { Attachment } from "@/api/types";
 
 /** A patient's files (guide 3.2), newest first; withdrawn ones only when asked. Audited. */
@@ -13,7 +13,7 @@ export function useAttachments(patientId: string, withdrawn: boolean) {
   return useQuery({
     queryKey: attachmentKeys.list(patientId, withdrawn),
     queryFn: ({ signal }) =>
-      api.get<Attachment[]>(`/patients/${patientId}/attachments`, { include_withdrawn: withdrawn || undefined }, signal),
+      fetchAllPages<Attachment>(`/patients/${patientId}/attachments`, { include_withdrawn: withdrawn || undefined }, signal),
     refetchOnWindowFocus: false,
   });
 }

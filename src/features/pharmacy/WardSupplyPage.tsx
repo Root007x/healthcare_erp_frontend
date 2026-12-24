@@ -96,7 +96,7 @@ function StaySupply({
 }: {
   orders: WardOrder[];
   usable: Map<string, number> | null;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<{ isSuccess: boolean; error: unknown }>;
 }) {
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -107,6 +107,7 @@ function StaySupply({
   /** What was asked for when no answer came, with the units on record before it. */
   const [lost, setLost] = useState<{ order: WardOrder; asked: number }[] | null>(null);
   const [checked, setChecked] = useState(false);
+  const [checkError, setCheckError] = useState<unknown>(null);
   const { patient, admission_id, admission_number } = orders[0];
   const lines = orders.flatMap((o) => (units[o.id]?.trim() ? [{ order: o, asked: Number(units[o.id]) }] : []));
 
@@ -126,8 +127,11 @@ function StaySupply({
 
   const check = async () => {
     setChecked(false);
-    await reload();
-    setChecked(true);
+    setCheckError(null);
+    const r = await reload();
+    // A failed reload leaves the old figures up, which would wrongly say "it wasn't sent".
+    if (r.isSuccess) setChecked(true);
+    else setCheckError(r.error);
   };
 
   return (
@@ -156,6 +160,7 @@ function StaySupply({
         >
           The connection dropped before the hospital&apos;s system answered. Don&apos;t send it again before checking: it would be
           taken from stock and billed twice.
+          {checkError ? <ErrorNotice error={checkError} compact sx={{ mt: 1 }} /> : null}
           {checked && (
             <Box component="ul" sx={{ mt: 1, mb: 0, pl: 2.5 }}>
               {lost.map(({ order, asked }) => {

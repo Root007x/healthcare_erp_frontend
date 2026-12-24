@@ -205,7 +205,7 @@ export function PatientHistoryTab({ patientId }: { patientId: string }) {
         </Box>
       )}
 
-      {adding && <AddEntryDialog patientId={patientId} defaultCategory={category} onClose={() => setAdding(false)} />}
+      {adding && <AddEntryDialog patientId={patientId} defaultCategory={category === "immunization" ? "" : category} onClose={() => setAdding(false)} />}
       {selected && <EntryDialog patientId={patientId} entryId={selected} onClose={() => setSelected(null)} />}
     </>
   );
@@ -239,6 +239,7 @@ function makeSchema(today: string, withReason: boolean) {
 
 type FormInput = z.input<ReturnType<typeof makeSchema>>;
 type FormOutput = z.output<ReturnType<typeof makeSchema>>;
+const VERSION_FIELDS = ["title", "details", "severity", "status", "onset_date"] as const;
 const FIELDS = ["category", "title", "details", "severity", "status", "onset_date", "change_reason"] as const;
 
 /** The category belongs to the entry, not its versions (it never changes). */
@@ -691,6 +692,14 @@ function ReviseForm({
             queryFn: ({ signal }) => fetchHistoryEntry(patientId, entry.id, signal),
             staleTime: 0,
           });
+          // Fields the user left alone follow the newer version. Otherwise the next save would
+          // send their old values back and undo the other person's change.
+          const before = toForm(baseline, entry.category);
+          const now = toForm(fresh.current, entry.category);
+          const mine = form.getValues();
+          for (const f of VERSION_FIELDS) {
+            if ((mine[f] ?? "").trim() === (before[f] ?? "").trim()) form.setValue(f, now[f]);
+          }
           setBaseline(fresh.current);
           setConflict(err.detail);
         } catch (reloadErr) {
@@ -730,7 +739,7 @@ function ReviseForm({
           <Box component="p" sx={{ mt: 0.5 }}>
             {baselineFinal
               ? "It has been withdrawn as entered in error, so it can't be revised."
-              : "Your edits are still in the form. Check them against this version, then save again."}
+              : "Your edits are still in the form, and the fields you hadn't changed now show this version. Check them, then save again."}
           </Box>
         </Notice>
       )}

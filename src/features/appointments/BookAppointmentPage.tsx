@@ -36,20 +36,21 @@ import { appointmentKeys, invalidateFrontDesk, useAppointment } from "./api";
 import { describeWhen } from "./actions";
 import { PatientPicker } from "./PatientPicker";
 import { DayPicker, SlotPicker } from "./SlotPicker";
-import { parseChoice, referralDepartment, referralMismatch, useVisitFor, VisitForSection } from "./VisitFor";
+import { parseChoice, referralDepartment, referralMismatch, useVisitFor, visitForProblem, VisitForSection } from "./VisitFor";
 import Box from "@mui/material/Box";
 
 const TEXT_MAX = 500;
 
-type PresetLinks = { followUp: string | null; referral: string | null };
+type PresetLinks = { followUp: string | null; referral: string | null; on: string | null };
 
 export function BookAppointmentPage() {
   const params = useSearchParams();
   const rescheduleId = params.get("reschedule");
   const presetPatient = params.get("patient");
   const presetDoctor = params.get("doctor");
-  // Ids only (guide: no clinical text in URLs): from the follow-up and referral lists.
-  const presetLinks = { followUp: params.get("follow_up"), referral: params.get("referral") };
+  // Ids and a date only (guide: no clinical text in URLs): from the follow-up and referral lists.
+  const on = params.get("on");
+  const presetLinks = { followUp: params.get("follow_up"), referral: params.get("referral"), on: on && isValidDay(on) ? on : null };
 
   if (rescheduleId) {
     return (
@@ -256,7 +257,7 @@ function Book({
           ? "Choose a free time."
           : reason.trim().length > TEXT_MAX
             ? "Shorten the reason for visit."
-            : null;
+            : visitForProblem(visitFor, choice);
 
   const submit = async () => {
     if (!patient.value || !doctor.value || !slot || missing) return;
@@ -430,7 +431,7 @@ function WalkIn({
             ? "Choose the department."
             : reason.trim().length > TEXT_MAX
               ? "Shorten the reason for visit."
-              : null;
+              : visitForProblem(visitFor, choice);
 
   const submit = async () => {
     if (!patient.value || !doctor.value || !departmentId || missing) return;

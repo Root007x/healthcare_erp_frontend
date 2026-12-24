@@ -30,7 +30,7 @@ import {
 } from "@/components/ui";
 import { useHospitalToday, useOffset, useSearchParamState } from "@/lib/hooks";
 import { options, referralStateLabel } from "@/lib/labels";
-import { addDays, formatDay, formatTime, isValidDay } from "@/lib/time";
+import { addDays, formatDay, formatTime, hospitalDayOf, isValidDay } from "@/lib/time";
 import { ReferralDialog, ReferralStateMark, ReferredTo, UrgencyMark, rangeProblem } from "./shared";
 import Box from "@mui/material/Box";
 
@@ -45,8 +45,8 @@ export function ReferralsPage() {
 }
 
 /** The link that books a referral: patient, the named doctor (if any) and the referral. */
-export function bookReferralHref(r: Pick<ReferralListed, "id" | "patient" | "to_doctor">) {
-  const p = new URLSearchParams({ patient: r.patient.id, referral: r.id });
+export function bookReferralHref(r: Pick<ReferralListed, "id" | "patient" | "to_doctor" | "referred_at">) {
+  const p = new URLSearchParams({ patient: r.patient.id, referral: r.id, on: hospitalDayOf(r.referred_at) });
   if (r.to_doctor) p.set("doctor", r.to_doctor.id);
   return `/appointments/new?${p}`;
 }

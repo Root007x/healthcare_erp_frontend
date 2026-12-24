@@ -14,13 +14,13 @@ import { addDays } from "@/lib/time";
 export const followUpKeys = {
   all: ["follow-ups"] as const,
   list: (filters: FollowUpFilters) => ["follow-ups", "list", filters] as const,
-  open: (today: string) => ["follow-ups", "open", today] as const,
+  open: (today: string, on: string | null) => ["follow-ups", "open", today, on] as const,
 };
 
 export const referralKeys = {
   all: ["referrals"] as const,
   list: (filters: ReferralFilters) => ["referrals", "list", filters] as const,
-  pending: (today: string) => ["referrals", "pending", today] as const,
+  pending: (today: string, on: string | null) => ["referrals", "pending", today, on] as const,
   detail: (id: string) => ["referrals", "detail", id] as const,
   byPatient: (patientId: string) => ["referrals", "by-patient", patientId] as const,
 };
@@ -70,33 +70,46 @@ export function useReferrals(filters: ReferralFilters, enabled = true) {
   });
 }
 
+/** Neither list may span more than 92 days, both ends included. */
+const SPAN = 91;
+
 /**
- * Open follow-ups (due or missed) dated from 60 days back to 30 ahead, the widest the
- * list allows (92 days), for "Is this the follow-up of ...?" when booking. The list
- * has no patient filter, so screens pick the patient's own out of it.
+ * Open follow-ups (due or missed) for "Is this the follow-up of ...?" when booking: three
+ * months back and three ahead, further than anyone can book. `on` is the date of the
+ * follow-up a link names, read as well when it lies outside. The list has no patient
+ * filter, so screens pick the patient's own out of it.
  */
-export function useOpenFollowUps(today: string, enabled = true) {
+export function useOpenFollowUps(today: string, on: string | null, enabled = true) {
+  const from = addDays(today, -SPAN);
+  const to = addDays(today, 1 + SPAN);
+  const extra = on && (on < from || on > to) ? on : null;
   return useQuery({
-    queryKey: followUpKeys.open(today),
+    queryKey: followUpKeys.open(today, extra),
     queryFn: async ({ signal }) => {
-      const rows = await fetchAllPages<FollowUp>(
-        "/follow-ups",
-        { date_from: addDays(today, -60), date_to: addDays(today, 30) },
-        signal,
-      );
-      return rows.filter((f) => f.state === "due" || f.state === "missed");
+      const read = (date_from: string, date_to: string) => fetchAllPages<FollowUp>("/follow-ups", { date_from, date_to }, signal);
+      const rows = await Promise.all([
+        read(from, today),
+        read(addDays(today, 1), to),
+        ...(extra ? [read(extra, extra)] : []),
+      ]);
+      return rows.flat().filter((f) => f.state === "due" || f.state === "missed");
     },
     enabled,
     staleTime: 30_000,
   });
 }
 
-/** Referrals not yet booked, made in the last 91 days: offered when booking. */
-export function usePendingReferrals(today: string, enabled = true) {
+/** Referrals not yet booked, made in the last three months or on the day a link names (`on`). */
+export function usePendingReferrals(today: string, on: string | null, enabled = true) {
+  const from = addDays(today, -SPAN);
+  const extra = on && on < from ? on : null;
   return useQuery({
-    queryKey: referralKeys.pending(today),
-    queryFn: ({ signal }) =>
-      fetchAllPages<ReferralListed>("/referrals", { date_from: addDays(today, -91), date_to: today, state: "pending" }, signal),
+    queryKey: referralKeys.pending(today, extra),
+    queryFn: async ({ signal }) => {
+      const read = (date_from: string, date_to: string) =>
+        fetchAllPages<ReferralListed>("/referrals", { date_from, date_to, state: "pending" }, signal);
+      return (await Promise.all([read(from, today), ...(extra ? [read(extra, extra)] : [])])).flat();
+    },
     enabled,
     staleTime: 30_000,
   });

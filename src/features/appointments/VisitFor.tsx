@@ -3,7 +3,7 @@
 import type { Doctor, FollowUp, ReferralListed } from "@/api/types";
 import { useOpenFollowUps, usePendingReferrals } from "@/api/referrals";
 import { useAuth } from "@/auth/AuthProvider";
-import { Field, LoadingBlock, Notice, Section, Select } from "@/components/ui";
+import { Button, ErrorNotice, Field, LoadingBlock, Notice, Section, Select } from "@/components/ui";
 import { formatDay } from "@/lib/time";
 import Box from "@mui/material/Box";
 
@@ -13,11 +13,11 @@ import Box from "@mui/material/Box";
  * patient has an open one the desk is asked. The choice is "fu:<consultation id>",
  * "ref:<referral id>" or "" (ordinary).
  */
-export function useVisitFor(patientId: string | undefined, today: string, preset: { followUp: string | null; referral: string | null }) {
+export function useVisitFor(patientId: string | undefined, today: string, preset: { followUp: string | null; referral: string | null; on: string | null }) {
   const { can } = useAuth();
   const enabled = !!patientId && can("appointments:read");
-  const followUps = useOpenFollowUps(today, enabled);
-  const referrals = usePendingReferrals(today, enabled);
+  const followUps = useOpenFollowUps(today, preset.followUp ? preset.on : null, enabled);
+  const referrals = usePendingReferrals(today, preset.referral ? preset.on : null, enabled);
   const mine = {
     followUps: (followUps.data ?? []).filter((f) => f.patient.id === patientId),
     referrals: (referrals.data ?? []).filter((r) => r.patient.id === patientId),
@@ -26,7 +26,12 @@ export function useVisitFor(patientId: string | undefined, today: string, preset
   return {
     enabled,
     loading: enabled && (followUps.isPending || referrals.isPending),
-    error: followUps.error ?? referrals.error,
+    /** Nothing loaded for one of them, so the patient's may be missing from the choices. */
+    error: (followUps.data ? null : followUps.error) ?? (referrals.data ? null : referrals.error),
+    retry: () => {
+      if (followUps.error) void followUps.refetch();
+      if (referrals.error) void referrals.refetch();
+    },
     presetChoice,
     ...mine,
   };
@@ -46,6 +51,18 @@ export function parseChoice(choice: string, v: VisitForState) {
       ...(referral ? { referral_id: referral.id } : {}),
     },
   };
+}
+
+/**
+ * Why the visit can't be booked yet: booking before the lists are in, or with a linked
+ * follow-up that didn't load, would make an ordinary visit without anyone noticing.
+ */
+export function visitForProblem(v: VisitForState, choice: string): string | null {
+  if (v.loading) return "Checking for follow-ups and referrals.";
+  if (v.error && choice && !parseChoice(choice, v).followUp && !parseChoice(choice, v).referral) {
+    return "Load the follow-up or referral first, or book an ordinary visit.";
+  }
+  return null;
 }
 
 /** Why a referral can't be booked with this doctor and department, as the server would say (guide 3.3). */
@@ -102,6 +119,22 @@ export function VisitForSection({
     return (
       <Section title="This visit is">
         <LoadingBlock label="Checking for follow-ups and referrals" sx={{ py: 2 }} />
+      </Section>
+    );
+  }
+  if (v.error) {
+    return (
+      <Section title="This visit is">
+        <ErrorNotice error={v.error} onRetry={v.retry} compact />
+        <Box component="p" sx={{ mt: 1, mb: 0, typography: "body2", color: "text.secondary" }}>
+          The patient&apos;s follow-ups and referrals couldn&apos;t be loaded. A visit booked now is an ordinary one and doesn&apos;t
+          count for them.
+        </Box>
+        {choice !== "" && (
+          <Button size="sm" sx={{ mt: 1 }} onClick={() => onChange("")}>
+            Book an ordinary visit
+          </Button>
+        )}
       </Section>
     );
   }
