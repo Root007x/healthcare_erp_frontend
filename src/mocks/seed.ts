@@ -30,6 +30,7 @@ import {
   audit,
   bedDays,
   byId,
+  claimFigures,
   createInvoice,
   diagnosisLine,
   dispense,
@@ -42,6 +43,7 @@ import {
   nextNumber,
   nextQueueNumber,
   personRef,
+  policyShare,
   recordPayment,
   recordRefund,
   scheduleSlots,
@@ -87,7 +89,9 @@ import {
   type CashShiftRow,
   type MedicineReturnRow,
   type DeliveryRow,
+  type ClaimRow,
   type DoctorPayoutRow,
+  type PayerPaymentRow,
   type PayerRow,
   type PolicyRow,
   type PurchaseOrderRow,
@@ -2926,41 +2930,6 @@ export function seed() {
     log(at(addDays(T, -2), "13:12"), FRONT, "admission.cancelled", "admission", wrong.id, wrong.patient_id, {});
   }
 
-  /* ------------------------------------------ insurers and companies */
-
-  // Guide 3.9: two insurers and an employer (and one retired insurer), and who they cover.
-  const payer = (name: string, kind: "insurance" | "corporate", contact: string, phone: string, email: string, address: string, active = true): PayerRow => {
-    const t = iso(at(addDays(T, -200), "10:00"));
-    const p: PayerRow = { id: uuid(), name, kind, contact_person: contact, phone, email, address, is_active: active, created_at: t, updated_at: t };
-    db.payers.push(p);
-    return p;
-  };
-  const greenLife = payer("Green Life Insurance", "insurance", "Farzana Haque, claims desk", "+880 2 5550 1200", "claims@greenlife.example", "14 Example Road, Dhaka");
-  const demoTextiles = payer("Demo Textiles Ltd", "corporate", "Rafi Karim, HR", "+880 2 5550 3400", "hr@demotextiles.example", "Plot 7, Example Industrial Area, Gazipur");
-  payer("Sample Mutual", "insurance", "Policy office", "+880 2 5550 7788", "office@samplemutual.example", "Example Avenue, Chattogram");
-  const oldMutual = payer("Old Mutual Example", "insurance", "Closed", "+880 2 5550 0001", "info@oldmutual.example", "Example Lane, Dhaka", false);
-  const policy = (p: PatientRow, by: PayerRow, member: string, percent: string, from: string | null, until: string | null, setBy: PersonRef = FRONT, active = true): PolicyRow => {
-    const t = iso(at(addDays(T, -60), "11:00"));
-    const row: PolicyRow = {
-      id: uuid(), patient_id: p.id, payer_id: by.id, member_number: member, cover_percent: percent,
-      valid_from: from, valid_until: until, is_active: active, set_by: setBy, created_at: t, updated_at: t,
-    };
-    db.policies.push(row);
-    return row;
-  };
-  // The first three have an unpaid bill to claim, newest first; one policy ran out last year.
-  const billable = [...new Set(
-    db.invoices
-      .filter((i) => !i.void && !i.admission_id && !i.dispensation_id && i.issued_by.id === FRONT.id && owedOn(i) >= 50000)
-      .sort((a, b) => b.issued_at.localeCompare(a.issued_at))
-      .map((i) => i.patient_id),
-  )].map((id) => byId(db.patients, id)!).filter((p) => !p.merged_into);
-  billable.slice(0, 8).forEach((p, i) => {
-    const insurer = i % 3 === 2 ? demoTextiles : greenLife;
-    policy(p, insurer, insurer === greenLife ? `GL-${440100 + i * 37}` : `EMP/${2210 + i}`, insurer === greenLife ? "80.00" : "100.00", addDays(T, -90), addDays(T, 275));
-  });
-  if (billable[0]) policy(billable[0], oldMutual, "OM-99120", "50.00", addDays(T, -800), addDays(T, -435), FRONT, false);
-
   /* --------------------------------------------- doctors' payouts */
 
   // Guide 3.9: a payout pays every share earned until then. The accountant paid Dr Rahman
@@ -2991,6 +2960,93 @@ export function seed() {
   payOut(demo.row.id, 21, "TRX 90112");
   payOut(doctors[1].row.id, 14, "TRX 90388");
   payOut(demo.row.id, 7, "TRX 90571", "Fees up to last week");
+
+  /* ------------------------------------------ insurers and companies */
+
+  // Guide 3.9: two insurers and an employer (and one retired insurer), and who they cover.
+  const payer = (name: string, kind: "insurance" | "corporate", contact: string, phone: string, email: string, address: string, active = true): PayerRow => {
+    const t = iso(at(addDays(T, -200), "10:00"));
+    const p: PayerRow = { id: uuid(), name, kind, contact_person: contact, phone, email, address, is_active: active, created_at: t, updated_at: t };
+    db.payers.push(p);
+    return p;
+  };
+  const greenLife = payer("Green Life Insurance", "insurance", "Farzana Haque, claims desk", "+880 2 5550 1200", "claims@greenlife.example", "14 Example Road, Dhaka");
+  const demoTextiles = payer("Demo Textiles Ltd", "corporate", "Rafi Karim, HR", "+880 2 5550 3400", "hr@demotextiles.example", "Plot 7, Example Industrial Area, Gazipur");
+  payer("Sample Mutual", "insurance", "Policy office", "+880 2 5550 7788", "office@samplemutual.example", "Example Avenue, Chattogram");
+  const oldMutual = payer("Old Mutual Example", "insurance", "Closed", "+880 2 5550 0001", "info@oldmutual.example", "Example Lane, Dhaka", false);
+  const policy = (p: PatientRow, by: PayerRow, member: string, percent: string, from: string | null, until: string | null, setBy: PersonRef = FRONT, active = true): PolicyRow => {
+    const t = iso(at(addDays(T, -60), "11:00"));
+    const row: PolicyRow = {
+      id: uuid(), patient_id: p.id, payer_id: by.id, member_number: member, cover_percent: percent,
+      valid_from: from, valid_until: until, is_active: active, set_by: setBy, created_at: t, updated_at: t,
+    };
+    db.policies.push(row);
+    return row;
+  };
+  const owing = db.invoices
+    .filter((i) => !i.void && !i.admission_id && !i.dispensation_id && i.issued_by.id === FRONT.id && owedOn(i) >= 25000)
+    .filter((i) => !byId(db.patients, i.patient_id)!.merged_into)
+    .sort((a, b) => b.issued_at.localeCompare(a.issued_at));
+  const covered = new Set<Uuid>();
+  /** The newest unpaid bill at least that old, of a patient not covered yet, and their new policy. */
+  const cover = (minAge: number, by: PayerRow, member: string, percent: string, setBy: PersonRef = ADMIN) => {
+    const inv = owing.find((i) => daysOld(i) >= minAge && !covered.has(i.patient_id));
+    if (!inv) return null;
+    covered.add(inv.patient_id);
+    return { inv, pol: policy(byId(db.patients, inv.patient_id)!, by, member, percent, addDays(T, -90), addDays(T, 275), setBy) };
+  };
+  // Three with an unpaid bill nobody has claimed yet; the first also has a policy that ran out.
+  const first = cover(0, greenLife, "GL-440100", "80.00");
+  cover(0, greenLife, "GL-440137", "80.00", FRONT);
+  cover(0, demoTextiles, "EMP/2212", "100.00");
+  if (first) policy(byId(db.patients, first.inv.patient_id)!, oldMutual, "OM-99120", "50.00", addDays(T, -800), addDays(T, -435), FRONT, false);
+
+  // Claims in every state. The front desk made them, so the accountant can settle them,
+  // except CLM-000006, which the accountant made. One was made by whoever set the policy.
+  const claim = (minAge: number, by: PayerRow, member: string, percent: string, approval: string | null, who: PersonRef = FRONT, setBy: PersonRef = ADMIN) => {
+    const hit = cover(minAge, by, member, percent, setBy);
+    if (!hit) return null;
+    const t = Date.parse(hit.inv.issued_at) + 20 * MIN;
+    const c: ClaimRow = {
+      id: uuid(), number: nextNumber("claim"), invoice_id: hit.inv.id, payer_id: by.id, member_number: member, cover_percent: percent,
+      policy_set_by_id: setBy.id, approval_reference: approval, amount: money(Math.min(policyShare(hit.inv, percent), owedOn(hit.inv))),
+      claimed_by: who, claimed_at: iso(t), adjustments: [], refunds: [],
+    };
+    db.claims.push(c);
+    log(t, who, "claim.made", "payer_claim", c.id, hit.inv.patient_id, { number: c.number, invoice: hit.inv.number, amount: c.amount });
+    return c;
+  };
+  const payerPaid = (by: PayerRow, back: number, reference: string, parts: [ClaimRow | null, number][], bounced?: string) => {
+    const lines = parts.flatMap(([c, share]) => (c ? [{ claim_id: c.id, amount: money(Math.round((cents(c.amount) * share) / 100) * 100 || cents(c.amount)) }] : []));
+    if (!lines.length) return;
+    const t = at(addDays(T, -back), "15:00");
+    const p: PayerPaymentRow = {
+      id: uuid(), number: nextNumber("payerPayment"), payer_id: by.id, amount: money(lines.reduce((s, l) => s + cents(l.amount), 0)),
+      method: "bank_transfer", reference, received_by: ACCOUNTS, received_at: iso(t), lines,
+      reversal: bounced ? { reason: bounced, reversed_by: ACCOUNTS, reversed_at: iso(t + 22 * HOUR) } : null,
+    };
+    db.payerPayments.push(p);
+    log(t, ACCOUNTS, "payer_payment.received", "payer_payment", p.id, null, { number: p.number, amount: p.amount });
+  };
+  claim(6, greenLife, "GL-440311", "80.00", "AP-7781");
+  claim(6, greenLife, "GL-440348", "80.00", null, FRONT, FRONT);
+  const partPaid = claim(8, greenLife, "GL-440385", "80.00", "AP-7702");
+  const wroteOff = claim(8, greenLife, "GL-440422", "80.00", "AP-7655");
+  const company = claim(8, demoTextiles, "EMP/2230", "100.00", null);
+  claim(8, greenLife, "GL-440459", "80.00", "AP-7690", ACCOUNTS);
+  const refused = claim(8, demoTextiles, "EMP/2241", "100.00", null);
+  payerPaid(greenLife, 5, "CHQ 004412", [[partPaid, 0.5]], "The cheque bounced");
+  payerPaid(greenLife, 2, "TRX 55120", [[partPaid, 0.5], [wroteOff, 0.75]]);
+  payerPaid(demoTextiles, 3, "TRX 71190", [[company, 1]]);
+  const adjust = (c: ClaimRow | null, kind: "back_to_patient" | "written_off", reason: string, back: number) => {
+    const left = c ? claimFigures(c).outstanding : 0;
+    if (!c || left <= 0) return;
+    const t = at(addDays(T, -back), "16:20");
+    c.adjustments.push({ id: uuid(), kind, amount: money(left), reason, recorded_by: ACCOUNTS, recorded_at: iso(t), reversal: null });
+    log(t, ACCOUNTS, "claim.adjusted", "payer_claim", c.id, byId(db.invoices, c.invoice_id)!.patient_id, { number: c.number, kind, amount: money(left) });
+  };
+  adjust(wroteOff, "written_off", "The insurer's tariff is lower; the manager agreed to write off the rest", 1);
+  adjust(refused, "back_to_patient", "Left the company before the visit", 4);
 
   db.audit.sort((x, y) => x.at.localeCompare(y.at));
 }

@@ -85,8 +85,11 @@
  *   report, a CT head drafted by the radiographer for the radiologist to sign, and an
  *   ultrasound not billed yet. The front desk ordered an outside doctor's knee X-ray.
  *   Insurers and companies: Green Life Insurance and Demo Textiles cover the patients with
- *   the newest unpaid bills (Old Mutual Example is retired). The manager keeps the register,
- *   the front desk records policies.
+ *   the three newest unpaid bills, not claimed yet (Old Mutual Example is retired). The
+ *   manager keeps the register, the front desk records policies and claims. Claims: two
+ *   open (one made by whoever set the policy), one half paid after a bounced cheque, one
+ *   paid and partly written off, one settled, one handed back, and one the accountant made
+ *   and so can't settle.
  *   Doctors' fees: most consultation fees carry a share (70% or 60%; some doctors none).
  *   The accountant has paid Dr Rahman twice and a colleague once; what came in since is
  *   ready to pay out.

@@ -38,7 +38,8 @@ const DB_PREFIX = "erp.mock.db.";
 // v25 to v29: wards, beds, admissions, their deposits and ward care.
 // v30: doctors' shares on invoice lines, and their payouts.
 // v31: insurers and companies, and patients' policies.
-const DB_KEY = `${DB_PREFIX}v31`;
+// v32: claims on payers, and what the payers paid.
+const DB_KEY = `${DB_PREFIX}v32`;
 const AUTH_KEY = "erp.mock.auth.v1";
 
 /**

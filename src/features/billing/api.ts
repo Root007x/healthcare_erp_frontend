@@ -3,6 +3,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { invalidateCashShifts } from "@/api/cashShifts";
+import { invalidateClaims } from "@/api/payers";
 import type {
   Appointment,
   CreditKind,
@@ -74,7 +75,8 @@ export const billingKeys = {
 
 /**
  * Everything a money write can change (guide 9.2): the invoice, its payments, the
- * patient's balance, invoice lists, the cashier's drawer and the dashboard's figures.
+ * patient's balance, invoice lists, claims on insurers, the cashier's drawer and the
+ * dashboard's figures.
  */
 export function invalidateAfterMoney(qc: QueryClient, invoiceId?: string) {
   if (invoiceId) void qc.invalidateQueries({ queryKey: billingKeys.invoice(invoiceId) });
@@ -85,6 +87,7 @@ export function invalidateAfterMoney(qc: QueryClient, invoiceId?: string) {
   void qc.invalidateQueries({ queryKey: ["reports"] });
   void qc.invalidateQueries({ queryKey: billingKeys.creditNotesAll });
   invalidateCashShifts(qc);
+  invalidateClaims(qc);
 }
 
 /* ---------------------------------------------------------------- queries */

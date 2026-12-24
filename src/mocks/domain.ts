@@ -6,6 +6,7 @@ import type {
   AppointmentEvent,
   ConsultationVersion,
   AppointmentEventType,
+  ClaimStatus,
   Day,
   InvoiceStatus,
   LabAgeUnit,
@@ -30,6 +31,7 @@ import {
   type AppointmentRow,
   type BatchRow,
   type CashShiftRow,
+  type ClaimRow,
   type DispensationRow,
   type InvoiceLineRow,
   type InvoiceRow,
@@ -154,6 +156,12 @@ export function nextNumber(kind: keyof typeof db.counters): string {
       return `DR-${n}`;
     case "payout":
       return `PAYOUT-${n}`;
+    case "claim":
+      return `CLM-${n}`;
+    case "payerPayment":
+      return `PRCPT-${n}`;
+    case "payerRefund":
+      return `PRFND-${n}`;
   }
 }
 
@@ -376,7 +384,7 @@ export interface InvoiceFigures {
 /**
  * Guide 7.5: status and balance are calculated, never stored.
  * balance = total - returned - credited - covered - (paid - refunded).
- * The mock has no claims on payers yet, so `covered` and `payer_due` are 0.
+ * `covered` is what insurers and companies were billed, `payer_due` what they still owe of it.
  */
 export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const payments = db.payments.filter((p) => p.invoice_id === inv.id);
@@ -385,14 +393,21 @@ export function invoiceFigures(inv: InvoiceRow): InvoiceFigures {
   const net = paid - refunded;
   const returned = returnedOn(inv.id);
   const credited = creditedOn(inv.id);
-  const covered = 0;
-  const payer_due = 0;
+  const claims = db.claims.filter((c) => c.invoice_id === inv.id).map(claimFigures);
+  const covered = claims.reduce((s, c) => s + c.covered, 0);
+  const payer_due = claims.reduce((s, c) => s + c.outstanding, 0);
   const total = cents(inv.total);
   const base = { paid, refunded, net, returned, credited, covered, payer_due };
   if (inv.void) return { ...base, balance: 0, status: "void" };
   const balance = total - returned - credited - covered - net;
   const status: InvoiceStatus =
-    balance <= 0 ? (payer_due > 0 ? "awaiting_payer" : "paid") : net > 0 ? "partially_paid" : "unpaid";
+    balance <= 0
+      ? payer_due > 0
+        ? "awaiting_payer"
+        : "paid"
+      : net > 0 || claims.some((c) => c.received > 0)
+        ? "partially_paid"
+        : "unpaid";
   return { ...base, balance, status };
 }
 
@@ -529,12 +544,71 @@ export function creditedOnLine(lineId: Uuid): number {
     .reduce((s, n) => s + cents(n.amount), 0);
 }
 
+/* ------------------------------------------ claims on insurers, companies */
+
+/** How to make a covered invoice the patient's again, for what can't be done meanwhile. */
+export const UNDO_COVER =
+  "hand the claim back to the patient first (refund the payer if it paid, or reverse its payment if that never arrived; take back a write-off before that)";
+
+/** What became of a claim, in cents (backend `PayerClaim`'s calculated columns). */
+export function claimFigures(c: ClaimRow) {
+  const sum = (rows: { amount: Money; reversal: unknown }[]) => rows.filter((r) => !r.reversal).reduce((s, r) => s + cents(r.amount), 0);
+  const handed_back = sum(c.adjustments.filter((a) => a.kind === "back_to_patient"));
+  const written_off = sum(c.adjustments.filter((a) => a.kind === "written_off"));
+  const refunded = sum(c.refunds);
+  let paid = 0;
+  for (const p of db.payerPayments) if (!p.reversal) for (const l of p.lines) if (l.claim_id === c.id) paid += cents(l.amount);
+  const received = paid - refunded;
+  const covered = cents(c.amount) - handed_back;
+  const outstanding = covered - written_off - received;
+  const status: ClaimStatus = covered <= 0 ? "handed_back" : outstanding > 0 ? "open" : "settled";
+  return { handed_back, written_off, refunded, received, covered, outstanding, status };
+}
+
+/** What one payer covers of an invoice now, in cents. */
+export const coveredBy = (invoiceId: Uuid, payerId: Uuid) =>
+  db.claims.filter((c) => c.invoice_id === invoiceId && c.payer_id === payerId).reduce((s, c) => s + claimFigures(c).covered, 0);
+
+/** The policy's share of the bill in cents, half a paisa rounded up. */
+export function policyShare(inv: InvoiceRow, percent: string): number {
+  const bill = cents(inv.total) - returnedOn(inv.id) - creditedOn(inv.id);
+  return Math.floor((bill * cents(percent) + 5000) / 10_000);
+}
+
+/** Insurers and companies with something outstanding, by how long ago the claims were made. */
+export function payerDuesRows(asOf: string = today()) {
+  return db.payers
+    .map((payer) => {
+      const open = db.claims
+        .filter((c) => c.payer_id === payer.id)
+        .map((c) => ({ day: dayOf(c.claimed_at), due: claimFigures(c).outstanding }))
+        .filter((c) => c.due > 0);
+      const aged = (from: number, to: number) =>
+        open.filter((c) => daysBetween(c.day, asOf) >= from && daysBetween(c.day, asOf) <= to).reduce((s, c) => s + c.due, 0);
+      return {
+        payer_id: payer.id,
+        name: payer.name,
+        kind: payer.kind,
+        oldest_claim_date: open.map((c) => c.day).sort()[0] ?? "",
+        open_claims: open.length,
+        due: open.reduce((s, c) => s + c.due, 0),
+        current: money(aged(0, 30)),
+        days_31_60: money(aged(31, 60)),
+        days_61_90: money(aged(61, 90)),
+        over_90: money(aged(91, Infinity)),
+      };
+    })
+    .filter((r) => r.due > 0)
+    .sort((a, b) => b.due - a.due || a.name.localeCompare(b.name))
+    .map(({ due, ...r }) => ({ ...r, outstanding: money(due) }));
+}
+
 /* ------------------------------------------------- doctors' fee shares */
 
 /**
  * What a line's doctor is owed of it now, in cents (backend `doctor_payout.py`): the
  * share fixed at issue, lowered by credit notes on the line and, in proportion, by what
- * was taken off the bill as a whole.
+ * was taken off the bill as a whole or written off for a payer.
  */
 export function payableShare(inv: InvoiceRow, line: InvoiceLineRow): number {
   if (!line.doctor_share) return 0;
@@ -544,7 +618,8 @@ export function payableShare(inv: InvoiceRow, line: InvoiceLineRow): number {
   const full = BigInt(cents(line.amount)) * BigInt(total);
   const left = full - BigInt(creditedOnLine(line.id)) * BigInt(cents(inv.subtotal));
   const linesLeft = total - onLines;
-  const collected = total - creditedOn(inv.id);
+  const writtenOff = db.claims.filter((c) => c.invoice_id === inv.id).reduce((s, c) => s + claimFigures(c).written_off, 0);
+  const collected = total - creditedOn(inv.id) - writtenOff;
   if (full <= 0n || left <= 0n || linesLeft <= 0 || collected <= 0) return 0;
   return Number((BigInt(cents(line.doctor_share)) * left * BigInt(collected)) / (full * BigInt(linesLeft)));
 }

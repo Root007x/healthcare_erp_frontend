@@ -60,6 +60,9 @@ import type {
   Medicine,
   Money,
   Patient,
+  ClaimAdjustment,
+  PayerPayment,
+  PayerRefund,
   Payer,
   Payment,
   Permission,
@@ -477,6 +480,27 @@ export interface ImagingOrderRow
 }
 
 export type PayerRow = Payer;
+/** Figures are calculated from the adjustments, refunds and payer payments. */
+export interface ClaimRow {
+  id: Uuid;
+  number: string;
+  invoice_id: Uuid;
+  payer_id: Uuid;
+  /** As they were when the claim was made. */
+  member_number: string;
+  cover_percent: string;
+  policy_set_by_id: Uuid | null;
+  approval_reference: string | null;
+  amount: Money;
+  claimed_by: PersonRef;
+  claimed_at: Instant;
+  adjustments: ClaimAdjustment[];
+  refunds: PayerRefund[];
+}
+export interface PayerPaymentRow extends Omit<PayerPayment, "payer" | "claims"> {
+  payer_id: Uuid;
+  lines: { claim_id: Uuid; amount: Money }[];
+}
 export type PolicyRow = Omit<Policy, "payer"> & { payer_id: Uuid };
 
 /** What a doctor was paid: every share earned until then (guide 3.9). */
@@ -589,6 +613,8 @@ export interface Store {
   doctorPayouts: DoctorPayoutRow[];
   payers: PayerRow[];
   policies: PolicyRow[];
+  claims: ClaimRow[];
+  payerPayments: PayerPaymentRow[];
   medicines: MedicineRow[];
   batches: BatchRow[];
   movements: MovementRow[];
@@ -618,6 +644,9 @@ export interface Store {
     deposit: number;
     depositRefund: number;
     payout: number;
+    claim: number;
+    payerPayment: number;
+    payerRefund: number;
   };
 }
 
@@ -674,12 +703,14 @@ export function emptyStore(): Store {
     doctorPayouts: [],
     payers: [],
     policies: [],
+    claims: [],
+    payerPayments: [],
     medicines: [],
     batches: [],
     movements: [],
     dispensations: [],
     audit: [],
-    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0, deposit: 0, depositRefund: 0, payout: 0 },
+    counters: { patient: 0, employee: 0, invoice: 0, receipt: 0, refund: 0, creditNote: 0, medicineReturn: 0, purchaseOrder: 0, delivery: 0, supplierInvoice: 0, supplierPayment: 0, supplierReturn: 0, certificate: 0, referralLetter: 0, shift: 0, birth: 0, death: 0, labOrder: 0, imagingOrder: 0, admission: 0, deposit: 0, depositRefund: 0, payout: 0, claim: 0, payerPayment: 0, payerRefund: 0 },
   };
 }
 

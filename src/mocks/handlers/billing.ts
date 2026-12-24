@@ -22,6 +22,7 @@ import {
   recordPayment,
   recordRefund,
   sharePaidOut,
+  UNDO_COVER,
   type NewLine,
 } from "../domain";
 import { badRequest, conflict, forbidden } from "../lib/errors";
@@ -327,6 +328,9 @@ export const billingHandlers = [
       if (inv.items.some((l) => sharePaidOut(l.id))) {
         throw badRequest("A doctor has been paid their share of this invoice, so it can't be voided; issue a credit note instead");
       }
+      if (invoiceFigures(inv).covered > 0) {
+        throw badRequest(`An insurer or company covers part of this invoice, so it can't be voided: ${UNDO_COVER}`);
+      }
       if (invoiceFigures(inv).net !== 0) throw badRequest("Refund the payments on this invoice before voiding it");
       inv.void = { reason: reason!, voided_by: ctx.actor, voided_at: nowIso() };
       auditCtx(ctx, { action: "invoice.voided", resource_type: "invoice", resource_id: inv.id, patient_id: inv.patient_id, details: { number: inv.number } });
@@ -352,12 +356,20 @@ export const billingHandlers = [
       if (inv.void) throw badRequest("This invoice is void");
       const handled =
         inv.issued_by.id === ctx.user.id ||
-        db.payments.some((p) => p.invoice_id === inv.id && p.received_by.id === ctx.user.id);
+        db.payments.some((p) => p.invoice_id === inv.id && p.received_by.id === ctx.user.id) ||
+        db.claims.some((c) => c.invoice_id === inv.id && (c.claimed_by.id === ctx.user.id || c.policy_set_by_id === ctx.user.id));
       if (handled) throw forbidden(HANDLED_IT);
       const f = invoiceFigures(inv);
+      if (kind === "correction" && f.covered > 0) {
+        throw badRequest(`An insurer or company has a claim on this invoice: ${UNDO_COVER}, then correct it`);
+      }
       const bill = cents(inv.total) - f.returned - f.credited - f.covered;
       const owed = bill - f.net;
-      if (bill <= 0) throw badRequest("Nothing on this invoice is left to credit");
+      if (bill <= 0) {
+        throw badRequest(
+          f.covered > 0 ? `An insurer or company covers the rest of this invoice: ${UNDO_COVER}` : "Nothing on this invoice is left to credit",
+        );
+      }
       let most = bill;
       const line = itemId ? inv.items.find((l) => l.id === itemId) : null;
       if (itemId && !line) throw badRequest("That line isn't on this invoice");

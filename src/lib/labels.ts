@@ -30,6 +30,8 @@ import type {
   MedicineForm,
   MovementKind,
   NoteKind,
+  AdjustmentKind,
+  ClaimStatus,
   PayerKind,
   PaymentMethod,
   PrescriptionStatus,
@@ -190,6 +192,18 @@ export const creditKindHint: Record<CreditKind, string> = {
   correction: "Billed wrongly, or not done.",
   discount: "Given after the bill was issued.",
   written_off: "A debt the patient won't pay; at most what is still owed.",
+};
+
+export const claimStatusLabel: Record<ClaimStatus, string> = {
+  open: "Outstanding",
+  settled: "Settled",
+  handed_back: "Handed back",
+};
+
+/** What became of money a payer didn't pay (guide 3.9). */
+export const adjustmentKindLabel: Record<AdjustmentKind, string> = {
+  back_to_patient: "Back to the patient",
+  written_off: "Written off",
 };
 
 export const payerKindLabel: Record<PayerKind, string> = {

@@ -674,8 +674,68 @@ export interface InvoiceClaim {
   refunded: Money;
   outstanding: Money;
   status: ClaimStatus;
+  /** What the payer didn't pay, oldest first; taken-back ones included. */
+  adjustments: ClaimAdjustment[];
+  refunds: PayerRefund[];
   claimed_by: PersonRef;
   claimed_at: Instant;
+}
+
+/** Why, when and by whom something recorded was taken back. */
+export interface Reversal {
+  reason: string;
+  reversed_by: PersonRef;
+  reversed_at: Instant;
+}
+
+export interface ClaimAdjustment {
+  id: Uuid;
+  kind: AdjustmentKind;
+  amount: Money;
+  reason: string;
+  recorded_by: PersonRef;
+  recorded_at: Instant;
+  reversal: Reversal | null;
+}
+
+/** Money of a claim given back to its payer; the adjustment says who owes it now. */
+export interface PayerRefund {
+  id: Uuid;
+  /** `PRFND-000001`. */
+  number: string;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string;
+  adjustment_id: Uuid;
+  refunded_by: PersonRef;
+  refunded_at: Instant;
+  reversal: Reversal | null;
+}
+
+/** `GET /claims/{id}` (backend `ClaimPublic`). */
+export interface Claim extends InvoiceClaim {
+  /** One person set the policy and made the claim: worth a second look. */
+  policy_set_by_claimer: boolean;
+  patient: PatientSummary;
+  invoice: { id: Uuid; number: string; total: Money; balance: Money; issued_at: Instant };
+}
+
+/** One transfer or cheque from a payer (backend `PayerPaymentSummary`). */
+export interface PayerPaymentSummary {
+  id: Uuid;
+  /** `PRCPT-000001`. */
+  number: string;
+  payer: PayerSummary;
+  amount: Money;
+  method: PaymentMethod;
+  reference: string;
+  received_by: PersonRef;
+  received_at: Instant;
+  reversal: Reversal | null;
+}
+
+export interface PayerPayment extends PayerPaymentSummary {
+  claims: { claim_id: Uuid; claim_number: string; amount: Money }[];
 }
 
 /** Why, when and by whom an invoice was voided (backend `InvoiceVoidPublic`). */

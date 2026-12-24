@@ -35,6 +35,8 @@ import { paymentMethodLabel } from "@/lib/labels";
 import { toCents } from "@/lib/money";
 import { invalidateAfterMoney, isPharmacyInvoice, useInvoice } from "./api";
 import { CancelCreditNoteDialog, CreditNoteDialog, CreditNotesTable, handledBill, lowerReason } from "./creditNotes";
+import { usePolicies } from "@/api/payers";
+import { BillInsurerDialog, InvoiceClaims, claimablePolicies } from "@/features/payers/invoiceClaims";
 import { PdfButton } from "@/components/print/PdfButton";
 import { personName } from "./receipts";
 import { RefundDialog } from "./RefundDialog";
@@ -58,6 +60,8 @@ function InvoiceDetail() {
   const { can, user } = useAuth();
   const qc = useQueryClient();
   const { data: inv, error, refetch } = useInvoice(invoiceId);
+  const policies = usePolicies(can("claims:manage") ? inv?.patient.id : undefined);
+  const [claiming, setClaiming] = useState(false);
   const [lowering, setLowering] = useState(false);
   const [cancelling, setCancelling] = useState<CreditNote | null>(null);
   const [paying, setPaying] = useState(false);
@@ -72,15 +76,19 @@ function InvoiceDetail() {
   const pharmacy = isPharmacyInvoice(inv);
   const owed = toCents(inv.balance) > 0n;
 
+  // Guide 3.9: offered while the patient owes something and a policy covered the invoice's day.
+  const claimable = claimablePolicies(inv, policies.data ?? []);
+  const canBill = can("claims:manage") && !isVoid && owed && claimable.length > 0;
+
   const payReason = isVoid ? "This invoice is void." : !owed ? "This invoice is already fully paid." : null;
   const voidReason = isVoid
     ? "This invoice is already void."
     : pharmacy
       ? "It bills dispensed medicines, so it can't be voided. Refund the payment below instead."
-      : netPaid > 0n
-        ? "Refund the payments on this invoice before voiding it."
-        : toCents(inv.covered) > 0n
-          ? "Part of it is billed to an insurer or company. Hand that claim back before voiding."
+      : toCents(inv.covered) > 0n
+        ? "Part of it is billed to an insurer or company. Hand that claim back before voiding."
+        : netPaid > 0n
+          ? "Refund the payments on this invoice before voiding it."
           : null;
 
   const voidInvoice = async (reason: string) => {
@@ -154,6 +162,7 @@ function InvoiceDetail() {
                   Lower the bill
                 </Button>
               )}
+              {canBill && <Button onClick={() => setClaiming(true)}>Bill the insurer</Button>}
               {can("billing:refund") && (
                 <Button
                   variant="quiet-danger"
@@ -217,6 +226,12 @@ function InvoiceDetail() {
           </Section>
         </Box>
 
+        {inv.claims.length > 0 && (
+          <Section title="Claims on insurers and companies" sx={{ mt: 2.5 }}>
+            <InvoiceClaims inv={inv} />
+          </Section>
+        )}
+
         <Section title="Payments" sx={{ mt: 2.5 }}>
           <PaymentsTable inv={inv} onRefund={can("billing:refund") ? setRefunding : undefined} />
         </Section>
@@ -229,6 +244,8 @@ function InvoiceDetail() {
       </Box>
 
       <TakePaymentDialog invoiceId={paying ? inv.id : null} onClose={() => setPaying(false)} />
+
+      {claiming && <BillInsurerDialog invoice={inv} policies={claimable} onClose={() => setClaiming(false)} />}
 
       <CreditNoteDialog invoice={lowering ? inv : null} onClose={() => setLowering(false)} />
       <CancelCreditNoteDialog note={cancelling} currency={inv.currency} onClose={() => setCancelling(null)} />

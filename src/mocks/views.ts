@@ -27,6 +27,10 @@ import type {
   DoctorPayoutSummary,
   DoctorRef,
   EarningsDoctor,
+  Claim,
+  InvoiceClaim,
+  PayerPayment,
+  PayerPaymentSummary,
   PayerSummary,
   Policy,
   ExpiringBatch,
@@ -75,6 +79,7 @@ import {
   returnedSoFar, suppliedFor,
   paymentRefunded,
   permissionsOf,
+  claimFigures,
   doctorShares,
   shiftTotals,
   deliveryValueCents,
@@ -123,6 +128,8 @@ import {
   type AdmissionRow,
   type MedicationOrderRow,
   type DoctorPayoutRow,
+  type ClaimRow,
+  type PayerPaymentRow,
   type PolicyRow,
 } from "./store";
 
@@ -410,7 +417,10 @@ export function invoiceView(inv: InvoiceRow): Invoice {
     refunded: money(f.refunded),
     balance: money(f.balance),
     status: f.status,
-    claims: [],
+    claims: db.claims
+      .filter((c) => c.invoice_id === inv.id)
+      .sort((a, b) => a.claimed_at.localeCompare(b.claimed_at))
+      .map(invoiceClaimView),
     credit_notes: db.creditNotes
       .filter((n) => n.invoice_id === inv.id)
       .sort((a, b) => a.issued_at.localeCompare(b.issued_at))
@@ -503,6 +513,45 @@ export function payerSummary(id: string): PayerSummary {
 export function policyView(p: PolicyRow): Policy {
   const { payer_id, ...rest } = p;
   return { ...rest, payer: payerSummary(payer_id) };
+}
+
+export function invoiceClaimView(c: ClaimRow): InvoiceClaim {
+  const f = claimFigures(c);
+  const { invoice_id: _invoice, payer_id, policy_set_by_id: _setBy, adjustments, refunds, ...rest } = c;
+  return {
+    ...rest,
+    payer: payerSummary(payer_id),
+    handed_back: money(f.handed_back),
+    written_off: money(f.written_off),
+    received: money(f.received),
+    refunded: money(f.refunded),
+    outstanding: money(f.outstanding),
+    status: f.status,
+    adjustments: adjustments.map((a) => ({ ...a })),
+    refunds: refunds.map((r) => ({ ...r })),
+  };
+}
+
+export function claimView(c: ClaimRow): Claim {
+  const inv = byId(db.invoices, c.invoice_id)!;
+  return {
+    ...invoiceClaimView(c),
+    policy_set_by_claimer: c.policy_set_by_id === c.claimed_by.id,
+    patient: patientRef(inv.patient_id),
+    invoice: { id: inv.id, number: inv.number, total: inv.total, balance: money(invoiceFigures(inv).balance), issued_at: inv.issued_at },
+  };
+}
+
+export function payerPaymentSummaryView(p: PayerPaymentRow): PayerPaymentSummary {
+  const { payer_id, lines: _lines, ...rest } = p;
+  return { ...rest, payer: payerSummary(payer_id) };
+}
+
+export function payerPaymentView(p: PayerPaymentRow): PayerPayment {
+  return {
+    ...payerPaymentSummaryView(p),
+    claims: p.lines.map((l) => ({ ...l, claim_number: byId(db.claims, l.claim_id)?.number ?? "" })),
+  };
 }
 
 /* ---------------------------------------- doctors' fee shares, payouts */
