@@ -1,22 +1,14 @@
 import type { NextConfig } from "next";
-
-/**
- * API_PROXY_TARGET (server-side, read at `next start`/`next dev`): when set, /api/* and
- * /health/* are forwarded to the backend so the browser talks to one origin and the
- * backend's CORS_ORIGINS needn't list this app (guide 6.13).
- */
-const apiTarget = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
   poweredByHeader: false,
-  async rewrites() {
-    if (!apiTarget) return [];
-    return [
-      { source: "/api/:path*", destination: `${apiTarget}/api/:path*` },
-      { source: "/health/:path*", destination: `${apiTarget}/health/:path*` },
-    ];
+  experimental: {
+    // src/proxy.ts forwards the API, and Next silently cuts off a body over this limit
+    // (10 MB unless set). A patient's file may be 10 MB, plus the form around it.
+    proxyClientMaxBodySize: "12mb",
   },
   async headers() {
     return [
@@ -33,4 +25,14 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // Same values as `bool` in src/config.ts.
+  const mock = ["true", "1"].includes(process.env.NEXT_PUBLIC_MOCK_API ?? "");
+  if (phase === PHASE_PRODUCTION_BUILD && mock && process.env.ALLOW_MOCK_BUILD !== "true") {
+    throw new Error(
+      "NEXT_PUBLIC_MOCK_API is on, so this build would show demo data and never reach the backend. " +
+        "Set it to false (check .env.local too), or run `npm run build:mock` if you want a demo build.",
+    );
+  }
+  return nextConfig;
+}

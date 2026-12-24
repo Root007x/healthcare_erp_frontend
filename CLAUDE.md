@@ -29,7 +29,7 @@ npm run api:types    # openapi.json -> src/api/schema.d.ts (needs openapi-typesc
 
 There is no test suite. Check changes with `typecheck`, `lint` and a run in the browser under `dev:mock` (the `next-dev-loop` project skill covers that).
 
-Mock demo logins all use the password `demo-password`: `admin@`, `manager@`, `frontdesk@`, `doctor@`, `nurse@`, `pharmacist@`, `accountant@`, `auditor@demo.test`. The full list, demo tokens and codes are in the header of `src/mocks/browser.ts`. In the browser console, `__mockApi.reset()` reseeds and `__mockApi.db` shows the data. `.env.example` ships with `NEXT_PUBLIC_MOCK_API=true`. Never build for production with it.
+Mock demo logins all use the password `demo-password`: `admin@`, `manager@`, `frontdesk@`, `doctor@`, `nurse@`, `pharmacist@`, `accountant@`, `auditor@demo.test`. The full list, demo tokens and codes are in the header of `src/mocks/browser.ts`. In the browser console, `__mockApi.reset()` reseeds and `__mockApi.db` shows the data. `.env.example` ships with `NEXT_PUBLIC_MOCK_API=true`. `npm run build` refuses to run with it on (`NEXT_PUBLIC_MOCK_API=false npm run build` overrides `.env.local`; `npm run build:mock` is the deliberate demo build).
 
 `NEXT_PUBLIC_*` values are inlined at build time and must be referenced literally in `src/config.ts`. Read config from there, not from `process.env`.
 
@@ -56,7 +56,7 @@ A new backend endpoint usually needs a matching mock handler and view so `dev:mo
 
 **Types.** `src/api/types.ts` is written by hand from the guide. When the backend's `openapi.json` is available, generate `schema.d.ts` and reconcile the two.
 
-**Security.** `src/proxy.ts` sets a per-request nonce CSP (the root layout reads `x-nonce`, so every page renders dynamically). `next.config.ts` adds the other security headers. When `API_PROXY_TARGET` is set it also rewrites `/api/*` and `/health/*` to the backend, keeping the app and API on one origin. No third-party scripts, and no clinical text in localStorage or URLs.
+**Security.** `src/proxy.ts` sets a per-request nonce CSP (the root layout reads `x-nonce`, so every page renders dynamically). When `API_PROXY_TARGET` is set it also forwards `/api/*` and `/health/*` to the backend, keeping the app and API on one origin (not `rewrites` in `next.config.ts`: a build fixes those). `next.config.ts` adds the other security headers. No third-party scripts, and no clinical text in localStorage or URLs.
 
 ## Rules that are easy to break
 

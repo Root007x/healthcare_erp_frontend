@@ -19,13 +19,13 @@ npm run dev:mock               # no backend: in-browser mock API with demo data
 Mock mode demo accounts all use the password `demo-password`:
 `admin@demo.test` (super admin), `frontdesk@demo.test`, `doctor@demo.test`,
 `nurse@demo.test`, `pharmacist@demo.test`, `accountant@demo.test`,
-`manager@demo.test` (admin), `auditor@demo.test`. Never build production with
-`NEXT_PUBLIC_MOCK_API=true`.
+`manager@demo.test` (admin), `auditor@demo.test`. `npm run build` refuses to run with
+`NEXT_PUBLIC_MOCK_API=true`; `npm run build:mock` makes a demo build on purpose.
 
 Production:
 
 ```bash
-npm run build
+NEXT_PUBLIC_MOCK_API=false npm run build     # overrides .env.local
 API_PROXY_TARGET=https://api.internal node .next/standalone/server.js
 ```
 
@@ -35,7 +35,7 @@ API_PROXY_TARGET=https://api.internal node .next/standalone/server.js
 ## Configuration
 
 See `.env.example`. `NEXT_PUBLIC_*` values are fixed at build time; `API_PROXY_TARGET`
-is read when the server starts.
+is read by the running server, so one build works with any backend address.
 
 Two ways to reach the API:
 

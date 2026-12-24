@@ -13,7 +13,23 @@ function apiOrigin(): string {
   }
 }
 
+/**
+ * Forwards /api/* and /health/* to API_PROXY_TARGET, so the browser talks to one origin
+ * and the backend's CORS_ORIGINS needn't list this app (guide 6.13). Done here and not
+ * with `rewrites` in next.config.ts because a build fixes those: this reads the address
+ * from the running server, so one build works in every environment.
+ */
+function forwardToApi(request: NextRequest): NextResponse {
+  const target = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+  // Not set: a reverse proxy in front of the app sends these paths to the backend.
+  if (!target) return NextResponse.next();
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.rewrite(new URL(`${target}${pathname}${search}`));
+}
+
 export function proxy(request: NextRequest) {
+  if (/^\/(api|health)(\/|$)/.test(request.nextUrl.pathname)) return forwardToApi(request);
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
   const connect = ["'self'", apiOrigin()].filter(Boolean).join(" ");
@@ -50,6 +66,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
+    "/health/:path*",
     {
       source: "/((?!api|health|_next/static|_next/image|favicon.svg|mockServiceWorker.js).*)",
       missing: [
